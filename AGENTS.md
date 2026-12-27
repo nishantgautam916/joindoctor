@@ -16,6 +16,7 @@ Export an auditable result that accounts for every source row on both sides.
 ## Layout and commands
 
 Stage 3 introduced the local build. See `docs/03-build-notes.md` for reader limits and implementation decisions.
+See `docs/05-review.md` for the stricter XLSX checks, J05/J06 eligibility and the distinction between affected rows and totals across a proposal.
 
 - `src/engine/` holds pure TypeScript for projection, ranking, matching, simulation and findings.
 - `src/io/` reads local inputs and writes the audit workbook.
@@ -31,6 +32,9 @@ Stage 3 introduced the local build. See `docs/03-build-notes.md` for reader limi
 | Run Vitest once | `npm test` |
 | Lint with ESLint | `npm run lint` |
 | Type-check and build | `npm run build` |
+| Exercise the built site offline in Chrome | `node tests/production.mjs` |
+
+On a low-memory machine run `npm test -- --maxWorkers=1 --no-file-parallelism` and each subsequent check separately. In PowerShell, set `$env:JOINDOCTOR_SMALL='1'` before the Chrome check to reduce the cancellation fixture to 3,000 rows per side.
 
 Use `npm install` when creating or deliberately updating the lockfile. Commit `package-lock.json`.
 
@@ -58,6 +62,7 @@ Use `npm install` when creating or deliberately updating the lockfile. Commit `p
 ## Row accounting
 
 - Each source ID occurs once per snapshot. Match only eligible, unique 1:1 groups.
+- For J05 and J06, also check for visually empty IDs and configured placeholders hidden by controls or Unicode default-ignorable characters. Never use the stripped check value as a match key.
 - Per side, input rows = exact pairs + cleaned pairs + excluded rows + ambiguous rows + that side's only rows.
 - Require reciprocal partners. Never pick a first hit, multiply rows or silently deduplicate.
 - Compare proposed pairs to the last approved pairs by row IDs. Preserve the original exact baseline.
