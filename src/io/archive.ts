@@ -94,6 +94,55 @@ function verifyText(xml: string): void {
   ensure(!/<(?:\w+:)?[tv](?:\s[^>]*)?>[^<]*\r/.test(xml), 'linebreak')
 }
 
+// SheetJS stores cells by address. Check coordinates before overwrites or
+// skipped cells can make a repeated ID appear unique.
+function verifyGrid(xml: string, seen: number): number {
+  let row = 0, column = 0, inRow = false, inData = false, found = false
+  let open: { tag: string, start: number } | undefined
+  for (const match of xml.matchAll(/<\/?(?:\w+:)?(sheetData|row|c)(?:\s[^>]*)?\/?>/g)) {
+    const [tag, element] = match
+    const closing = tag.startsWith('</')
+    const empty = tag.endsWith('/>')
+    if (element === 'sheetData') {
+      ensure(!inRow && (closing ? inData : !found))
+      found = true
+      inData = !closing && !empty
+      continue
+    }
+    ensure(inData)
+    if (element === 'row') {
+      ensure(!open && closing === inRow)
+      if (!closing) {
+        const next = Number(/\sr=["']([1-9]\d{0,6})["']/.exec(tag)?.[1])
+        ensure(next > row && next <= 1048576)
+        row = next
+        column = 0
+      }
+      inRow = !closing && !empty
+      continue
+    }
+    ensure(inRow)
+    if (closing) {
+      ensure(open)
+      verifyScalar(open.tag, xml.slice(open.start, match.index))
+      open = undefined
+      continue
+    }
+    // SheetJS splits cells on a literal space after c, not arbitrary XML whitespace.
+    ensure(!open && /^<(?:\w+:)?c /.test(tag))
+    if (!empty) open = { tag, start: match.index + tag.length }
+    ensure(++seen <= maxCells * 2, 'grid')
+    const address = /\sr=["']([A-Z]{1,3})([1-9]\d{0,6})["']/.exec(tag)
+    ensure(address && Number(address[2]) === row)
+    let next = 0
+    for (const letter of address[1]) next = next * 26 + letter.charCodeAt(0) - 64
+    ensure(next > column && next <= 16384)
+    column = next
+  }
+  ensure(found && !inData && !inRow && !open)
+  return seen
+}
+
 function verifySheet(xml: string, seen: number): number {
   ensure(/<(?:\w+:)?worksheet[\s>]/.test(xml) && /<\/(?:\w+:)?worksheet\s*>/.test(xml))
   // Column styles and hyperlink ranges can expand during parsing, even on empty sheets.
@@ -103,24 +152,7 @@ function verifySheet(xml: string, seen: number): number {
   for (const link of xml.matchAll(/<(?:\w+:)?hyperlink\s[^>]*\bref=["']([^"']+)/g)) {
     ensure(/^[A-Z]{1,3}\d{1,7}$/.test(link[1]), 'grid')
   }
-  let open: { tag: string, start: number } | undefined
-  for (const match of xml.matchAll(/<\/?(?:\w+:)?c(?:\s[^>]*)?\/?>/g)) {
-    const tag = match[0]
-    const closing = tag.startsWith('</')
-    if (closing) {
-      ensure(open)
-      verifyScalar(open.tag, xml.slice(open.start, match.index))
-      open = undefined
-      continue
-    }
-    ensure(!open)
-    if (!tag.endsWith('/>')) open = { tag, start: match.index + tag.length }
-    ensure(++seen <= maxCells * 2, 'grid')
-    const address = /\br=["']([^"']*)["']/.exec(tag)
-    if (address) ensure(/^[A-Z]{1,3}[1-9]\d{0,6}$/.test(address[1]), 'grid')
-  }
-  ensure(!open)
-  return seen
+  return verifyGrid(xml, seen)
 }
 
 // Bound actual expansion, not just central-directory claims. Reject ZIP64,

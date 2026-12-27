@@ -66,3 +66,13 @@ test('plain UTF-8, rich text and single-pass shared string escapes stay usable',
   if (!shared.ok) throw new Error(shared.error.code)
   expect(shared.data.table.rows.map(row => row.cells[0].value)).toEqual(['_x0041_', '&lt;'])
 })
+
+test.each([
+  ['duplicate address', '<c r="A2"><v>81</v></c><c r="A2"><v>42</v></c>'],
+  ['wrong parent row', '<c r="A4"><v>42</v></c>'],
+  ['skipped ID after line break', '<c\n r="A2" t="str"><v>retain</v></c>'],
+  ['duplicate row', '<c r="A2"><v>81</v></c></row><row r="2"><c r="B2"><v>42</v></c>']
+])('stop before ranking when SheetJS could lose a source coordinate (%s)', async (_, cells) => {
+  const result = await openTable(worksheet(cells), 'xlsx', 'L')
+  expect(result).toMatchObject({ ok: false, error: { code: 'archive' } })
+})
