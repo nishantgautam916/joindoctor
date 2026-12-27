@@ -151,3 +151,44 @@ test('T06/T07 · every rule mask, both placeholder policies, complete report and
   }
   expect(await send({ kind: 'export' })).toEqual(baselineBytes)
 })
+
+test('T02 · boundary evidence names the problem and the next action for each detector', () => {
+  const checks: [string, Tables, Rule[], string, string][] = [
+    ['J02', tables([' A '], ['A']), ['J02'], 'ordinary spaces', 'edge spaces'],
+    ['J03', tables([-999999999999999], ['-999999999999999']), ['J03'], 'integer', 'unpadded'],
+    ['J04', tables(['Y'], [['X', 1], ['X', 1]]), [], 'right ID', 'agree'],
+    ['J05', tables(['\u0085\u2060'], [null]), [], 'whitespace', 'real ID'],
+    ['J06', tables(['\u202f#N/A'], ['#n/a']), [], 'placeholder', 'legitimate'],
+    ['J07', tables(['0001'], ['01']), ['J07'], 'digit strings', 'fixed widths'],
+    ['J08', tables(['A'], ['B']), [], 'overlap', 'known record'],
+    ['J09', tables(['İ'], ['i\u0307']), ['J09'], 'Lowercasing', 'case'],
+    ['J10', tables([['X', 1], ['X', 2]], ['Y']), [], 'left ID', 'transactions'],
+    ['J11', tables(['A\u00a0\u202fB'], ['A  B']), ['J11'], 'nonbreaking', 'edge spaces'],
+    ['J12', tables(['A\u200b\u200c\u200d\u2060\ufeffB'], ['AB']), ['J12'], 'invisible', 'Joiners'],
+    ['J13', tables(['Z', 'Z'], ['Z', 'Z']), [], 'Both sides', 'specific ID'],
+    ['J16', tables(['7', '07'], ['7']), ['J07'], 'Distinct original', 'cannot pair'],
+    ['J17', tables(['1e255'], ['1' + '0'.repeat(255)]), [], 'Exponent text', 'original text']
+  ]
+  for (const [code, data, enabled, reason, action] of checks) {
+    const finding = diagnoseWith(data, enabled).find(f => f.code === code)!
+    expect(finding.reason, code).toContain(reason)
+    expect(finding.action, code).toContain(action)
+    if (code === 'J04') expect(finding.notes.get('R:2')).toContain('other fields agree')
+    if (code === 'J10') expect(finding.notes.get('L:2')).toContain('other fields conflict')
+    if (code === 'J17') expect(finding.notes.get('L:2')).toContain('possible opposite value')
+    if (code === 'J07') expect(finding.rows).toEqual(['L:2', 'R:2'])
+  }
+})
+
+test('T07 · preserve a nonbaseline approval across a second apply and both undos', async () => {
+  const { send, first, preview, apply } = await session('A \nB\n0', 'A\nb\n0')
+  const one = await preview({ ...defaults, enabled: ['J02'] })
+  const approved = await apply(one.preview!)
+  const exportOne = await send({ kind: 'export' })
+  const two = await preview({ enabled: ['J02', 'J09'], placeholders: [] })
+  expect(two.changes).toEqual({ kept: [1, 1], atRisk: [0, 0], recovered: [2, 2], unresolved: [0, 0] })
+  expect((await apply(two.preview!)).report?.current.cleaned).toEqual([3, 3])
+  expect(await send({ kind: 'undo' })).toEqual(approved)
+  expect(await send({ kind: 'export' })).toEqual(exportOne)
+  expect(await send({ kind: 'undo' })).toEqual(first)
+})
