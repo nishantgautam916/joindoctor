@@ -39,3 +39,30 @@ test('decimal shifts that genuinely represent integers still match', async () =>
     { cells: [{ kind: 'number', value: 42 }] }, { id: 'L:3' }
   ] } } })
 })
+
+test.each([
+  ['str', '<v>&amp;lt;</v>', '&lt;', '<'],
+  ['str', '<v>_x005F_x0041_</v>', '_x0041_', 'A'],
+  ['inlineStr', '<is><t>&#128512;</t></is>', '😀', '\uf600'],
+  ['inlineStr', '<is><r><t>_x00</t></r><r><t>41_</t></r></is>', '_x0041_', 'A']
+])('%s preserves the literal ID in %s or refuses the workbook', async (type, field, original, other) => {
+  const result = await openTable(worksheet('<c r="A2" t="' + type + '">' + field + '</c>'), 'xlsx', 'L')
+  if (!result.ok) {
+    expect(result.error.code).toBe('fidelity')
+    return
+  }
+  expect(result.data.table.rows[0].cells[0].value).toBe(original)
+  expect(baseline([result.data.table, table('R', [other])], [0, 0]).pairs).toEqual([])
+})
+
+test('plain UTF-8, rich text and single-pass shared string escapes stay usable', async () => {
+  const rich = '<is><r><t>R&amp;D</t></r><r><t>😀</t></r></is>'
+  const input = await openTable(worksheet('<c r="A2" t="inlineStr">' + rich + '</c>'), 'xlsx', 'L')
+  if (!input.ok) throw new Error(input.error.code)
+  expect(input.data.table.rows[0].cells[0].value).toBe('R&D😀')
+  const book = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([['ID'], ['_x005F_x0041_'], ['&lt;']]), 'Data')
+  const shared = await openTable(XLSX.write(book, { type: 'array', bookSST: true }), 'xlsx', 'R')
+  if (!shared.ok) throw new Error(shared.error.code)
+  expect(shared.data.table.rows.map(row => row.cells[0].value)).toEqual(['_x0041_', '&lt;'])
+})

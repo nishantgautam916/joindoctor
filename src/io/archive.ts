@@ -57,6 +57,11 @@ function verifyNumber(value: string): void {
 
 function verifyScalar(tag: string, body: string): void {
   const type = /\st\s*=\s*["']([^"']*)["']/.exec(tag)?.[1] ?? 'n'
+  // The str path unescapes once before UTF-8 decoding and once after it.
+  // Even an escaped underscore can introduce a second Excel escape.
+  if (type === 'str') {
+    ensure(!/&#|&amp;(?:amp|lt|gt|quot|apos|#\w+);|_x[\da-f]{4}_/i.test(body), 'fidelity')
+  }
   // ISO cells can lose their date type. Multi-cell and empty formula
   // elements can yield a plain numeric cache without f or F in SheetJS.
   ensure(type !== 'd', 'fidelity')
@@ -66,6 +71,27 @@ function verifyScalar(tag: string, body: string): void {
   }
   const value = /<(?:\w+:)?v(?:\s[^>]*)?>([^<]*)</.exec(body)?.[1].trim()
   if (type === 'n' && value) verifyNumber(value)
+}
+
+function verifyText(xml: string): void {
+  // SheetJS uses fromCharCode for numeric XML references, losing high bits.
+  for (const [, hex, decimal] of xml.matchAll(/&#(?:x([\da-f]+)|(\d+));/gi)) {
+    const point = hex ? parseInt(hex, 16) : Number(decimal)
+    ensure(point <= 0xffff && !(point >= 0xd800 && point <= 0xdfff), 'fidelity')
+  }
+  // Rich runs are concatenated before unescaping. An escape split across
+  // distinct text nodes must not be interpreted as one encoded character.
+  ensure(!xml.includes('<![CDATA['), 'fidelity')
+  if (/<(?:\w+:)?r[\s>]/.test(xml)) {
+    for (const [item] of xml.matchAll(/<(?:\w+:)?(si|is)(?:\s[^>]*)?>[\s\S]*?<\/(?:\w+:)?\1>/g)) {
+      if (!/<(?:\w+:)?r[\s>]/.test(item)) continue
+      const joined = item.replace(/<[^>]*>/g, '')
+      ensure(!/_x[\da-f]{4}_|&#/i.test(joined), 'fidelity')
+    }
+  }
+  // SheetJS folds decoded CRLF into LF, losing a distinction between IDs.
+  ensure(!/(?:_x000d_|&#(?:0*13|x0*d);)(?:\n|_x000a_|&#(?:0*10|x0*a);)/i.test(xml), 'linebreak')
+  ensure(!/<(?:\w+:)?[tv](?:\s[^>]*)?>[^<]*\r/.test(xml), 'linebreak')
 }
 
 function verifySheet(xml: string, seen: number): number {
@@ -135,8 +161,7 @@ export async function checkArchive(bytes: ArrayBuffer): Promise<void> {
     const worksheet = name.startsWith('xl/worksheets/') && name.endsWith('.xml')
     if (worksheet || name === 'xl/sharedstrings.xml') {
       const xml = decoder.decode(data)
-      // SheetJS folds decoded CRLF into LF, losing a distinction between IDs.
-      ensure(!/(?:_x000d_|&#(?:0*13|x0*d);)(?:\n|_x000a_|&#(?:0*10|x0*a);)/i.test(xml), 'linebreak')
+      verifyText(xml)
       if (worksheet) cells = verifySheet(xml, cells)
     }
     cursor += 46 + len + u16(cursor + 30) + u16(cursor + 32)
