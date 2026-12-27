@@ -122,18 +122,21 @@ function editor(data: Report, dispatch: Dispatch): HTMLElement {
     return input
   })
   const preview = button('Preview list changes', simulate)
+  const notice = el('p', 'warning', 'List edited. Preview list changes to refresh these results.')
+  notice.hidden = true
   tokens.oninput = () => {
     const decisions = document.querySelector<HTMLElement>('#decisions')
     if (decisions) decisions.inert = true
     for (const b of document.querySelectorAll<HTMLButtonElement>('#apply, #download, #undo')) b.disabled = true
     const ack = document.querySelector<HTMLInputElement>('#ack')
     if (ack) ack.checked = false
+    notice.hidden = false
     preview.className = 'primary'
     document.querySelector('#status')!.textContent = 'List edited. Preview changes to refresh counts and enable approval.'
   }
   const list = el('label', 'control', 'Excluded placeholders', tokens)
   group.append(el('p', 'muted', 'Both sides use this order. Joiners and case can carry meaning.'),
-    list, el('span', 'muted', 'One per line. Remove 0 to allow it.'), preview)
+    list, el('span', 'muted', 'One per line. Remove 0 to allow it.'), notice, preview)
   return group
 }
 
@@ -161,7 +164,7 @@ function approval(data: Report, dispatch: Dispatch): HTMLElement {
     data.switches > 0 && el('div', 'warning', 'Partner switches block approval. Revise the rules or source. ',
       inspect('switches', dispatch, 'Inspect ' + data.switches + ' switched rows', data.switches)),
     !!risk && !data.switches && el('label', 'warning rule', ack, 'I understand that ' + risk + ' approved pairs will move to review.'),
-    el('div', 'actions', apply, button('Discard draft', () => dispatch({ kind: 'discard' }))), filters)
+    el('div', 'actions', apply), filters)
 }
 
 export function reportView(data: Report, dispatch: Dispatch): HTMLElement {

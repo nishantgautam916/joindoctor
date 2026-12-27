@@ -72,8 +72,12 @@ function dispatch(action: Action, trigger?: HTMLElement) {
 async function choose(side: Side, file: File) {
   if (busy) return
   const format = file.name.toLowerCase().split('.').at(-1)
-  if (!file.size || file.size > maxBytes) return error({ code: 'size' }, side)
-  if (format !== 'csv' && format !== 'xlsx') return error({ code: 'format' }, side)
+  const invalidSize = !file.size || file.size > maxBytes
+  if (invalidSize || (format !== 'csv' && format !== 'xlsx')) {
+    delete files[side]
+    dispatch({ kind: 'reject', side, code: invalidSize ? 'size' : 'format' })
+    return
+  }
   const active = worker
   pending(true, 'Reading file locally…')
   try {
@@ -83,7 +87,11 @@ async function choose(side: Side, file: File) {
     pending(false, '')
     dispatch({ kind: 'open', side, format, bytes })
   } catch {
-    if (active === worker) { pending(false, ''); error({ code: 'invalid' }, side) }
+    if (active === worker) {
+      pending(false, '')
+      delete files[side]
+      dispatch({ kind: 'reject', side, code: 'invalid' })
+    }
   }
 }
 
@@ -107,6 +115,7 @@ function loadSample(side: Side) {
 }
 
 function render(next: Page) {
+  const previousView = page.view
   page = next
   const { view, previews, report } = page
   const index = ['input', 'keys', 'report', 'preview'].indexOf(view)
@@ -130,7 +139,7 @@ function render(next: Page) {
     : view === 'keys' ? keyView(page, dispatch) : reportView(report!, dispatch)
   root.replaceChildren(content)
   const restore = focusId && document.getElementById(focusId)
-  if (restore && ['J02', 'J03', 'J07', 'J09', 'J11', 'J12'].includes(focusId) && report?.draft) restore.focus()
+  if (previousView === view && restore && ['J02', 'J03', 'J07', 'J09', 'J11', 'J12'].includes(focusId) && report?.draft) restore.focus()
   else root.querySelector('h1')?.focus()
   if (page.error) error(page.error, page.error.side)
   else if (report) status.textContent = report.changes ? report.changes.recovered[0] + ' recoverable pairs. ' +
@@ -154,7 +163,7 @@ function receive({ data }: Reply) {
     for (const side of sides) {
       const p = data.previews[side]
       if (p) { files[side]!.selection = p.selection; files[side]!.error = undefined }
-      if (data.error?.side === side) files[side]!.error = data.error
+      if (data.error?.side === side && files[side]) files[side].error = data.error
     }
     if (loadingSamples && !data.error) {
       if (!data.previews.R) return loadSample('R')

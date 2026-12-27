@@ -4,6 +4,7 @@ import type { Format, Preview, ReadError, TableSelection } from './io/types'
 
 export type Filter = Change | Outcome | 'switches' | number
 export type Action =
+  | { kind: 'reject', side: Side, code: 'size' | 'format' | 'invalid' }
   | { kind: 'open', side: Side, format: Format, bytes: ArrayBuffer }
   | { kind: 'select', side: Side, selection: TableSelection }
   | { kind: 'rank' } | { kind: 'input' } | { kind: 'undo' } | { kind: 'discard' } | { kind: 'export' }

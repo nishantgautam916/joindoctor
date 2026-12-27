@@ -138,7 +138,8 @@ export function diagnose(context: Context): readonly Finding[] {
   if (check) {
     const alt = check.alternative
     const note = alt ? 'Compare columns L' + (alt.columns[0] + 1) + ' and R' + (alt.columns[1] + 1) +
-      ' · ' + alt.unique + ' unique pairs' : 'No shared exact IDs'
+      ' · ' + alt.unique + ' unique pairs' + (alt.samples.length ?
+        ' · sample rows ' + alt.samples.map(pair => pair.join(' ↔ ')).join(', ') : '') : 'No shared exact IDs'
     for (const id of projected.keys()) add('J08', id, note)
   }
   return Array.from(findings, ([code, notes]) => {

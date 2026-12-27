@@ -56,3 +56,13 @@ test('only visible rows leave the session, including the last page of a probe', 
   expect(detail.rows[0].row.id).toBe('L:52')
   expect(detail.rows[15].row.id).toBe('R:2')
 })
+
+test('a rejected replacement clears just that side and cannot reuse a stale confirmed table', async () => {
+  const { send } = await start('a', 'a')
+  await send({ kind: 'input' })
+  const input = await send({ kind: 'reject', side: 'L', code: 'format' }) as Page
+  expect(input.previews.L).toBeUndefined()
+  expect(input.previews.R?.count).toBe(1)
+  expect(await send({ kind: 'rank' })).toHaveProperty('failure')
+  expect(await send({ kind: 'export' })).toHaveProperty('failure')
+})

@@ -73,9 +73,13 @@ export class Session {
   }
 
   private async execute(action: Action): Promise<Reply['data']> {
-    if (action.kind === 'open' || action.kind === 'select' || action.kind === 'input') {
+    if (action.kind === 'open' || action.kind === 'select' || action.kind === 'input' || action.kind === 'reject') {
       this.clear()
       this.ranking = undefined
+      if (action.kind === 'reject') {
+        delete this.sources[action.side]
+        return { view: 'input', previews: this.previews(), error: { code: action.code, side: action.side } }
+      }
       if (action.kind === 'input') return { view: 'input', previews: this.previews() }
       if (action.kind === 'open') this.sources[action.side] = { bytes: action.bytes, format: action.format }
       return this.load(action.side, action.kind === 'select' ? action.selection : undefined)

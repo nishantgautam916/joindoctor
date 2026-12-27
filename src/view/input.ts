@@ -1,3 +1,4 @@
+import { labels } from '../engine/detectors'
 import type { Side } from '../engine/model'
 import type { Format, TableSelection, ReadError } from '../io/types'
 import type { Page } from '../protocol'
@@ -119,7 +120,8 @@ export function keyView(page: Page, dispatch: Dispatch): HTMLElement {
     const card = el('div', 'candidate', el('label', '', radio, el('strong', '', title)),
       el('p', '', s.unique + ' unique pairs · ' + s.shared + ' shared IDs · ' + s.repeated + ' repeated rows'),
       el('p', 'muted', coverage.join(' · ')))
-    if (s.probe) card.append(el('p', 'warning', 'Tentative with ' + s.probe + ' only. Confirmation starts with exact values.'))
+    if (s.probe) card.append(el('p', 'warning', 'Tentative with ' + s.probe + ' · ' + labels[s.probe] +
+      '. Confirmation starts with exact values.'))
     if (s.tiedCount > 1) card.append(el('p', 'warning', s.tiedCount + ' candidates tied, including any outside the top three.'))
     if (examples.length) card.append(el('details', '', el('summary', '', 'Example pairs · ' +
       examples[0].map((r, i) => raw(r.cells[s.columns[i]])).join(' ↔ ')),

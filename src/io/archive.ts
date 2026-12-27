@@ -41,6 +41,29 @@ function checksum(bytes: Uint8Array): number {
   return (~n) >>> 0
 }
 
+function verifySheet(xml: string, seen: number): number {
+  ensure(/<(?:\w+:)?worksheet[\s>]/.test(xml) && /<\/(?:\w+:)?worksheet\s*>/.test(xml))
+  // Column styles and hyperlink ranges can expand during parsing, even on empty sheets.
+  for (const col of xml.matchAll(/<(?:\w+:)?col\s[^>]*\bmax=["']([^"']+)/g)) {
+    ensure(/^\d+$/.test(col[1]) && Number(col[1]) <= 16384, 'grid')
+  }
+  for (const link of xml.matchAll(/<(?:\w+:)?hyperlink\s[^>]*\bref=["']([^"']+)/g)) {
+    ensure(/^[A-Z]{1,3}\d{1,7}$/.test(link[1]), 'grid')
+  }
+  let open = false
+  for (const [tag] of xml.matchAll(/<\/?(?:\w+:)?c(?:\s[^>]*)?\/?>/g)) {
+    const closing = tag.startsWith('</')
+    ensure(open === closing)
+    open = !closing && !tag.endsWith('/>')
+    if (closing) continue
+    ensure(++seen <= maxCells * 2, 'grid')
+    const address = /\br=["']([^"']*)["']/.exec(tag)
+    if (address) ensure(/^[A-Z]{1,3}[1-9]\d{0,6}$/.test(address[1]), 'grid')
+  }
+  ensure(!open)
+  return seen
+}
+
 // Bound actual expansion, not just central-directory claims. Reject ZIP64,
 // encrypted, spanned and ambiguous packages before handing them to SheetJS.
 export async function checkArchive(bytes: ArrayBuffer): Promise<void> {
@@ -77,15 +100,7 @@ export async function checkArchive(bytes: ArrayBuffer): Promise<void> {
       standard = manifest.includes('spreadsheetml.sheet.main+xml')
     }
     if (name.startsWith('xl/worksheets/') && name.endsWith('.xml')) {
-      const xml = decoder.decode(data)
-      ensure(/<(?:\w+:)?worksheet[\s>]/.test(xml) && /<\/(?:\w+:)?worksheet\s*>/.test(xml))
-      for (const tag of xml.matchAll(/<(?:\w+:)?c(?:\s|>)/g)) {
-        if (tag && ++cells > maxCells * 2) throw new InputError({ code: 'grid' })
-      }
-      // SheetJS expands hyperlink ranges into cells even when the cells are blank.
-      for (const link of xml.matchAll(/<(?:\w+:)?hyperlink\s[^>]*\bref=["']([^"']+)/g)) {
-        ensure(/^[A-Z]{1,3}\d{1,7}$/.test(link[1]), 'grid')
-      }
+      cells = verifySheet(decoder.decode(data), cells)
     }
     cursor += 46 + len + u16(cursor + 30) + u16(cursor + 32)
   }
