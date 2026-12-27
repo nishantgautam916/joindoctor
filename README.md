@@ -87,8 +87,8 @@ The project was produced in eight planned stages. Prompts link to the stage brie
 
 | Stage | Prompt | Output | Model / effort | Reason from the plan |
 | --- | --- | --- | --- | --- |
-| 1 · Understand | [01-understand](prompts/01-understand.md) | [01-understand](docs/01-understand.md) | gpt-6.3-astra / high | Evidence gathering and taxonomy require careful distinctions. |
-| 2 · Plan | [02-plan](prompts/02-plan.md) | [02-plan](docs/02-plan.md) | gpt-6.3-astra / high | Scope and contracts need deliberate reasoning before implementation. |
+| 1 · Understand | [01-understand](prompts/01-understand.md) | [01-understand](docs/01-understand.md) | Not recorded | No one-line reason is recorded in the plan. |
+| 2 · Plan | [02-plan](prompts/02-plan.md) | [02-plan](docs/02-plan.md) | Not recorded | No one-line reason is recorded in the plan. |
 | 3 · Build | [03-build](prompts/03-build.md) | [03-build-notes](docs/03-build-notes.md), [build evidence](evidence/03-build.md) | gpt-6.3-astra / xhigh | Preserving identity across combined fixes, exclusions and undo is the hardest design and implementation work. |
 | 4 · Test | [04-test](prompts/04-test.md) | [04-test](evidence/04-test.md) | gpt-6.2-sol / high | Broad fixture generation and browser checks benefit from fast iteration against explicit expectations. |
 | 5 · Review | [05-review](prompts/05-review.md) | [05-review](docs/05-review.md) | gpt-6.3-astra / xhigh | Silent false matches and data leakage require challenging the assumptions behind passing tests. |
