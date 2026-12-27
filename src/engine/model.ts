@@ -1,0 +1,22 @@
+export type Side = 'L' | 'R'
+export type RowId = `${Side}:${number}`
+export type Cell = {
+  kind: 'text' | 'number' | 'blank' | 'date' | 'error' | 'boolean' | 'unsupported'
+  value: string | number | boolean | null
+  display?: string
+  format?: string
+  formula?: string
+}
+export type Row = { id: RowId, record: number, cells: readonly Cell[] }
+export type Table = { side: Side, sheet?: string, header: number, names: readonly string[], rows: readonly Row[] }
+export type Tables = readonly [Table, Table]
+export type Columns = readonly [number, number]
+export type Pair = readonly [RowId, RowId]
+export type Key = readonly ['text', string] | readonly ['number', number]
+export const rules = Object.freeze(['J03', 'J12', 'J11', 'J02', 'J09', 'J07'] as const)
+export type Rule = typeof rules[number]
+export type Code = Rule | 'J04' | 'J05' | 'J06' | 'J08' | 'J10' | 'J13' | 'J16' | 'J17'
+export type Policy = { enabled: readonly Rule[], placeholders: readonly string[] }
+export const defaults: Policy = Object.freeze({
+  enabled: Object.freeze([]), placeholders: Object.freeze(['missing', 'n/a', '-', '0', 'null', '#n/a'])
+})
