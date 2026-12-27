@@ -297,9 +297,13 @@ async function exercise(send) {
   await ready('#headerL')
   await putFile('R', csv([...orders].reverse()))
   await ready('#rank:enabled')
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".controls label, .controls button"), c => c.firstChild.textContent)'),
+    ['Left delimiter', 'Left header row', 'Update left', 'Right delimiter', 'Right header row', 'Update right'])
   await press('#rank')
   await ready('input[name=key]')
   assert.equal(await evaluate('document.querySelector(".candidate strong").textContent'), '1 · Row ↔ 1 · Row')
+  assert.match(await evaluate('document.querySelector(".candidate").textContent'), /row numbers/)
+  assert.doesNotMatch(await evaluate('document.querySelectorAll(".candidate")[1].textContent'), /row numbers/)
   assert.equal(await evaluate('document.querySelector(".stack button").disabled'), true)
   assert.equal(await evaluate('!!document.querySelector(".candidate input:checked")'), false)
   await press('.candidate:first-of-type input', true)

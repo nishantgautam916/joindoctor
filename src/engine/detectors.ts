@@ -19,7 +19,7 @@ const advice: Readonly<Record<Code, readonly [string, string]>> = {
   J05: ['Only whitespace, invisible marks or controls remain.', 'Supply a real ID. Blanks cannot pair.'],
   J06: ['The placeholder list also catches IDs with hidden marks or controls.', 'Edit the list only for legitimate IDs and check for repeats.'],
   J07: ['Removing zeros from digit strings helps align IDs.', 'Check fixed widths and review any collisions.'],
-  J08: ['There is no exact overlap or a stronger column pair exists.', 'Check another field on a known record before confirming.'],
+  J08: ['There is no exact overlap or other columns give more unique pairs.', 'Check a known record. More matches can still mean the wrong ID.'],
   J09: ['Lowercasing text helps align different IDs.', 'Check that case is insignificant in both systems.'],
   J10: ['The left ID occurs more than once.', 'Check the level of detail and keep legitimate transactions.'],
   J11: ['Replacing nonbreaking spaces helps align IDs.', 'Check for edge spaces that also need trimming.'],
