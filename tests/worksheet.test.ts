@@ -9,10 +9,10 @@ import { table } from './fixtures/tables'
 
 // Replace the data row directly. A round trip through the writer would
 // normalize the exact XML spelling or type we want to submit to the reader.
-function worksheet(cells: string, finalCell?: string): ArrayBuffer {
+function worksheet(cells: string, finalCell?: string, bookSST = false): ArrayBuffer {
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([['ID'], [1], ['retain']]), 'Data')
-  const zip = XLSX.CFB.read(XLSX.write(book, { type: 'buffer' }), { type: 'buffer' })
+  const zip = XLSX.CFB.read(XLSX.write(book, { type: 'buffer', bookSST }), { type: 'buffer' })
   const part = XLSX.CFB.find(zip, '/xl/worksheets/sheet1.xml')
   let xml = Buffer.from(part.content).toString().replace(/<row r="2">.*?<\/row>/, '<row r="2">' + cells + '</row>')
   if (finalCell) xml = xml.replace(/<row r="3">.*?<\/row>/, '<row r="3">' + finalCell + '</row>')
@@ -20,6 +20,31 @@ function worksheet(cells: string, finalCell?: string): ArrayBuffer {
   part.size = part.content.length
   return Uint8Array.from(XLSX.CFB.write(zip, { type: 'buffer', fileType: 'zip' })).buffer
 }
+
+function relocateSheet(bytes: ArrayBuffer): ArrayBuffer {
+  const zip = XLSX.CFB.read(Buffer.from(bytes), { type: 'buffer' })
+  const part = XLSX.CFB.find(zip, '/xl/worksheets/sheet1.xml')
+  zip.FullPaths[zip.FileIndex.indexOf(part)] = 'Root Entry/xl/records.xml'
+  part.name = 'records.xml'
+  for (const path of ['/xl/_rels/workbook.xml.rels', '/[Content_Types].xml']) {
+    const meta = XLSX.CFB.find(zip, path)
+    meta.content = Buffer.from(Buffer.from(meta.content).toString().replaceAll('worksheets/sheet1.xml', 'records.xml'))
+    meta.size = meta.content.length
+  }
+  return Uint8Array.from(XLSX.CFB.write(zip, { type: 'buffer', fileType: 'zip' })).buffer
+}
+
+test.each([['1.5', false], ['1.5', true], ['2', false]] as const)('reject invalid shared-string reference %s (relocated %s)', async (index, moved) => {
+  const source = worksheet('<c r="A2" t="s"><v>' + index + '</v></c>', '<c r="A3"><v>42</v></c>', true)
+  const result = await openTable(moved ? relocateSheet(source) : source, 'xlsx', 'L')
+  expect(result).toMatchObject({ ok: false, error: { code: 'fidelity' } })
+})
+
+test('worksheet checks follow the contents even when the workbook points to another XML path', async () => {
+  const input = (n: string) => openTable(relocateSheet(worksheet('<c r="A2"><v>' + n + '</v></c>')), 'xlsx', 'L')
+  expect(await input('42')).toMatchObject({ ok: true, data: { preview: { count: 2 } } })
+  expect(await input('42x')).toMatchObject({ ok: false, error: { code: 'fidelity' } })
+})
 
 test.each(['#SPILL!', '#CALC!', '#N/A'])('include a trailing %s error in preview and audit using its original text', async error => {
   const result = await openTable(worksheet('<c r="A2"><v>42</v></c>', '<c r="A3" t="e"><v>' + error + '</v></c>'), 'xlsx', 'L')

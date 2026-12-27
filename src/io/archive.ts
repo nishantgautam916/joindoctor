@@ -55,7 +55,9 @@ function verifyNumber(value: string): void {
   ensure(!end || end <= point, 'fidelity')
 }
 
-function verifyScalar(tag: string, body: string): void {
+type BookChecks = { cells: number, highestIndex: number, stringCount?: number }
+
+function verifyScalar(tag: string, body: string, checks: BookChecks): void {
   const type = /\st\s*=\s*["']([^"']*)["']/.exec(tag)?.[1] ?? 'n'
   // The str path unescapes once before UTF-8 decoding and once after it.
   // Even an escaped underscore can introduce a second Excel escape.
@@ -71,6 +73,10 @@ function verifyScalar(tag: string, body: string): void {
   }
   const value = /<(?:\w+:)?v(?:\s[^>]*)?>([^<]*)</.exec(body)?.[1].trim()
   if (type === 'n' && value) verifyNumber(value)
+  if (type === 's' && value !== undefined) {
+    ensure(/^\d+$/.test(value), 'fidelity')
+    checks.highestIndex = Math.max(checks.highestIndex, Number(value))
+  }
 }
 
 function verifyText(xml: string): void {
@@ -96,7 +102,7 @@ function verifyText(xml: string): void {
 
 // SheetJS stores cells by address. Check coordinates before overwrites or
 // skipped cells can make a repeated ID appear unique.
-function verifyGrid(xml: string, seen: number): number {
+function verifyGrid(xml: string, checks: BookChecks): void {
   let row = 0, column = 0, inRow = false, inData = false, found = false
   let open: { tag: string, start: number } | undefined
   for (const match of xml.matchAll(/<\/?(?:\w+:)?(sheetData|row|c)(?:\s[^>]*)?\/?>/g)) {
@@ -124,14 +130,14 @@ function verifyGrid(xml: string, seen: number): number {
     ensure(inRow)
     if (closing) {
       ensure(open)
-      verifyScalar(open.tag, xml.slice(open.start, match.index))
+      verifyScalar(open.tag, xml.slice(open.start, match.index), checks)
       open = undefined
       continue
     }
     // SheetJS splits cells on a literal space after c, not arbitrary XML whitespace.
     ensure(!open && /^<(?:\w+:)?c /.test(tag))
     if (!empty) open = { tag, start: match.index + tag.length }
-    ensure(++seen <= maxCells * 2, 'grid')
+    ensure(++checks.cells <= maxCells * 2, 'grid')
     const address = /\sr=["']([A-Z]{1,3})([1-9]\d{0,6})["']/.exec(tag)
     ensure(address && Number(address[2]) === row)
     let next = 0
@@ -140,10 +146,9 @@ function verifyGrid(xml: string, seen: number): number {
     column = next
   }
   ensure(found && !inData && !inRow && !open)
-  return seen
 }
 
-function verifySheet(xml: string, seen: number): number {
+function verifySheet(xml: string, checks: BookChecks): void {
   ensure(/<(?:\w+:)?worksheet[\s>]/.test(xml) && /<\/(?:\w+:)?worksheet\s*>/.test(xml))
   // Column styles and hyperlink ranges can expand during parsing, even on empty sheets.
   for (const col of xml.matchAll(/<(?:\w+:)?col\s[^>]*\bmax=["']([^"']+)/g)) {
@@ -152,7 +157,31 @@ function verifySheet(xml: string, seen: number): number {
   for (const link of xml.matchAll(/<(?:\w+:)?hyperlink\s[^>]*\bref=["']([^"']+)/g)) {
     ensure(/^[A-Z]{1,3}\d{1,7}$/.test(link[1]), 'grid')
   }
-  return verifyGrid(xml, seen)
+  verifyGrid(xml, checks)
+}
+
+function verifyPart(name: string, data: Uint8Array, checks: BookChecks): void {
+  // Workbook relationships can point outside xl/worksheets. Identify the
+  // parts by their contents too, without keeping decompressed XML around.
+  if (!name.endsWith('.xml') && data[0] !== 60 && data[0] !== 0xef) return
+  const xml = decoder.decode(data)
+  if ((name.startsWith('xl/worksheets/') && name.endsWith('.xml')) || /<(?:\w+:)?worksheet[\s>]/.test(xml)) {
+    verifyText(xml)
+    verifySheet(xml, checks)
+  } else if (name === 'xl/sharedstrings.xml' || /<(?:\w+:)?sst[\s/>]/.test(xml)) {
+    verifyText(xml)
+    ensure(checks.stringCount === undefined)
+    // Count actual entries in the form understood by the reader. The
+    // declared uniqueCount may be stale and ZIP entry order is arbitrary.
+    let count = 0, open = false
+    for (const [tag] of xml.matchAll(/<\/?(?:\w+:)?(?:si|sstItem)(?=[\s/>])[^>]*>/g)) {
+      ensure(open === tag.startsWith('</') && !/[\s]|\/>/.test(tag), 'fidelity')
+      if (open) count++
+      open = !open
+    }
+    ensure(!open, 'fidelity')
+    checks.stringCount = count
+  }
 }
 
 // Bound actual expansion, not just central-directory claims. Reject ZIP64,
@@ -169,7 +198,8 @@ export async function checkArchive(bytes: ArrayBuffer): Promise<void> {
   const count = u16(end + 10), directory = u32(end + 16)
   ensure(count === u16(end + 8) && count <= 512 && directory + u32(end + 12) === end, 'expansion')
   const seen = new Set<string>()
-  let cursor = directory, total = 0, cells = 0, standard = false
+  const checks: BookChecks = { cells: 0, highestIndex: -1 }
+  let cursor = directory, total = 0, standard = false
   for (let i = 0; i < count; ++i) {
     ensure(u32(cursor) === 0x02014b50)
     const offset = u32(cursor + 42), flags = u16(cursor + 8), method = u16(cursor + 10)
@@ -200,13 +230,9 @@ export async function checkArchive(bytes: ArrayBuffer): Promise<void> {
       ensure(!/<Override\b[^>]*(?:macroenabled|vbaproject|macrosheet)/i.test(manifest), 'protected')
       standard = manifest.includes('spreadsheetml.sheet.main+xml')
     }
-    const worksheet = name.startsWith('xl/worksheets/') && name.endsWith('.xml')
-    if (worksheet || name === 'xl/sharedstrings.xml') {
-      const xml = decoder.decode(data)
-      verifyText(xml)
-      if (worksheet) cells = verifySheet(xml, cells)
-    }
+    verifyPart(name, data, checks)
     cursor += 46 + len + u16(cursor + 30) + u16(cursor + 32)
   }
   ensure(cursor === end && standard && seen.has('xl/workbook.xml'))
+  ensure(checks.highestIndex < (checks.stringCount ?? 0), 'fidelity')
 }
