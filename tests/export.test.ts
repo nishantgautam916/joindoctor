@@ -50,3 +50,12 @@ test('refuse overlong fields and inconsistent partners before export', () => {
   expect(() => workbook(data)).toThrow('output')
   expect(() => workbook({ ...data, approved: { ...data.approved, pairs: [] } })).toThrow('accounting')
 })
+
+test('XML-like literal strings survive Excel escape syntax and entity decoding', () => {
+  const values = ['_x0041_', 'a &amp; b', '_x005F_', 'x&#42;', '_x000d_']
+  const bytes = workbook(audit(tables(values, values)))
+  const { Left, Right, Matched } = XLSX.read(bytes, { type: 'array' }).Sheets
+  values.forEach((text, i) => {
+    for (const sheet of [Left, Right, Matched]) expect(sheet['D' + (i + 2)]).toMatchObject({ t: 's', v: text })
+  })
+})

@@ -81,10 +81,19 @@ function output(grids: Record<string, Grid>): Uint8Array {
   }
   const book = XLSX.utils.book_new()
   for (const [name, grid] of Object.entries(grids)) {
+    // XLSX escapes use _xHHHH_. Quote the underscore and use shared strings
+    // to prevent a second XML decode of literal IDs and entity-like content.
+    for (const row of grid) for (let i = 0; i < row.length; i++) {
+      const field = row[i]
+      if (typeof field !== 'string' || !field.includes('_')) continue
+      const encoded = field.replace(/_(?=x[\da-f]{4}_)/gi, '_x005F_')
+      if (encoded.length > 32767) throw new InputError({ code: 'output' })
+      row[i] = encoded
+    }
     const sheet = XLSX.utils.aoa_to_sheet(grid, { dense: true })
     XLSX.utils.book_append_sheet(book, sheet, name)
   }
-  return new Uint8Array(XLSX.write(book, { bookType: 'xlsx', type: 'array', compression: true }))
+  return new Uint8Array(XLSX.write(book, { bookType: 'xlsx', type: 'array', compression: true, bookSST: true }))
 }
 
 export function workbook(audit: Audit): Uint8Array {
