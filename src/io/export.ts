@@ -50,8 +50,8 @@ function summary({ tables, columns, approved, baseline }: Audit): Grid {
 
 function evidence(audit: Audit, notes: Map<RowId, string>): Grid {
   const grid: Grid = [['Finding', 'Status', 'Reason', 'Suggested action', 'Left rows', 'Right rows',
-    'Left distinct', 'Right distinct', 'Avoided exact pairs', 'Rules and exclusions', 'Recovered pairs',
-    'At-risk pairs', 'Affected references (continued in separate rows)']]
+    'Left distinct', 'Right distinct', 'Avoided exact pairs', 'Rules and exclusions', 'Recovered pairs across all rows',
+    'At-risk pairs across all rows', 'Affected references (continued in separate rows)']]
   visitFindings(audit, ({ finding, proposal, totals }) => {
     const { code, rows, reason, action, affected, distinct, avoided } = finding
     if (!proposal) for (const [id, note] of finding.notes) {
