@@ -15,15 +15,16 @@ Export an auditable result that accounts for every source row on both sides.
 
 ## Layout and commands
 
-Stages 1–2 contain planning material only. Stage 3 will introduce the following layout and npm commands.
+Stage 3 introduced the local build. See `docs/03-build-notes.md` for reader limits and implementation decisions.
 
 - `src/engine/` holds pure TypeScript for projection, ranking, matching, simulation and findings.
 - `src/io/` reads local inputs and writes the audit workbook.
-- `src/worker.ts` runs jobs and owns in-memory state. `src/ui.ts` handles the page and downloads.
-- `tests/` holds Vitest tests. `tests/fixtures/` holds synthetic pairs and expected results.
+- `src/worker.ts` queues jobs. `src/session.ts` owns the worker’s in-memory run, `src/details.ts` pages results and `src/protocol.ts` defines messages.
+- `src/ui.ts` handles the page and downloads. `src/view/` builds the native controls and evidence tables.
+- `tests/` holds Vitest tests. `tests/fixtures/` holds synthetic table builders. `public/samples/` contains the two invented CSV exports embedded at build time.
 - `dist/` is generated output for GitHub Pages. Never publish the repository as the site.
 
-| Task | Command once scaffolded |
+| Task | Command |
 | --- | --- |
 | Install from the committed lockfile | `npm ci` |
 | Run Vite locally | `npm run dev` |
