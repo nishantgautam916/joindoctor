@@ -60,6 +60,11 @@ export function assertAccounted(tables: Tables, snapshot: Snapshot): void {
     requireValid(row.id === (i === 0 ? 'L:' : 'R:') + row.record && !input.has(row.id))
     input.add(row.id)
   }
+  const keys = new Set<string | number>()
+  for (const g of snapshot.groups) {
+    requireValid((g.left.length || g.right.length) && !keys.has(g.key[1]))
+    keys.add(g.key[1])
+  }
   const index = members(snapshot.groups)
   const rows = new Map(snapshot.rows.map(r => [r.projection.id, r]))
   const pairs = new Map(snapshot.pairs)
