@@ -93,8 +93,8 @@ The project was produced in eight planned stages. Prompts link to the stage brie
 | 4 · Test | [04-test](prompts/04-test.md) | [04-test](evidence/04-test.md) | gpt-6.2-sol / high | Broad fixture generation and browser checks benefit from fast iteration against explicit expectations. |
 | 5 · Review | [05-review](prompts/05-review.md) | [05-review](docs/05-review.md) | gpt-6.3-astra / xhigh | Silent false matches and data leakage require challenging the assumptions behind passing tests. |
 | 6 · Document | [06-document](prompts/06-document.md) | [this README](README.md), [walkthrough](docs/06-walkthrough.md), [evidence index](evidence/README.md) | gpt-6-luna / low | This is a short translation of tested behaviour into instructions. |
-| 7 · Ship | Planned; prompt not written | Not started | gpt-6.2-sol / medium | Hosting configuration and production verification need some troubleshooting. |
-| 8 · Automate | Planned; prompt not written | Not started | gpt-6-luna / medium | The workflow encodes commands already proven in stages 4 and 7. |
+| 7 · Ship | [07-ship](prompts/07-ship.md) | [07-ship](docs/07-ship.md), [ship evidence](evidence/07-ship.md) | gpt-6.2-sol / medium | Hosting configuration and production verification need some troubleshooting. |
+| 8 · Automate | [08-automate](prompts/08-automate.md) | [automation definition](docs/08-automation.md), [Codex evidence pack](evidence/CODEX_EVIDENCE_PACK.md) | gpt-6-luna / medium | The workflow encodes commands already proven in stages 4 and 7. |
 
 
 ## Licence
