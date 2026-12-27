@@ -60,7 +60,34 @@ test('seed 314159 · 1,000 small jobs agree with slow enumeration, including rev
       return simulate(t, columns, b, b, policy)
     }
     const p = run(data)
-    expect(p.proposed.pairs, 'case ' + n).toEqual(expected(data, policy))
+    const caseId = 'seed 314159 case ' + n
+    expect(p.proposed.pairs, caseId).toEqual(expected(data, policy))
+    expect(run(data), caseId).toEqual(p)
+    const b = baseline(data, columns)
+    const approved = new Map(b.rows.map(r => [r.projection.id, r.partner]))
+    const partners = new Map(p.proposed.rows.map(r => [r.projection.id, r.partner]))
+    const ids = data.flatMap(t => t.rows.map(r => r.id))
+    expect([...partners.keys()], caseId).toEqual(ids)
+    expect([...p.changes.keys()], caseId).toEqual(ids)
+    for (const row of p.proposed.rows) {
+      const { id, original } = row.projection
+      const v = key(original, policy)
+      const partner = partners.get(id)
+      const old = approved.get(id)
+      const change = old ? (partner === old ? 'kept' : 'atRisk')
+        : partner && !approved.get(partner) ? 'recovered' : 'unresolved'
+      expect(p.changes.get(id), caseId).toBe(change)
+      if (partner) expect(partners.get(partner), caseId).toBe(id)
+      const peers = data.flatMap(t => t.rows.filter(r => key(r.cells[0], policy) === v))
+      const repeated = ['L', 'R'].some(s => peers.filter(r => r.id[0] === s).length > 1)
+      const outcome = v === null ? 'excluded' : repeated ? 'ambiguous'
+        : partner ? (partner === old ? 'exact' : 'cleaned') : id[0] === 'L' ? 'leftOnly' : 'rightOnly'
+      expect(row.outcome, caseId).toBe(outcome)
+    }
+    const noop = simulate(data, columns, b, p.proposed, policy)
+    expect(noop.proposed, caseId).toEqual(p.proposed)
+    expect(noop.switches, caseId).toEqual([])
+    expect([...noop.changes.values()].every(c => c === 'kept' || c === 'unresolved'), caseId).toBe(true)
     const backwards = data.map(t => ({ ...t, rows: [...t.rows].reverse() }))
     const permuted = run([backwards[0], backwards[1]])
     expect([...permuted.proposed.pairs].reverse()).toEqual(p.proposed.pairs)
