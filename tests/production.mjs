@@ -1,0 +1,285 @@
+// Run after npm run build with node tests/production.mjs [path to Chrome].
+import process from 'node:process'
+import console from 'node:console'
+import { performance } from 'node:perf_hooks'
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join, dirname, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import * as XLSX from 'xlsx'
+
+const { fetch, WebSocket } = globalThis
+const prefix = '/joindoctor/'
+const server = createServer(async (req, res) => {
+  const asset = req.url.slice(prefix.length) || 'index.html'
+  const type = asset.endsWith('.js') ? 'text/javascript' : asset.endsWith('.css') ? 'text/css' : 'text/html'
+  if (!req.url.startsWith(prefix) || !/^(index\.html|assets\/[\w.-]+\.(css|js))$/.test(asset)) {
+    res.writeHead(404).end()
+    return
+  }
+  try {
+    const data = await readFile(join('dist', asset))
+    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' }).end(data)
+  } catch { res.writeHead(404).end() }
+})
+const profile = await mkdtemp(join(tmpdir(), 'joindoctor-test-'))
+const chrome = spawn(process.argv[2] || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', [
+  '--headless', '--disable-background-networking', '--disable-extensions', '--no-first-run',
+  '--no-default-browser-check', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'
+], { windowsHide: true, stdio: 'ignore' })
+const exited = once(chrome, 'exit')
+const requests = [], failures = [], pending = new Map()
+let localBlobs = 0
+let browser, socket, next = 0, monitoring = false
+
+async function waitFor(check, description) {
+  const until = Date.now() + 10000
+  while (Date.now() < until) {
+    const result = await check()
+    if (result) return result
+    await delay(25)
+  }
+  throw new Error('Timeout waiting for ' + description)
+}
+
+function call(method, params = {}, sessionId) {
+  const id = ++next
+  return new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject })
+    socket.send(JSON.stringify({ id, method, params, sessionId }))
+  })
+}
+
+function receive(event) {
+  const { id, method, params, result, error } = JSON.parse(event.data)
+  if (id) {
+    const request = pending.get(id)
+    pending.delete(id)
+    if (error) request.reject(new Error(error.message))
+    else request.resolve(result)
+  } else if (method === 'Target.attachedToTarget' && params.targetInfo.type === 'worker') {
+    const session = params.sessionId
+    Promise.all(['Network.enable', 'Runtime.enable'].map(m => call(m, {}, session)))
+      .then(() => call('Runtime.runIfWaitingForDebugger', {}, session))
+      .catch(() => failures.push('Worker monitoring failed'))
+  } else if (method === 'Network.requestWillBeSent' && monitoring) {
+    const scheme = params.request.url.split(':')[0]
+    if (scheme === 'blob') localBlobs++
+    else requests.push(scheme)
+  } else if (['Runtime.consoleAPICalled', 'Runtime.exceptionThrown', 'Log.entryAdded'].includes(method)) {
+    failures.push(method)
+  }
+}
+
+async function connect() {
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const port = await waitFor(async () => {
+    try { return (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0] }
+    catch { return false }
+  }, 'Chrome')
+  const endpoint = 'http://127.0.0.1:' + port
+  browser = await (await fetch(endpoint + '/json/version')).json()
+  socket = new WebSocket(browser.webSocketDebuggerUrl)
+  await once(socket, 'open')
+  socket.addEventListener('message', receive)
+  const { targetInfos } = await call('Target.getTargets')
+  const page = targetInfos.find(t => t.type === 'page')
+  const { sessionId } = await call('Target.attachToTarget', { targetId: page.targetId, flatten: true })
+  const send = (method, params) => call(method, params, sessionId)
+  await send('Page.enable')
+  await send('Runtime.enable')
+  await send('Network.enable')
+  await send('Log.enable')
+  await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true })
+  await call('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: profile })
+  return send
+}
+
+async function exercise(send) {
+  const url = 'http://127.0.0.1:' + server.address().port + prefix
+  const evaluate = async expression => {
+    const { result, exceptionDetails } = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
+    assert.ok(!exceptionDetails, 'Page expression failed')
+    return result.value
+  }
+  const ready = selector => waitFor(() => evaluate(
+    'document.querySelector("#app[aria-busy=false]") && !!document.querySelector(' + JSON.stringify(selector) + ')'
+  ), selector)
+  const key = async (key, code, virtualKey, modifiers = 0) => {
+    for (const type of ['keyDown', 'keyUp']) {
+      const text = key === 'Enter' ? '\r' : key === ' ' ? ' ' : ''
+      await send('Input.dispatchKeyEvent', { type, key, code, text, windowsVirtualKeyCode: virtualKey, modifiers })
+    }
+  }
+  const press = async (selector, space = false) => {
+    await waitFor(async () => {
+      if (await evaluate('document.activeElement.matches(' + JSON.stringify(selector) + ')')) return true
+      await key('Tab', 'Tab', 9)
+      return false
+    }, 'keyboard focus on ' + selector)
+    await key(space ? ' ' : 'Enter', space ? 'Space' : 'Enter', space ? 32 : 13)
+  }
+  const chooseKey = async () => {
+    await ready('input[name=key]')
+    await press('.candidate:first-of-type input', true)
+    await press('button.primary')
+    await ready('#J02')
+  }
+  const download = async () => {
+    await press('#download')
+    await ready('#download')
+    const path = join(profile, 'JoinDoctor.xlsx')
+    const bytes = await waitFor(() => readFile(path).catch(() => false), 'download')
+    const book = XLSX.read(bytes, { type: 'buffer' })
+    assert.deepEqual(book.SheetNames, ['Summary', 'Matched', 'Left', 'Right', 'Findings'])
+    return book.Sheets
+  }
+  const upload = async (side, name) => {
+    const { root } = await send('DOM.getDocument')
+    const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: '#file' + side })
+    await send('DOM.setFileInputFiles', { nodeId, files: [resolve('tests/fixtures/golden', name)] })
+    await ready('#header' + side)
+  }
+  const layout = async (width, height, deviceScaleFactor = 1) => {
+    await send('Emulation.setDeviceMetricsOverride', { width, height, mobile: false, deviceScaleFactor })
+    assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true)
+    assert.equal(await evaluate('devicePixelRatio'), deviceScaleFactor)
+  }
+  await send('Page.navigate', { url })
+  await ready('.sample')
+  await layout(1280, 720)
+  monitoring = true
+  await send('Network.setBlockedURLs', { urls: ['http://*', 'https://*'] })
+  await send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 })
+  await press('.sample')
+  await chooseKey()
+  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '22 approved pairs')
+  await press('#J02', true)
+  await ready('#apply:enabled')
+  assert.equal(await evaluate('document.querySelector(".snapshot h3").textContent'), '23 proposed pairs')
+  await press('#apply')
+  await ready('#undo:enabled')
+  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '23 approved pairs')
+  await press('#undo')
+  await ready('#undo:disabled')
+  const { Summary, Matched, Left, Right } = await download()
+  assert.equal(await evaluate('document.querySelector("#status").textContent'), 'Workbook prepared for download.')
+  assert.equal(Summary.B9.v, 22)
+  assert.match(Summary.B7.v, /^Rules none/)
+  assert.equal(Left.A41.v, 'L:41')
+  assert.equal(Right.A41.v, 'R:41')
+  assert.equal(Matched.A23.v, 'L:41')
+  assert.equal(Matched.B23.v, 'R:41')
+  assert.equal(Matched.A24, undefined)
+  console.log('Sample keyboard workflow, undo and workbook verified')
+  await press('#reset')
+  await ready('.sample')
+  await layout(640, 360, 2)
+  await upload('L', 'inventory-L.xlsx')
+  await press('#menuL', true)
+  await key('ArrowDown', 'ArrowDown', 40)
+  await key('Enter', 'Enter', 13)
+  await press('.source:first-child .controls button')
+  await ready('#headerL')
+  await upload('R', 'inventory-R.csv')
+  await press('#rank')
+  await chooseKey()
+  await press('#J03', true)
+  await ready('#apply:enabled')
+  await press('#apply')
+  await ready('#undo:enabled')
+  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '2 approved pairs')
+  await layout(640, 360, 2)
+  await press('#reset')
+  await ready('.sample')
+  console.log('Mixed XLSX/CSV keyboard workflow verified at 640 × 360 CSS pixels, scale factor 2')
+  for (const side of ['L', 'R']) {
+    await evaluate(`(() => {
+      const data = new DataTransfer()
+      const ids = Array.from({ length: 50000 }, (_, i) => 'ID-' + i)
+      data.items.add(new File(['ID\\n' + ids.join('\\n')], 'synthetic.csv'))
+      const field = document.querySelector('#file${side}')
+      field.files = data.files
+      field.dispatchEvent(new Event('change'))
+    })()`)
+    await ready('#header' + side)
+  }
+  await press('#rank')
+  await ready('input[name=key]')
+  await press('.candidate:first-of-type input', true)
+  await press('button.primary')
+  await waitFor(() => evaluate('!document.querySelector("#busy").hidden'), 'busy state')
+  const start = performance.now()
+  await press('#cancel')
+  await ready('.sample')
+  const cancelMs = Math.round(performance.now() - start)
+  assert.equal(await evaluate('document.querySelector("#context").textContent'), '')
+  await press('.sample')
+  await ready('input[name=key]')
+  await press('#reset')
+  await ready('.sample')
+  const putFile = (side, text) => evaluate(`(() => {
+    const data = new DataTransfer()
+    data.items.add(new File([${JSON.stringify(text)}], 'synthetic.csv'))
+    const field = document.querySelector('#file${side}')
+    field.files = data.files
+    field.dispatchEvent(new Event('change'))
+  })()`)
+  await putFile('L', 'ID,Value\nA,1\nB,2\nC,3\nD,4\nwrong')
+  await ready('#alert a')
+  assert.equal(await evaluate('document.activeElement.id'), 'alert')
+  await press('#alert a')
+  assert.equal(await evaluate('document.activeElement.id'), 'menuL')
+  const header = '<script>window.executed=true</script>'
+  const value = '<img src=x onerror=window.executed=true>'
+  await putFile('L', header + ',Note\nA,' + value)
+  await ready('.range')
+  assert.equal(await evaluate('document.body.textContent.includes(' + JSON.stringify(header) + ')'), true)
+  assert.equal(await evaluate('document.body.textContent.includes(' + JSON.stringify(value) + ')'), true)
+  assert.equal(await evaluate('!!window.executed || !!document.querySelector("#app script,#app img")'), false)
+  await putFile('R', 'ID,Flag\nA,yes')
+  await ready('#rank:enabled')
+  await press('#rank')
+  await chooseKey()
+  await press('.metrics button:nth-child(5)')
+  await ready('#rows h3')
+  await press('#rows button')
+  assert.equal(await evaluate('document.activeElement.matches(".metrics button:nth-child(5)")'), true)
+  await layout(640, 360, 2)
+  console.log('Error recovery, inert headers and cells, and return focus verified')
+  assert.equal(await evaluate('location.href'), url)
+  assert.equal(await evaluate('localStorage.length + sessionStorage.length'), 0)
+  assert.equal(await evaluate('document.cookie'), '')
+  assert.equal(await evaluate('indexedDB.databases().then(d => d.length)'), 0)
+  assert.equal(await evaluate('caches.keys().then(d => d.length)'), 0)
+  assert.deepEqual(requests, [])
+  assert.deepEqual(failures, [])
+  console.log({ browser: browser.Browser, requests: requests.length, localBlobs, failures: failures.length, cancelMs })
+  monitoring = false
+  await send('Network.setBlockedURLs', { urls: [] })
+  await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 })
+  await send('Page.reload', { ignoreCache: true })
+  await ready('.sample')
+  assert.equal(await evaluate('Array.from(document.querySelectorAll("input[type=file]")).every(i => !i.files.length)'), true)
+  assert.equal(await evaluate('document.querySelector("#context").textContent'), '')
+  console.log('Reload returned to empty file selection')
+}
+
+try {
+  await exercise(await connect())
+} finally {
+  if (socket) {
+    await call('Browser.close').catch(() => {})
+    socket.close()
+  } else chrome.kill()
+  server.close()
+  await exited
+  if (dirname(profile) === resolve(tmpdir()) && profile.startsWith(join(tmpdir(), 'joindoctor-test-'))) {
+    await rm(profile, { recursive: true, force: true, maxRetries: 3 })
+  }
+}
