@@ -1,0 +1,4 @@
+*.csv -text whitespace=cr-at-eol
+J02-L.csv -whitespace
+J05-L.csv -whitespace
+*.xlsx binary
