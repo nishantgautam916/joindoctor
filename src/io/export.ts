@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx'
 import { labels } from '../engine/detectors'
 import { assertAccounted, requireValid } from '../engine/match'
-import type { Cell, Key, Policy, Projection, RowId, Table } from '../engine/model'
+import { cellText, type Key, type Policy, type Projection, type RowId, type Table } from '../engine/model'
 import { outcomes, visitFindings } from '../engine/report'
 import type { Run } from '../engine/report'
 import { InputError } from './types'
@@ -9,12 +9,6 @@ import { InputError } from './types'
 export type Audit = Run
 type Field = string | number
 type Grid = Field[][]
-
-function literal(cell: Cell): string {
-  if (cell.formula !== undefined) return '=' + cell.formula
-  if (cell.kind === 'error' && cell.display) return cell.display
-  return String(cell.value ?? '')
-}
 
 function keyText(key?: Key): string {
   return key ? key[0] + ' ' + JSON.stringify(key[1]) : ''
@@ -103,7 +97,7 @@ export function workbook(audit: Audit): Uint8Array {
   const notes = new Map<RowId, string>()
   const findings = evidence(audit, notes)
   const index = new Map(approved.rows.map(r => [r.projection.id, r]))
-  const originals = new Map(tables.flatMap(t => t.rows.map(r => [r.id, r.cells.map(literal)] as const)))
+  const originals = new Map(tables.flatMap(t => t.rows.map(r => [r.id, r.cells.map(cellText)] as const)))
   const matched: Grid = [['Left reference', 'Right reference', 'Outcome', ...tables.flatMap(headings)]]
   for (const [left, right] of approved.pairs) {
     matched.push([left, right, index.get(left)!.outcome, ...originals.get(left)!, ...originals.get(right)!])
@@ -116,7 +110,7 @@ export function workbook(audit: Audit): Uint8Array {
       const c = p.original
       const reason = p.excluded ?? (outcome === 'ambiguous' ? 'Repeated ID or collision'
         : partner ? '' : 'No eligible opposite ID')
-      rows.push([row.id, c.kind, literal(c), String(c.value ?? ''), c.display ?? '', c.format ?? '',
+      rows.push([row.id, c.kind, cellText(c), String(c.value ?? ''), c.display ?? '', c.format ?? '',
         p.excluded ? '' : keyText(p.key), trace(p), outcome, partner ?? '', reason, notes.get(row.id) ?? '',
         ...originals.get(row.id)!])
     }

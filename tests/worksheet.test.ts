@@ -1,21 +1,41 @@
 import * as XLSX from 'xlsx'
 import { expect, test, vi } from 'vitest'
 import { baseline } from '../src/engine/match'
+import { suggest } from '../src/engine/suggest'
+import { workbook } from '../src/io/export'
 import { openTable } from '../src/io/read'
+import { raw } from '../src/view/html'
 import { table } from './fixtures/tables'
 
 // Replace the data row directly. A round trip through the writer would
 // normalize the exact XML spelling or type we want to submit to the reader.
-function worksheet(cells: string): ArrayBuffer {
+function worksheet(cells: string, finalCell?: string): ArrayBuffer {
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([['ID'], [1], ['retain']]), 'Data')
   const zip = XLSX.CFB.read(XLSX.write(book, { type: 'buffer' }), { type: 'buffer' })
   const part = XLSX.CFB.find(zip, '/xl/worksheets/sheet1.xml')
-  const xml = Buffer.from(part.content).toString().replace(/<row r="2">.*?<\/row>/, '<row r="2">' + cells + '</row>')
+  let xml = Buffer.from(part.content).toString().replace(/<row r="2">.*?<\/row>/, '<row r="2">' + cells + '</row>')
+  if (finalCell) xml = xml.replace(/<row r="3">.*?<\/row>/, '<row r="3">' + finalCell + '</row>')
   part.content = Buffer.from(xml)
   part.size = part.content.length
   return Uint8Array.from(XLSX.CFB.write(zip, { type: 'buffer', fileType: 'zip' })).buffer
 }
+
+test.each(['#SPILL!', '#CALC!', '#N/A'])('include a trailing %s error in preview and audit using its original text', async error => {
+  const result = await openTable(worksheet('<c r="A2"><v>42</v></c>', '<c r="A3" t="e"><v>' + error + '</v></c>'), 'xlsx', 'L')
+  if (!result.ok) throw new Error(result.error.code)
+  const { preview, table: left } = result.data
+  expect(preview.count).toBe(2)
+  expect(raw(preview.sample[1].cells[0])).toBe(error)
+  const tables = [left, table('R', [42, error])] as const
+  const columns = [0, 0] as const
+  const b = baseline(tables, columns)
+  expect(b.pairs).toEqual([['L:2', 'R:2']])
+  expect(b.rows[1]).toMatchObject({ outcome: 'excluded', projection: { id: 'L:3', original: { kind: 'error' } } })
+  const { Summary, Left } = XLSX.read(workbook({ tables, columns, baseline: b, approved: b, ranking: suggest(tables) })).Sheets
+  expect(Summary.D17.v).toBe(2)
+  expect([Left.A3.v, Left.C3.v, Left.D3.v, Left.I3.v, Left.M3.v]).toEqual(['L:3', error, error, 'excluded', error])
+})
 
 test.each([
   ['native date', '<c r="A2" t="d"><v>2024-01-01T00:00:00Z</v></c>', 45292],
