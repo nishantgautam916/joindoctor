@@ -1,0 +1,93 @@
+import { InputError, maxCells } from './types'
+
+const expandedLimit = 40 * 1024 * 1024
+const decoder = new TextDecoder('utf-8', { fatal: true })
+
+function ensure(valid: unknown, code = 'archive'): asserts valid {
+  if (!valid) throw new InputError({ code })
+}
+
+async function inflate(compressed: Uint8Array<ArrayBuffer>, method: number, size: number) {
+  if (method === 0) {
+    ensure(compressed.length === size)
+    return compressed
+  }
+  ensure(method === 8 && typeof DecompressionStream !== 'undefined', 'expansion')
+  const reader = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader()
+  const result = new Uint8Array(size)
+  let offset = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      ensure(offset + value.length <= size, 'expansion')
+      result.set(value, offset)
+      offset += value.length
+    }
+  } finally { await reader.cancel() }
+  ensure(offset === size)
+  return result
+}
+
+const crcTable = Uint32Array.from({ length: 256 }, (_, i) => {
+  let n = i
+  for (let j = 0; j < 8; j++) n = (n >>> 1) ^ ((n & 1) ? 0xedb88320 : 0)
+  return n
+})
+
+function checksum(bytes: Uint8Array): number {
+  let n = -1
+  for (const byte of bytes) n = (n >>> 8) ^ crcTable[(n ^ byte) & 255]
+  return (~n) >>> 0
+}
+
+// Bound actual expansion, not just central-directory claims. Reject ZIP64,
+// encrypted, spanned and ambiguous packages before handing them to SheetJS.
+export async function checkArchive(bytes: ArrayBuffer): Promise<void> {
+  const view = new DataView(bytes)
+  const u16 = (i: number) => view.getUint16(i, true)
+  const u32 = (i: number) => view.getUint32(i, true)
+  let end = bytes.byteLength - 22
+  const floor = Math.max(0, end - 65535)
+  while (end >= floor && u32(end) !== 0x06054b50) end--
+  ensure(end >= floor && u16(end + 20) + end + 22 === bytes.byteLength && !u32(end + 4))
+  const count = u16(end + 10), directory = u32(end + 16)
+  ensure(count === u16(end + 8) && count <= 512 && directory + u32(end + 12) === end, 'expansion')
+  const seen = new Set<string>()
+  let cursor = directory, total = 0, cells = 0, standard = false
+  for (let i = 0; i < count; ++i) {
+    ensure(u32(cursor) === 0x02014b50)
+    const offset = u32(cursor + 42), flags = u16(cursor + 8), method = u16(cursor + 10)
+    const size = u32(cursor + 24), packed = u32(cursor + 20), len = u16(cursor + 28)
+    const name = decoder.decode(new Uint8Array(bytes, cursor + 46, len)).toLowerCase()
+    ensure(!seen.has(name) && !name.includes('..') && !name.includes('\\') && !name.startsWith('/'))
+    seen.add(name)
+    ensure(!(flags & 1) && !/vbaproject|macrosheets|\.bin$/.test(name), 'protected')
+    ensure(u32(offset) === 0x04034b50 && u16(offset + 8) === method && u16(offset + 6) === flags)
+    ensure(u16(offset + 26) === len && decoder.decode(new Uint8Array(bytes, offset + 30, len)).toLowerCase() === name)
+    ensure((!u32(offset + 22) || u32(offset + 22) === size) && (!u32(offset + 18) || u32(offset + 18) === packed))
+    const start = offset + 30 + len + u16(offset + 28)
+    total += size
+    ensure(start + packed <= directory && total <= expandedLimit, 'expansion')
+    const data = await inflate(new Uint8Array(bytes, start, packed), method, size)
+    ensure(checksum(data) === u32(cursor + 16))
+    if (name === '[content_types].xml') {
+      const manifest = decoder.decode(data)
+      ensure(!/<Override\b[^>]*(?:macroenabled|vbaproject|macrosheet)/i.test(manifest), 'protected')
+      standard = manifest.includes('spreadsheetml.sheet.main+xml')
+    }
+    if (name.startsWith('xl/worksheets/') && name.endsWith('.xml')) {
+      const xml = decoder.decode(data)
+      ensure(/<(?:\w+:)?worksheet[\s>]/.test(xml) && /<\/(?:\w+:)?worksheet\s*>/.test(xml))
+      for (const tag of xml.matchAll(/<(?:\w+:)?c(?:\s|>)/g)) {
+        if (tag && ++cells > maxCells * 2) throw new InputError({ code: 'grid' })
+      }
+      // SheetJS expands hyperlink ranges into cells even when the cells are blank.
+      for (const link of xml.matchAll(/<(?:\w+:)?hyperlink\s[^>]*\bref=["']([^"']+)/g)) {
+        ensure(/^[A-Z]{1,3}\d{1,7}$/.test(link[1]), 'grid')
+      }
+    }
+    cursor += 46 + len + u16(cursor + 30) + u16(cursor + 32)
+  }
+  ensure(cursor === end && standard && seen.has('xl/workbook.xml'))
+}

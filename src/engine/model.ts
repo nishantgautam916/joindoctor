@@ -8,7 +8,7 @@ export type Cell = {
   formula?: string
 }
 export type Row = { id: RowId, record: number, cells: readonly Cell[] }
-export type Table = { side: Side, sheet?: string, header: number, names: readonly string[], rows: readonly Row[] }
+export type Table = { side: Side, delimiter?: ',' | ';' | '\t', sheet?: string, header: number, names: readonly string[], rows: readonly Row[] }
 export type Tables = readonly [Table, Table]
 export type Columns = readonly [number, number]
 export type Pair = readonly [RowId, RowId]
