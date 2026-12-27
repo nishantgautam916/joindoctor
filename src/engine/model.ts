@@ -20,3 +20,23 @@ export type Policy = { enabled: readonly Rule[], placeholders: readonly string[]
 export const defaults: Policy = Object.freeze({
   enabled: Object.freeze([]), placeholders: Object.freeze(['missing', 'n/a', '-', '0', 'null', '#n/a'])
 })
+
+export type Step = { rule: Rule, before: Key, after: Key }
+export type Projection = {
+  id: RowId, original: Cell, key?: Key, excluded?: string, steps: readonly Step[]
+}
+export type Group = { key: Key, left: readonly RowId[], right: readonly RowId[], collision: boolean }
+export type Outcome = 'excluded' | 'ambiguous' | 'exact' | 'cleaned' | 'leftOnly' | 'rightOnly'
+export type ResultRow = { projection: Projection, outcome: Outcome, partner?: RowId }
+export type Snapshot = {
+  policy: Policy, rows: readonly ResultRow[], groups: readonly Group[], pairs: readonly Pair[]
+}
+export type Change = 'kept' | 'atRisk' | 'recovered' | 'unresolved'
+export type Impact = {
+  proposed: Snapshot, changes: ReadonlyMap<RowId, Change>, switches: readonly RowId[]
+}
+export type Score = {
+  columns: Columns, shared: number, unique: number, hits: readonly [number, number], repeated: number,
+  probe?: Rule, samples: readonly Pair[], tiedCount: number
+}
+export type Ranking = { exact: readonly Score[], tentative: readonly Score[] }
