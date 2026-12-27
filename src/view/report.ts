@@ -54,7 +54,8 @@ function rows(caption: string, examples: Detail[]): HTMLElement {
 
 export function showSlice(node: HTMLElement, slice: Slice, data: Report, dispatch: Dispatch, opener?: HTMLElement): void {
   const { offset, count, filter } = slice
-  const title = el('h3', '', filterName(filter, data) + ' · ' + count + ' rows')
+  const range = 'Rows ' + (offset + 1) + '–' + Math.min(offset + 50, count) + ' of ' + count
+  const title = el('h3', '', filterName(filter, data) + ' · ' + range)
   title.tabIndex = -1
   const move = (n: number) => dispatch({ kind: 'page', filter, offset: n }, opener)
   const prev = button('Previous', () => move(offset - 50))
@@ -63,9 +64,10 @@ export function showSlice(node: HTMLElement, slice: Slice, data: Report, dispatc
   next.disabled = offset + 50 >= count
   const close = button('Close rows', () => { node.replaceChildren(); opener?.focus() })
   node.replaceChildren(el('div', 'toolbar', title, opener && close),
-    rows('Rows ' + (offset + 1) + '–' + Math.min(offset + 50, count) + ' of ' + count, slice.rows),
+    rows(range, slice.rows),
     el('div', 'actions', prev, next))
-  if (opener) title.focus()
+  // Initial render is detached. Paging that same table has no filter opener.
+  if (node.isConnected) title.focus()
 }
 
 function inspect(filter: Filter, dispatch: Dispatch, label: string, count: number, cls = '') {

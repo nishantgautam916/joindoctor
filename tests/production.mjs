@@ -1,4 +1,5 @@
 // Run after npm run build with node tests/production.mjs [path to Chrome].
+// Set JOINDOCTOR_SMALL=1 to reduce just the cancellation fixture.
 import process from 'node:process'
 import console from 'node:console'
 import { performance } from 'node:perf_hooks'
@@ -14,6 +15,7 @@ import * as XLSX from 'xlsx'
 
 const { fetch, WebSocket } = globalThis
 const prefix = '/joindoctor/'
+const cancelRows = process.env.JOINDOCTOR_SMALL === '1' ? 3000 : 50000
 // Include the inlined worker and both third-party parsers in the bundle check.
 const assets = await readdir('dist/assets')
 const scripts = assets.filter(f => f.endsWith('.js'))
@@ -177,6 +179,7 @@ async function exercise(send) {
   await press('#undo')
   await ready('#undo:disabled')
   const { Summary, Matched, Left, Right } = await download()
+  assert.equal(await evaluate('document.activeElement.id'), 'download', 'Return focus after saving')
   assert.equal(await evaluate('document.querySelector("#status").textContent'), 'Workbook prepared for download.')
   assert.equal(Summary.B9.v, 22)
   assert.match(Summary.B7.v, /^Rules none/)
@@ -210,7 +213,7 @@ async function exercise(send) {
   for (const side of ['L', 'R']) {
     await evaluate(`(() => {
       const data = new DataTransfer()
-      const ids = Array.from({ length: 50000 }, (_, i) => 'ID-' + i)
+      const ids = Array.from({ length: ${cancelRows} }, (_, i) => 'ID-' + i)
       data.items.add(new File(['ID\\n' + ids.join('\\n')], 'synthetic.csv'))
       const field = document.querySelector('#file${side}')
       field.files = data.files
@@ -286,6 +289,34 @@ async function exercise(send) {
   await ready('#undo:enabled')
   assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '2 approved pairs')
   console.log('Whole-policy totals, loss review and acknowledgement verified')
+  await press('#reset')
+  await ready('.sample')
+  const orders = Array.from({ length: 32 }, (_, i) => 'ORD-' + (i + 1))
+  const csv = rows => 'Row,Order\n' + rows.map((id, i) => (i + 1) + ',' + id).join('\n')
+  await putFile('L', csv(orders.map((id, i) => i < 2 ? id : id + ' ')))
+  await ready('#headerL')
+  await putFile('R', csv([...orders].reverse()))
+  await ready('#rank:enabled')
+  await press('#rank')
+  await ready('input[name=key]')
+  assert.equal(await evaluate('document.querySelector(".candidate strong").textContent'), '1 · Row ↔ 1 · Row')
+  assert.equal(await evaluate('document.querySelector(".stack button").disabled'), true)
+  assert.equal(await evaluate('!!document.querySelector(".candidate input:checked")'), false)
+  await press('.candidate:first-of-type input', true)
+  await key('ArrowDown', 'ArrowDown', 40)
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".stack select"), s => s.selectedIndex)'), [1, 1])
+  await press('.stack button')
+  await ready('#J02')
+  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '2 approved pairs')
+  await press('#J02', true)
+  await ready('#apply:enabled')
+  await press('#rows .actions button:last-child')
+  await waitFor(() => evaluate('document.querySelector("#rows caption")?.textContent === "Rows 51–60 of 60"'), 'second page')
+  assert.equal(await evaluate('document.activeElement.matches("#rows h3")'), true, 'Focus on the next page of preview evidence')
+  await press('#rows .actions button:first-child')
+  await waitFor(() => evaluate('document.querySelector("#rows caption")?.textContent === "Rows 1–50 of 60"'), 'first page')
+  assert.equal(await evaluate('document.activeElement.matches("#rows h3")'), true, 'Focus on the previous page of preview evidence')
+  console.log('Row-number distractor, keyboard override and preview pagination verified')
   assert.equal(await evaluate('location.href'), url)
   assert.equal(await evaluate('history.length'), historyLength)
   assert.equal(await evaluate('history.state'), null)
@@ -295,7 +326,7 @@ async function exercise(send) {
   assert.equal(await evaluate('caches.keys().then(d => d.length)'), 0)
   assert.deepEqual(requests, [])
   assert.deepEqual(failures, [])
-  console.log({ browser: browser.Browser, requests: requests.length, localBlobs, failures: failures.length, cancelMs })
+  console.log({ browser: browser.Browser, requests: requests.length, localBlobs, failures: failures.length, cancelRows, cancelMs })
   monitoring = false
   await send('Network.setBlockedURLs', { urls: [] })
   await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 })

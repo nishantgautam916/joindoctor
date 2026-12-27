@@ -153,7 +153,11 @@ function render(next: Page) {
 function receive({ data }: Reply) {
   pending(false, '')
   if (data instanceof Uint8Array) {
-    try { download(data); status.textContent = 'Workbook prepared for download.' }
+    try {
+      download(data)
+      status.textContent = 'Workbook prepared for download.'
+      byId('download').focus()
+    }
     catch { error({ code: 'output' }) }
   } else if ('failure' in data) {
     if (data.failure.code === 'check') root.inert = true

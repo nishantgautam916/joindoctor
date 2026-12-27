@@ -25,7 +25,6 @@ button.primary:hover:enabled { background: #01493f; color: white }
 button.plain { border-color: transparent; background: transparent; color: var(--green); padding: .35rem .6rem }
 button:disabled { color: #566972; background: #e7edef; border-color: #dbe4e7; cursor: default }
 button:focus-visible, :focus-visible, .drop:focus-within { outline: solid 3px #236acf; outline-offset: 3px }
-h1:focus, h3:focus { outline: none }
 a { color: inherit; font-weight: 650 }
 #steps { display: flex; align-items: center; gap: 1rem; padding: 1.5rem 0 .3rem; font-weight: 600; font-size: .93rem; color: var(--soft) }
 #steps span, #steps b { display: inline-flex; align-items: center; gap: .55rem }
