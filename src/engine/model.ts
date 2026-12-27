@@ -39,4 +39,12 @@ export type Score = {
   columns: Columns, shared: number, unique: number, hits: readonly [number, number], repeated: number,
   probe?: Rule, samples: readonly Pair[], tiedCount: number
 }
-export type Ranking = { exact: readonly Score[], tentative: readonly Score[] }
+export type Ranking = { candidates?: readonly Score[], exact: readonly Score[], tentative: readonly Score[] }
+
+export type Finding = {
+  code: Code, rows: readonly RowId[], reason: string, action: string, probe?: Policy,
+  notes: ReadonlyMap<RowId, string>, affected: readonly [number, number],
+  distinct: readonly [number, number], avoided?: number
+}
+export type Context = { tables: Tables, columns: Columns, ranking: Ranking, baseline: Snapshot,
+  approved: Snapshot, impact: Impact }
