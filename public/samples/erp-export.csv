@@ -1,0 +1,41 @@
+Order ID,Depot,Units,ERP state
+"JD-3101",Depot 1,4,Packed
+"JD-3102",Depot 2,8,Picked
+"JD-3103",Depot 3,12,Released
+"JD-3104",Depot 4,16,Packed
+"JD-3105",Depot 1,20,Picked
+"JD-3106",Depot 2,24,Released
+"JD-3107",Depot 3,28,Packed
+"JD-3108",Depot 4,4,Picked
+"JD-3109",Depot 1,8,Released
+"JD-3110",Depot 2,12,Packed
+"JD-3111",Depot 3,16,Picked
+"JD-3112",Depot 4,20,Released
+"JD-3113",Depot 1,24,Packed
+"JD-3114",Depot 2,28,Picked
+"JD-3115",Depot 3,4,Released
+"JD-3116",Depot 4,8,Packed
+"JD-3117",Depot 1,12,Picked
+"JD-3118",Depot 2,16,Released
+"JD-3119",Depot 3,20,Packed
+"JD-3120",Depot 4,24,Picked
+"JD-3121 ",Depot 1,28,Released
+"jd-3122",Depot 2,4,Packed
+"003123",Depot 3,8,Picked
+"JD 3124",Depot 4,12,Released
+"JD​-3125",Depot 1,16,Packed
+" jd-3126 ",Depot 2,20,Picked
+"MISSING",Depot 3,24,Released
+"0",Depot 4,28,Packed
+"",Depot 1,4,Picked
+"JD-3130",Depot 2,8,Released
+"JD-3131",Depot 3,12,Packed
+"JD-3131",Depot 4,16,Picked
+"JD-3132",Depot 1,20,Released
+"JD-3132",Depot 2,24,Packed
+"07",Depot 3,28,Picked
+"7",Depot 4,4,Released
+"3.137E+3",Depot 1,8,Packed
+"ERP-3138",Depot 2,12,Picked
+"JD⁠-3139",Depot 3,16,Released
+"JD-3140",Depot 4,20,Packed

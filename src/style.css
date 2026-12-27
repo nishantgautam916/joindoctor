@@ -124,3 +124,4 @@ summary { color: var(--green); font-weight: 600 }
   .drop { min-height: 160px }
   #steps span { font-size: .8rem; gap: .25rem }
 }
+.sample { background: var(--mint); color: var(--green); border-color: #b1dcd1 }

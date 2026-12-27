@@ -30,6 +30,8 @@ pnpm-debug.log*
 *.xlsx
 *.xls
 *.xlsm
+!public/samples/erp-export.csv
+!public/samples/app-export.csv
 !tests/fixtures/**/*.csv
 !tests/fixtures/**/*.tsv
 !tests/fixtures/**/*.xlsx

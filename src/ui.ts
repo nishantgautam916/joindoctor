@@ -9,6 +9,8 @@ import { inputView, keyView } from './view/input'
 import type { Files } from './view/input'
 import { reportView, showSlice } from './view/report'
 
+declare const __SAMPLES__: Record<Side, string>
+let loadingSamples = false
 const byId = (id: string) => document.getElementById(id)!
 const root = byId('app'), status = byId('status'), alert = byId('alert'), context = byId('context')
 const reset = byId('reset') as HTMLButtonElement
@@ -96,6 +98,14 @@ export function download(bytes: Uint8Array): void {
   setTimeout(() => { URL.revokeObjectURL(url); downloads.delete(url) }, 1500)
 }
 
+function loadSample(side: Side) {
+  loadingSamples = true
+  const name = side === 'L' ? 'ERP export.csv' : 'App export.csv'
+  const bytes = new TextEncoder().encode(__SAMPLES__[side]).buffer
+  files[side] = { name, format: 'csv', selection: { header: 1 } }
+  dispatch({ kind: 'open', side, format: 'csv', bytes })
+}
+
 function render(next: Page) {
   page = next
   const { view, previews, report } = page
@@ -116,7 +126,7 @@ function render(next: Page) {
     if (report) context.append(button('Change columns', () => dispatch({ kind: 'rank' }), 'plain'))
     if (report?.canUndo || report?.draft) context.append(el('small', '', 'Editing tables or columns resets approvals.'))
   }
-  const content = view === 'input' ? inputView(page, files, dispatch, choose)
+  const content = view === 'input' ? inputView(page, files, dispatch, choose, () => loadSample('L'))
     : view === 'keys' ? keyView(page, dispatch) : reportView(report!, dispatch)
   root.replaceChildren(content)
   const restore = focusId && document.getElementById(focusId)
@@ -146,6 +156,12 @@ function receive({ data }: Reply) {
       if (p) { files[side]!.selection = p.selection; files[side]!.error = undefined }
       if (data.error?.side === side) files[side]!.error = data.error
     }
+    if (loadingSamples && !data.error) {
+      if (!data.previews.R) return loadSample('R')
+      loadingSamples = false
+      return dispatch({ kind: 'rank' })
+    }
+    loadingSamples = false
     render(data)
   }
 }
@@ -154,6 +170,7 @@ function clear() {
   worker?.terminate()
   for (const url of downloads) URL.revokeObjectURL(url)
   downloads.clear()
+  loadingSamples = false
   files = {}
   page = { view: 'input', previews: {} }
   revision = 0

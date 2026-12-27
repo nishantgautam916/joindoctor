@@ -83,13 +83,13 @@ function source(side: Side, files: Files, page: Page, dispatch: Dispatch, choose
   return panel
 }
 
-export function inputView(page: Page, files: Files, dispatch: Dispatch, choose: Choose): HTMLElement {
+export function inputView(page: Page, files: Files, dispatch: Dispatch, choose: Choose, sample: () => void): HTMLElement {
   const confirm = button('Confirm tables →', () => dispatch({ kind: 'rank' }), 'primary')
   confirm.id = 'rank'
   confirm.disabled = !page.previews.L || !page.previews.R || !!files.L?.error || !!files.R?.error
   return el('div', '', heading('Compare two exports', 'Choose a main table and a lookup table. You’ll confirm the ID columns before matching.'),
     el('div', 'grid', ...sides.map(side => source(side, files, page, dispatch, choose))),
-    el('div', 'toolbar', el('span', 'muted', 'Your originals stay unchanged.'), confirm))
+    el('div', 'toolbar', !files.L && !files.R ? button('Try with sample data', sample, 'sample') : el('span', 'muted', 'Your originals stay unchanged.'), confirm))
 }
 
 export function keyView(page: Page, dispatch: Dispatch): HTMLElement {
