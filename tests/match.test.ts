@@ -52,6 +52,21 @@ test('a proposed replacement remains unresolved and blocks approval', () => {
   expect([...p.changes.values()]).toEqual(['atRisk', 'atRisk', 'unresolved'])
 })
 
+test('invisible-only IDs and disguised tokens never pair by default, in either direction', () => {
+  const ids = ['\u200e', ' \u00ad', '\u001b', '\ufeff0', 'n/\u200ba', ' MISSING\u2060 ', 'A\u200dB', 'AB']
+  for (const data of [tables(ids, [...ids].reverse()), tables([...ids].reverse(), ids)]) {
+    const b = baseline(data, columns)
+    expect(b.pairs).toEqual(data[0].rows[0].cells[0].value === 'AB'
+      ? [['L:2', 'R:9'], ['L:3', 'R:8']] : [['L:8', 'R:3'], ['L:9', 'R:2']])
+    const p = simulate(data, columns, b, b, { enabled: [], placeholders: [] })
+    expect([...p.changes.values()].filter(v => v === 'recovered')).toHaveLength(6)
+    expect(p.proposed.rows.filter(r => r.outcome === 'excluded')).toHaveLength(6)
+    const cleaned = simulate(data, columns, b, b, all)
+    expect(cleaned.proposed.pairs).toEqual([])
+    expect([...cleaned.changes.values()].filter(v => v === 'atRisk')).toHaveLength(4)
+  }
+})
+
 test('fixed order, internal spaces, exclusions, and Unicode case limits', () => {
   const run = (v: string | number) => project('L:2', cell(v), all)
   expect(run(' A\u200d\u202f').steps.map(s => s.rule)).toEqual(['J12', 'J11', 'J02', 'J09'])

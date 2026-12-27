@@ -48,7 +48,7 @@ export const raw = (cell: Cell): string => cell.formula !== undefined ? '=' + ce
 export const typed = (key: Key): string => key[0] + ' ' + visible(String(key[1]))
 export function visible(text: string): string {
   return Array.from(text, (c, i) => {
-    if (!/[\p{White_Space}\u200b-\u200d\u2060\ufeff]/u.test(c)) return c
+    if (!/[\p{White_Space}\p{Default_Ignorable_Code_Point}\p{Cc}]/u.test(c)) return c
     return (c === ' ' ? '␠' : '') + '[U+' + c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0') + ' @' + (i + 1) + ']'
   }).join('') || '∅'
 }

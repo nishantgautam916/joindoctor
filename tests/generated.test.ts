@@ -11,7 +11,8 @@ function key(c: Cell, policy: Policy): string | number | null {
   if (typeof v !== 'number' && typeof v !== 'string') return null
   const allowed = () => {
     const plain = String(v).trim().toLowerCase()
-    return !!plain.replace(/\u200b/g, '').trim() && !policy.placeholders.includes(plain)
+    const visible = plain.split('\u200b').join('').trim()
+    return !!visible && !policy.placeholders.includes(visible)
   }
   if (!allowed()) return null
   if (policy.enabled.includes('J03')) v = String(v)
@@ -47,7 +48,7 @@ test('seed 314159 · 1,000 small jobs agree with slow enumeration, including rev
     return Math.floor(seed * n / 2 ** 32)
   }
   const pool = [null, '', ' ', 'a', ' A', 'A', 'A ', 'A\u00a0', 'a\u200b', 'X!', 'X-', '7', 7,
-    '07', '7 ', '007', '0', '00', 0, 'Missing', 'N/A', 'a b', 'a\u00a0b', 'a\u200bb']
+    '07', '7 ', '007', '0', '00', 0, 'Missing', 'N/A', 'a b', 'a\u00a0b', 'a\u200bb', 'n/\u200ba', '\u200b0']
   const values = () => Array.from({ length: 1 + take(8) }, () => pool[take(pool.length)])
   const columns = [0, 0] as const
   for (let n = 0; n < 1000; ++n) {

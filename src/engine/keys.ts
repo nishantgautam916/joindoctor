@@ -2,6 +2,8 @@ import { rules } from './model'
 import type { Cell, Group, Key, Policy, Projection, RowId, Rule, Step } from './model'
 
 const invisible = /[\u200b-\u200d\u2060\ufeff]/gu
+// Eligibility only. Never index a stripped value or merge IDs on this basis.
+const nonprinting = /[\p{Default_Ignorable_Code_Point}\p{Cc}]/gu
 const exponent = /^([+-]?)([0-9]+(?:\.[0-9]*)?|\.[0-9]+)[Ee]([+-]?)([0-9]+)$/
 const edges = (s: string) => s.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '')
 const token = (s: string) => edges(s).toLowerCase()
@@ -43,8 +45,9 @@ function unsafe(cell: Cell): string | undefined {
 
 function exclusion(key: Key, tokens: ReadonlySet<string>): string | undefined {
   const s = String(key[1])
-  if (!s.replace(invisible, '').replace(/\p{White_Space}/gu, '')) return 'J05 Missing ID'
-  if (tokens.has(token(s))) return 'J06 Placeholder'
+  const printed = s.replace(nonprinting, '')
+  if (!printed.replace(/\p{White_Space}/gu, '')) return 'J05 Missing ID'
+  if (tokens.has(token(s)) || (printed !== s && tokens.has(token(printed)))) return 'J06 Placeholder'
   if (key[0] === 'text' && exponent.test(edges(s))) return 'J17 Exponent text'
 }
 
