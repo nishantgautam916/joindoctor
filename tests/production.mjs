@@ -1,4 +1,5 @@
 // Run after npm run build with node tests/production.mjs [path to Chrome].
+// Pass --live to exercise the published Pages site instead of the local server.
 // Set JOINDOCTOR_SMALL=1 to reduce just the cancellation fixture.
 import process from 'node:process'
 import console from 'node:console'
@@ -15,6 +16,8 @@ import * as XLSX from 'xlsx'
 
 const { fetch, WebSocket } = globalThis
 const prefix = '/joindoctor/'
+const live = process.argv.includes('--live')
+const chromePath = process.argv.slice(2).find(arg => arg !== '--live')
 const cancelRows = process.env.JOINDOCTOR_SMALL === '1' ? 3000 : 50000
 // Include the inlined worker and both third-party parsers in the bundle check.
 const assets = await readdir('dist/assets')
@@ -36,7 +39,7 @@ const server = createServer(async (req, res) => {
   } catch { res.writeHead(404).end() }
 })
 const profile = await mkdtemp(join(tmpdir(), 'joindoctor-test-'))
-const chrome = spawn(process.argv[2] || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', [
+const chrome = spawn(chromePath || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', [
   '--headless', '--disable-background-networking', '--disable-extensions', '--no-first-run',
   '--no-default-browser-check', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'
 ], { windowsHide: true, stdio: 'ignore' })
@@ -85,8 +88,10 @@ function receive(event) {
 }
 
 async function connect() {
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
+  if (!live) {
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+  }
   const port = await waitFor(async () => {
     try { return (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0] }
     catch { return false }
@@ -110,7 +115,8 @@ async function connect() {
 }
 
 async function exercise(send) {
-  const url = 'http://127.0.0.1:' + server.address().port + prefix
+  const url = live ? 'https://nishantgautam916.github.io' + prefix : 'http://127.0.0.1:' + server.address().port + prefix
+  console.log('Testing', url)
   const evaluate = async expression => {
     const { result, exceptionDetails } = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
     assert.ok(!exceptionDetails, 'Page expression failed')
@@ -348,7 +354,7 @@ try {
     await call('Browser.close').catch(() => {})
     socket.close()
   } else chrome.kill()
-  server.close()
+  if (!live) server.close()
   await exited
   if (dirname(profile) === resolve(tmpdir()) && profile.startsWith(join(tmpdir(), 'joindoctor-test-'))) {
     await rm(profile, { recursive: true, force: true, maxRetries: 3 })

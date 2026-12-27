@@ -83,12 +83,12 @@ Stage 5 did not verify an 8 GB laptop timing trial, full XLSX expansion/output s
 
 ## How it was built
 
-The project was produced in eight planned stages. Prompts link to the stage briefs; output links point to the main document or evidence record. Stages 7 and 8 are planned and have no output document yet.
+The project was produced in eight planned stages. Prompts link to the stage briefs; output links point to the main document or evidence record. Stage 8 is planned.
 
 | Stage | Prompt | Output | Model / effort | Reason from the plan |
 | --- | --- | --- | --- | --- |
-| 1 · Understand | [01-understand](prompts/01-understand.md) | [01-understand](docs/01-understand.md) | Not recorded | No one-line reason is recorded in the plan. |
-| 2 · Plan | [02-plan](prompts/02-plan.md) | [02-plan](docs/02-plan.md) | Not recorded | No one-line reason is recorded in the plan. |
+| 1 · Understand | [01-understand](prompts/01-understand.md) | [01-understand](docs/01-understand.md) | gpt-6.3-astra / high / live web search | Open-ended research with web search, where missing an existing tool would be costly |
+| 2 · Plan | [02-plan](prompts/02-plan.md) | [02-plan](docs/02-plan.md) | gpt-6.3-astra / xhigh | Scope and architecture decisions are the most expensive to reverse |
 | 3 · Build | [03-build](prompts/03-build.md) | [03-build-notes](docs/03-build-notes.md), [build evidence](evidence/03-build.md) | gpt-6.3-astra / xhigh | Preserving identity across combined fixes, exclusions and undo is the hardest design and implementation work. |
 | 4 · Test | [04-test](prompts/04-test.md) | [04-test](evidence/04-test.md) | gpt-6.2-sol / high | Broad fixture generation and browser checks benefit from fast iteration against explicit expectations. |
 | 5 · Review | [05-review](prompts/05-review.md) | [05-review](docs/05-review.md) | gpt-6.3-astra / xhigh | Silent false matches and data leakage require challenging the assumptions behind passing tests. |
