@@ -3,8 +3,29 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
     <link rel="icon" href="data:,">
-    <title>JoinDoctor</title>
+    <title>JoinDoctor · Compare local exports</title>
   </head>
-  <body><main id="app"><h1>JoinDoctor</h1></main></body>
+  <body>
+    <header><div class="bar wrap">
+      <span class="brand"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+        <rect width="34" height="34" rx="9" fill="#086356"/>
+        <path d="M7 10h4a6 6 0 0 1 6 6v2a6 6 0 0 0 6 6h4M7 24h4a6 6 0 0 0 6-6v-2a6 6 0 0 1 6-6h4" fill="none" stroke="#a4f2cc" stroke-width="2.5"/>
+        <path d="M7 10h4a6 6 0 0 1 6 6v2a6 6 0 0 0 6 6h4" fill="none" stroke="white" stroke-width="2.5"/>
+      </svg>JoinDoctor</span>
+      <span class="privacy"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="4" y="8" width="12" height="10" rx="2"/><path d="M6 8V6a4 4 0 0 1 8 0v2M10 12v3"/></svg> Files stay on this device</span>
+      <button id="reset" class="plain" disabled>Reset</button>
+    </div></header>
+    <div class="wrap">
+      <nav id="steps" aria-label="Reconciliation steps"></nav>
+      <div id="context"></div>
+      <div id="alert" role="alert" tabindex="-1"></div>
+      <div id="status" role="status" aria-live="polite">Loading local tools…</div>
+      <div id="busy" hidden><progress aria-label="Processing locally"></progress><button id="cancel">Cancel</button></div>
+      <main id="app"></main>
+    </div>
+    <noscript>JoinDoctor needs JavaScript to compare your files locally.</noscript>
+    <script type="module" src="/src/ui.ts"></script>
+  </body>
 </html>

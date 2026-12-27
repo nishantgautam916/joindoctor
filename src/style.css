@@ -1,0 +1,126 @@
+* { box-sizing: border-box }
+:root {
+  font: 15px/1.48 "Segoe UI", system-ui, sans-serif;
+  color: #172f3b; background: #f5f8f8;
+  --ink: #172f3b; --soft: #536975; --green: #086356; --mint: #e3f5ee; --line: #d5e0e2;
+}
+body, h1, h2, h3, p, fieldset { margin: 0 }
+[hidden], :empty:is(#alert,#context,#status,.rows) { display: none !important }
+.wrap { margin-inline: auto; width: min(1152px, 92%) }
+header { background: white; border-bottom: 1px solid var(--line) }
+.bar, .brand, .privacy, .actions, .toolbar, .rule, #busy, #context, #alert, .source h2 {
+  display: flex; align-items: center; gap: .75rem; flex-wrap: wrap;
+}
+.bar { min-height: 68px; padding: .6rem 0; gap: 1.3rem }
+.brand { font-size: 1.4rem; letter-spacing: -.04em; gap: .6rem; font-weight: 730; margin-right: auto }
+.privacy { color: var(--green); font-size: .9rem; gap: .4rem; font-weight: 600 }
+button, input, select, textarea { font: inherit; color: inherit; accent-color: var(--green) }
+button, .browse {
+  border-radius: 8px; padding: .57rem 1rem; min-height: 40px; border: 1px solid #b9cbd0;
+  background: white; font-weight: 620; cursor: pointer; color: var(--ink); overflow-wrap: anywhere;
+}
+button:hover:enabled, .drop:hover .browse { background: #edf6f3; border-color: var(--green); color: var(--green) }
+button.primary { background: var(--green); color: white; border-color: var(--green) }
+button.primary:hover:enabled { background: #01493f; color: white }
+button.plain { border-color: transparent; background: transparent; color: var(--green); padding: .35rem .6rem }
+button:disabled { color: #566972; background: #e7edef; border-color: #dbe4e7; cursor: default }
+button:focus-visible, :focus-visible, .drop:focus-within { outline: solid 3px #236acf; outline-offset: 3px }
+h1:focus, h3:focus { outline: none }
+a { color: inherit; font-weight: 650 }
+#steps { display: flex; align-items: center; gap: 1rem; padding: 1.5rem 0 .3rem; font-weight: 600; font-size: .93rem; color: var(--soft) }
+#steps span, #steps b { display: inline-flex; align-items: center; gap: .55rem }
+#steps span + span::before { content: ""; width: clamp(12px,4vw,55px); height: 1px; background: #bfced1; margin-right: .35rem }
+#steps b, .side { font-size: .84rem; border-radius: 50%; width: 26px; height: 26px; justify-content: center; background: #e3eaec }
+#steps [aria-current] b { background: var(--green); color: white }
+#steps [aria-current], #steps .done { color: var(--green) }
+#context { margin: .7rem 0; border-bottom: 1px solid var(--line); font-size: .88rem; padding: .5rem 0; overflow-wrap: anywhere }
+#context span { flex: 1 1 200px; min-width: 0 }
+#context small { font-size: .85rem }
+#status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+#alert, .warning, button.risk { background: #fff3de; color: #793b06; border-radius: 7px; padding: .75rem; margin-block: .65rem }
+#busy { position: fixed; inset: 0; background: #f5f8f8e8; z-index: 5; justify-content: center; flex-direction: column }
+#busy progress { accent-color: var(--green) }
+body:has(#busy:not([hidden])) #status { position: fixed; top: 36%; width: 100%; left: 0; text-align: center; z-index: 6; height: auto; clip-path: none }
+main { padding-bottom: 4rem }
+h1 { font-size: clamp(1.8rem, 3vw, 2.4rem); letter-spacing: -.043em; line-height: 1.2 }
+h2 { font-size: 1.22rem; letter-spacing: -.02em }
+h3, legend { font-size: 1.08rem; font-weight: 680 }
+.intro { margin: 1.65rem 0 1.5rem }
+.sub { color: var(--soft); margin-top: .45rem; font-size: 1.04rem }
+.muted, .control, .range { color: var(--soft); font-size: .9rem }
+.grid, .key-grid, .report-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4rem; align-items: start }
+.panel, .candidate, .finding, .decision, .rows {
+  background: white; border: 1px solid var(--line); border-radius: 14px; padding: 1.35rem;
+  box-shadow: 0 2px 4px #1b364406; min-width: 0;
+}
+.source h2 { margin-bottom: 1.1rem }
+.side { display: inline-grid; place-items: center; border-radius: 7px; background: var(--mint); color: var(--green) }
+.source:nth-child(2) .side { color: #3a5597; background: #e9effd }
+.source h2 .muted { margin-left: auto; font-weight: 500; letter-spacing: 0 }
+.drop {
+  display: flex; flex-direction: column; justify-content: center; align-items: center; gap: .9rem;
+  border: 1.5px dashed #9bb5bc; border-radius: 11px; padding: 1.35rem; min-height: 235px;
+  background: #f9fbfb; cursor: pointer; position: relative;
+}
+.drop strong { font-size: 1.1rem; font-weight: 600; overflow-wrap: anywhere; max-width: 100% }
+.drop input { position: absolute; width: 1px; height: 1px; opacity: 0 }
+.drop:hover, .drag { background: #f0faf6; border-color: var(--green) }
+.file-icon { border-radius: 4px; border: 2px solid currentColor; color: var(--green); padding: 6px 4px 4px; box-shadow: 4px -4px var(--mint) }
+.source:nth-child(2) .file-icon { color: #4363a5; box-shadow: 4px -4px #e9effd }
+.file-icon span { display: block; width: 18px; border-top: 2px solid currentColor; margin: 4px 0 }
+.drop.small { flex-direction: row; padding: .65rem; min-height: 0; flex-wrap: wrap }
+.drop.small strong { font-size: .95rem; flex: 1 }
+.toolbar { justify-content: space-between; gap: 1rem }
+.grid + .toolbar { margin-top: 1.3rem }
+.control, .stack, .editor, .choices, .results, .findings { display: grid; min-width: 0; gap: .7rem }
+.control { gap: .3rem; font-weight: 600 }
+.controls { display: grid; grid-template-columns: minmax(0,1fr) 7rem auto; gap: .6rem; align-items: end; margin: 1rem 0 }
+.edited button { color: white; background: var(--green) }
+select, input[type=number], textarea { width: 100%; border-radius: 6px; border: 1px solid #a6bac2; padding: .5rem; background: white; min-height: 40px; font-weight: 400; color: var(--ink) }
+textarea { resize: vertical }
+.scroll { overflow: auto; max-height: 55vh; margin: .7rem 0; border: 1px solid var(--line); border-radius: 8px; background: white; min-width: 0 }
+table { font-size: .88rem; width: 100%; border-collapse: collapse; text-align: left }
+caption { text-align: left; padding: .5rem .7rem; font-weight: 600; color: var(--soft) }
+th, td { padding: .62rem .7rem; white-space: pre-wrap; vertical-align: top; max-width: 25rem; min-width: 6rem; overflow-wrap: anywhere; border-top: 1px solid var(--line) }
+th { position: sticky; top: 0; background: #eef3f5; font-weight: 650 }
+tr:nth-child(even) { background: #f8fafa }
+td:last-child { min-width: 9rem }
+.key-grid { grid-template-columns: minmax(0,1.6fr) minmax(0,1fr) }
+fieldset { padding: 0; border: 0 }
+legend { margin-bottom: .7rem }
+.candidate, .finding { overflow-wrap: anywhere; padding: 1rem }
+.candidate:has(:checked) { border-color: var(--green); box-shadow: inset 3px 0 var(--green) }
+.candidate p, .candidate details, .finding p { margin-top: .4rem }
+.candidate label, .rule, summary { cursor: pointer }
+input:is([type=radio],[type=checkbox]) { width: 1.15rem; height: 1.15rem; margin: 0 .5rem 0 0; vertical-align: middle; flex: none }
+summary { color: var(--green); font-weight: 600 }
+.report-grid { grid-template-columns: 285px minmax(0,1fr) }
+.results, .findings, .snapshot, .decision, .rows { min-width: 0; grid-template-columns: minmax(0,1fr) }
+.rule { gap: .1rem; flex-wrap: nowrap; font-size: .92rem }
+.rule .code { margin-left: auto }
+.code, .possible { font-weight: 600; font-size: .81rem; color: var(--soft) }
+.possible { background: #eff3fa; color: #344e87; padding: .2rem .4rem; border-radius: 4px; margin-left: .5rem }
+.count { float: right; color: var(--soft); font-size: .9rem }
+.metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .55rem; margin: .65rem 0 }
+.metrics button { font-size: .87rem; text-align: left; font-weight: 500; padding: .7rem }
+.metrics button:disabled { background: #f3f6f7 }
+.metrics strong { display: block; font-size: 1rem; margin-top: .1rem }
+.changes { grid-template-columns: repeat(4,minmax(0,1fr)); margin: 1rem 0 0 }
+.decision p, .actions { margin-top: .65rem }
+.findings { margin-top: .7rem }
+@media (max-width: 900px) {
+  .grid,.report-grid,.key-grid { grid-template-columns: minmax(0,1fr) }
+  .report-grid aside { order: 0 }
+  .changes { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  #steps { gap: .5rem; flex-wrap: wrap }
+  #steps span + span::before { display: none }
+}
+@media (max-width: 560px) {
+  .privacy { order: 3; width: 100% }
+  .bar { gap: .35rem }
+  .panel, .decision, .rows { padding: .9rem }
+  .metrics, .controls { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .count { display: block; float: none }
+  .drop { min-height: 160px }
+  #steps span { font-size: .8rem; gap: .25rem }
+}
