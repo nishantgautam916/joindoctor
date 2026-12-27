@@ -99,8 +99,12 @@ export async function checkArchive(bytes: ArrayBuffer): Promise<void> {
       ensure(!/<Override\b[^>]*(?:macroenabled|vbaproject|macrosheet)/i.test(manifest), 'protected')
       standard = manifest.includes('spreadsheetml.sheet.main+xml')
     }
-    if (name.startsWith('xl/worksheets/') && name.endsWith('.xml')) {
-      cells = verifySheet(decoder.decode(data), cells)
+    const worksheet = name.startsWith('xl/worksheets/') && name.endsWith('.xml')
+    if (worksheet || name === 'xl/sharedstrings.xml') {
+      const xml = decoder.decode(data)
+      // SheetJS folds decoded CRLF into LF, losing a distinction between IDs.
+      ensure(!/(?:_x000d_|&#(?:0*13|x0*d);)(?:\n|_x000a_|&#(?:0*10|x0*a);)/i.test(xml), 'linebreak')
+      if (worksheet) cells = verifySheet(xml, cells)
     }
     cursor += 46 + len + u16(cursor + 30) + u16(cursor + 32)
   }

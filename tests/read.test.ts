@@ -53,3 +53,13 @@ test.each([true, false])('select sheet, preserve stored types and display, exclu
   expect(await inspect(raw, 'xlsx', 'R', selection)).toMatchObject({ ok: true,
     data: { sheets: ['First', 'Data'], count: 7, warnings: ['Included 1 hidden and 1 empty data rows.'] } })
 })
+
+test('escaped CRLF and LF must never become the same XLSX ID', async () => {
+  const book = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([['ID'], ['A\r\nB'], ['A\nB']]), 'Data')
+  for (const bookSST of [true, false]) {
+    const raw = XLSX.write(book, { type: 'array', bookType: 'xlsx', bookSST })
+    const result = await readTable(raw, 'xlsx', 'L', { header: 1 })
+    expect(result).toMatchObject({ ok: false, error: { code: 'linebreak' } })
+  }
+})
