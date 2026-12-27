@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { baseline } from '../src/engine/match'
 import { openTable } from '../src/io/read'
 import { table } from './fixtures/tables'
@@ -75,4 +75,28 @@ test.each([
 ])('stop before ranking when SheetJS could lose a source coordinate (%s)', async (_, cells) => {
   const result = await openTable(worksheet(cells), 'xlsx', 'L')
   expect(result).toMatchObject({ ok: false, error: { code: 'archive' } })
+})
+
+function withDescriptor(mismatch: boolean): ArrayBuffer {
+  const bytes = Buffer.from(worksheet('<c r="A2"><v>42</v></c>'))
+  const end = bytes.length - 22
+  const directory = bytes.readUInt32LE(end + 16)
+  const last = bytes.lastIndexOf(Buffer.from('PK\x01\x02'))
+  const local = bytes.readUInt32LE(last + 42)
+  bytes[local + 6] |= 8
+  bytes[last + 8] |= 8
+  const descriptor = Buffer.concat([Buffer.from('PK\x07\x08'), bytes.subarray(last + 16, last + 28)])
+  if (mismatch) descriptor[8] ^= 1
+  bytes.writeUInt32LE(directory + descriptor.length, end + 16)
+  return Uint8Array.from(Buffer.concat([bytes.subarray(0, directory), descriptor, bytes.subarray(directory)])).buffer
+}
+
+test('reject inconsistent ZIP data descriptors without logging file-derived sizes', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    const result = await openTable(withDescriptor(true), 'xlsx', 'L')
+    expect(log.mock.calls.length).toBe(0)
+    expect(result).toMatchObject({ ok: false, error: { code: 'archive' } })
+    expect((await openTable(withDescriptor(false), 'xlsx', 'L')).ok).toBe(true)
+  } finally { log.mockRestore() }
 })

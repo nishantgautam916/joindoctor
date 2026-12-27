@@ -5,7 +5,7 @@ import { performance } from 'node:perf_hooks'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
@@ -14,6 +14,13 @@ import * as XLSX from 'xlsx'
 
 const { fetch, WebSocket } = globalThis
 const prefix = '/joindoctor/'
+// Include the inlined worker and both third-party parsers in the bundle check.
+const assets = await readdir('dist/assets')
+const scripts = assets.filter(f => f.endsWith('.js'))
+assert.equal(scripts.length, 1)
+const source = await readFile(join('dist/assets', scripts[0]), 'utf8')
+assert.equal(/\bconsole\s*\.|\bfetch\(|localStorage|sessionStorage|indexedDB|sendBeacon|WebSocket|caches\.|pushState|replaceState/.test(source), false,
+  'Production script includes a log, request or persistence path')
 const server = createServer(async (req, res) => {
   const asset = req.url.slice(prefix.length) || 'index.html'
   const type = asset.endsWith('.js') ? 'text/javascript' : asset.endsWith('.css') ? 'text/css' : 'text/html'
@@ -152,6 +159,8 @@ async function exercise(send) {
   }
   await send('Page.navigate', { url })
   await ready('.sample')
+  assert.match(await evaluate('document.querySelector("meta[http-equiv=Content-Security-Policy]").content'), /connect-src 'none'/)
+  const historyLength = await evaluate('history.length')
   await layout(1280, 720)
   monitoring = true
   await send('Network.setBlockedURLs', { urls: ['http://*', 'https://*'] })
@@ -253,6 +262,8 @@ async function exercise(send) {
   await layout(640, 360, 2)
   console.log('Error recovery, inert headers and cells, and return focus verified')
   assert.equal(await evaluate('location.href'), url)
+  assert.equal(await evaluate('history.length'), historyLength)
+  assert.equal(await evaluate('history.state'), null)
   assert.equal(await evaluate('localStorage.length + sessionStorage.length'), 0)
   assert.equal(await evaluate('document.cookie'), '')
   assert.equal(await evaluate('indexedDB.databases().then(d => d.length)'), 0)

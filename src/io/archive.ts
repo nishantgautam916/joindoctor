@@ -161,6 +161,7 @@ export async function checkArchive(bytes: ArrayBuffer): Promise<void> {
   const view = new DataView(bytes)
   const u16 = (i: number) => view.getUint16(i, true)
   const u32 = (i: number) => view.getUint32(i, true)
+  ensure(bytes.byteLength >= 22 && u32(0) === 0x04034b50)
   let end = bytes.byteLength - 22
   const floor = Math.max(0, end - 65535)
   while (end >= floor && u32(end) !== 0x06054b50) end--
@@ -175,6 +176,7 @@ export async function checkArchive(bytes: ArrayBuffer): Promise<void> {
     const size = u32(cursor + 24), packed = u32(cursor + 20), len = u16(cursor + 28)
     const name = decoder.decode(new Uint8Array(bytes, cursor + 46, len)).toLowerCase()
     ensure(!seen.has(name) && !name.includes('..') && !name.includes('\\') && !name.startsWith('/'))
+    ensure(!['meta-inf/manifest.xml', 'objectdata.xml', 'index/document.iwa'].includes(name))
     seen.add(name)
     ensure(!(flags & 1) && !/vbaproject|macrosheets|\.bin$/.test(name), 'protected')
     ensure(u32(offset) === 0x04034b50 && u16(offset + 8) === method && u16(offset + 6) === flags)
@@ -183,6 +185,14 @@ export async function checkArchive(bytes: ArrayBuffer): Promise<void> {
     const start = offset + 30 + len + u16(offset + 28)
     total += size
     ensure(start + packed <= directory && total <= expandedLimit, 'expansion')
+    // SheetJS logs disagreements with signed trailing descriptors instead
+    // of throwing. Verify either form before invoking its ZIP reader.
+    if (flags & 8) {
+      const tail = start + packed
+      const descriptor = tail + (u32(tail) === 0x08074b50 ? 4 : 0)
+      ensure(descriptor + 12 <= directory && u32(descriptor) === u32(cursor + 16) &&
+        u32(descriptor + 4) === packed && u32(descriptor + 8) === size)
+    }
     const data = await inflate(new Uint8Array(bytes, start, packed), method, size)
     ensure(checksum(data) === u32(cursor + 16))
     if (name === '[content_types].xml') {
