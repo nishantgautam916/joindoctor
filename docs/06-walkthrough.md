@@ -1,6 +1,6 @@
 # Sample walkthrough
 
-The figures below come from the bundled `erp-export.csv` and `app-export.csv` run through `Session`, the same engine path used by the page. Each file has 40 data rows and three fields. Row references include the header: the first data row is `L:2` or `R:2`.
+The figures below come from the bundled `erp-export.csv` and `app-export.csv` run through `Session`, the same engine path used by the page. Each file has 40 data rows and four fields. Row references include the header: the first data row is `L:2` or `R:2`.
 
 ## 1. Load the sample files
 
@@ -8,7 +8,7 @@ Open JoinDoctor and choose **Try with sample data**. It loads the ERP file on th
 
 ## 2. Confirm the ID columns
 
-The first suggestion is `Reference` ↔ `Order ID` (column 1 on each side). It reports **22 unique pairs**, **25 shared IDs**, **27/40 left rows** and **28/40 right rows** with hits, and **9 repeated rows**. The page does not select a suggestion automatically. Select it and confirm the columns.
+The first suggestion is `Order ID` ↔ `Reference` (column 1 on each side). It reports **22 unique pairs**, **25 shared IDs**, **27/40 left rows** and **28/40 right rows** with hits, and **9 repeated rows**. The page does not select a suggestion automatically. Select it and confirm the columns.
 
 ## 3. Read the initial report
 
