@@ -31,6 +31,7 @@ const messages: Record<string, string> = {
   quotes: 'Check the delimiter and close or escape quotes in the CSV.',
   newline: 'Use consistent line endings between CSV records.',
   linebreak: 'This workbook contains cell line endings that could change during import. Export as UTF-8 CSV to preserve them.',
+  fidelity: 'Some workbook values could change during import. Export the original IDs as text in a values-only UTF-8 CSV.',
   width: 'The record width differs from the header. Check the delimiter, header and field count.',
   utf8: 'Save this file as UTF-8 CSV without null characters.',
   invalid: 'Cannot read this file. Save a fresh UTF-8 CSV or an unencrypted XLSX.',

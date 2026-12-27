@@ -41,6 +41,33 @@ function checksum(bytes: Uint8Array): number {
   return (~n) >>> 0
 }
 
+// A safe JS integer can still be the rounded result of a fractional XML value.
+// Check the decimal point against the last nonzero digit before conversion.
+function verifyNumber(value: string): void {
+  const match = /^[+-]?(\d+(?:\.\d*)?|\.\d+)(?:[eE]([+-]?\d+))?$/.exec(value)
+  ensure(match && Number.isFinite(Number(value)), 'fidelity')
+  if (!Number.isInteger(Number(value))) return
+  const [, mantissa, power = '0'] = match
+  const digits = mantissa.replace('.', '')
+  const point = mantissa.split('.')[0].length + Number(power)
+  let end = digits.length
+  while (end && digits[end - 1] === '0') end--
+  ensure(!end || end <= point, 'fidelity')
+}
+
+function verifyScalar(tag: string, body: string): void {
+  const type = /\st\s*=\s*["']([^"']*)["']/.exec(tag)?.[1] ?? 'n'
+  // ISO cells can lose their date type. Multi-cell and empty formula
+  // elements can yield a plain numeric cache without f or F in SheetJS.
+  ensure(type !== 'd', 'fidelity')
+  if (/<(?:\w+:)?f[\s/>]/.test(body)) {
+    ensure(/<f(?:\s[^<>]*)?>[^<]+<\/f>/.test(body) &&
+      !/<f\s[^>]*\b(?:t|ref)\s*=/.test(body), 'fidelity')
+  }
+  const value = /<(?:\w+:)?v(?:\s[^>]*)?>([^<]*)</.exec(body)?.[1].trim()
+  if (type === 'n' && value) verifyNumber(value)
+}
+
 function verifySheet(xml: string, seen: number): number {
   ensure(/<(?:\w+:)?worksheet[\s>]/.test(xml) && /<\/(?:\w+:)?worksheet\s*>/.test(xml))
   // Column styles and hyperlink ranges can expand during parsing, even on empty sheets.
@@ -50,12 +77,18 @@ function verifySheet(xml: string, seen: number): number {
   for (const link of xml.matchAll(/<(?:\w+:)?hyperlink\s[^>]*\bref=["']([^"']+)/g)) {
     ensure(/^[A-Z]{1,3}\d{1,7}$/.test(link[1]), 'grid')
   }
-  let open = false
-  for (const [tag] of xml.matchAll(/<\/?(?:\w+:)?c(?:\s[^>]*)?\/?>/g)) {
+  let open: { tag: string, start: number } | undefined
+  for (const match of xml.matchAll(/<\/?(?:\w+:)?c(?:\s[^>]*)?\/?>/g)) {
+    const tag = match[0]
     const closing = tag.startsWith('</')
-    ensure(open === closing)
-    open = !closing && !tag.endsWith('/>')
-    if (closing) continue
+    if (closing) {
+      ensure(open)
+      verifyScalar(open.tag, xml.slice(open.start, match.index))
+      open = undefined
+      continue
+    }
+    ensure(!open)
+    if (!tag.endsWith('/>')) open = { tag, start: match.index + tag.length }
     ensure(++seen <= maxCells * 2, 'grid')
     const address = /\br=["']([^"']*)["']/.exec(tag)
     if (address) ensure(/^[A-Z]{1,3}[1-9]\d{0,6}$/.test(address[1]), 'grid')
