@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx'
+import { excelLiteral } from '../engine/literal'
 import { InputError } from './types'
 
 export type Field = string | number
@@ -137,10 +138,10 @@ function serialize(sheets: Sheet[]) {
       check(spec.cover ? row.length <= spec.widths.length : row.length === spec.widths.length)
       grid.push(row.map(field => {
         if (typeof field === 'number') { check(Number.isFinite(field)); return field }
-        check(field.length <= 32767)
-        const encoded = field.replace(/_(?=x[\da-f]{4}_)/gi, '_x005F_')
+        const encoded = excelLiteral(field)
+        check(encoded !== undefined)
         characters += encoded.length
-        check(encoded.length <= 32767 && characters <= 32000000)
+        check(characters <= 32000000)
         return encoded
       }))
     }

@@ -1,4 +1,5 @@
 import { cellText } from './model'
+import { excelLiteral } from './literal'
 import { requireValid } from './match'
 import type { Entry, MergeRow, Projection } from './merge'
 
@@ -9,7 +10,7 @@ export function selection(value: Selection | undefined, width: number): Selectio
       new Set(value.fields).size !== value.fields.length ||
       !Array.from(value.fields).every(c => Number.isInteger(c) && c >= 0 && c < width) ||
       typeof value.missing !== 'string' || /[\r\n\u0085\u2028\u2029]/u.test(value.missing) ||
-      value.missing.length > 32767 || value.missing.replace(/_(?=x[\da-f]{4}_)/gi, '_x005F_').length > 32767) return
+      excelLiteral(value.missing) === undefined) return
   return { fields: [...value.fields].sort((a,b) => a-b), missing: value.missing }
 }
 

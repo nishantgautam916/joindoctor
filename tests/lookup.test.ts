@@ -10,7 +10,7 @@ import { rowsOf, sources } from './fixtures/workbooks'
 import { Session } from '../src/session'
 import type { Action, Page } from '../src/protocol'
 
-test.fails('missing text respects the same encoded limit as the writer', () => {
+test('missing text respects the same encoded limit as the writer', () => {
   const field = '\u0001'.repeat(4681)
   expect(selection({fields:[0],missing:field},1)?.missing).toBe(field)
   expect(selection({fields:[0],missing:field + 'a'},1) === undefined).toBe(true)
