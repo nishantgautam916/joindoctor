@@ -134,7 +134,7 @@ function finding(s: Summary, index: number, dispatch: Dispatch, draft: boolean, 
   return panel
 }
 
-export function editor(data: Pick<Report,'draft'|'approved'>, dispatch: Dispatch): HTMLElement {
+export function editor(data: Pick<Report,'draft'|'approved'>, dispatch: Dispatch, amounts = false): HTMLElement {
   const policy = data.draft ?? data.approved
   const group = el('fieldset', 'editor', el('legend', '', 'Preview fixes'))
   const tokens = el('textarea')
@@ -143,7 +143,12 @@ export function editor(data: Pick<Report,'draft'|'approved'>, dispatch: Dispatch
   tokens.value = policy.placeholders.join('\n')
   tokens.spellcheck = false
   tokens.autocomplete = 'off'
+  const formatted = el('input')
+  formatted.type = 'checkbox'
+  formatted.id = 'formatted'
+  formatted.checked = !!policy.formatted
   const simulate = () => dispatch({ kind: 'simulate', policy: {
+    ...(amounts ? {formatted:formatted.checked} : {}),
     enabled: rules.filter((_, i) => fields[i].checked),
     placeholders: tokens.value.split(/\r?\n/).filter(s => s.length > 0)
   } })
@@ -156,6 +161,11 @@ export function editor(data: Pick<Report,'draft'|'approved'>, dispatch: Dispatch
     group.append(el('label', 'rule', input, labels[r], el('span', 'code', '(' + r + ')')))
     return input
   })
+  if (amounts) {
+    formatted.onchange = simulate
+    group.append(el('label','rule',formatted,'Read formatted numbers'),
+      el('small','','Amount text only. Optional sign first, then ₹, Rs. or $ with at most one space after the mark. Use plain digits or groups like 1,200,000 or 12,00,000 without leading zeros. Use a dot for decimals. We reject 1,2 and 1.200,50 because comma decimals are ambiguous. Use one currency. No conversion.'))
+  }
   const preview = button('Preview list changes', simulate)
   const notice = el('p', 'warning', 'List edited. Preview list changes to refresh these results.')
   notice.hidden = true
@@ -177,7 +187,7 @@ export function editor(data: Pick<Report,'draft'|'approved'>, dispatch: Dispatch
     if (data.draft) simulate()
     else dispatch({ kind: 'discard' })
   }, 'plain')
-  group.append(el('p', 'muted', 'Both files use this order. Joiners and case can carry meaning.'),
+  group.append(el('p', 'muted', 'ID fixes apply to both files in this order. Joiners and case can carry meaning.'),
     list, el('span', 'muted', 'One per line. Remove 0 to allow it.'), notice, preview, restore)
   return group
 }

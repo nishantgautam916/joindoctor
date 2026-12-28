@@ -22,7 +22,7 @@ export type Key = readonly ['text', string] | readonly ['number', number]
 export const rules = Object.freeze(['J03', 'J12', 'J11', 'J02', 'J09', 'J07'] as const)
 export type Rule = typeof rules[number]
 export type Code = Rule | 'J04' | 'J05' | 'J06' | 'J08' | 'J10' | 'J13' | 'J16' | 'J17'
-export type Policy = { enabled: readonly Rule[], placeholders: readonly string[] }
+export type Policy = { formatted?: boolean, enabled: readonly Rule[], placeholders: readonly string[] }
 export const defaults: Policy = Object.freeze({
   enabled: Object.freeze([]), placeholders: Object.freeze(['missing', 'n/a', '-', '0', 'null', '#n/a'])
 })

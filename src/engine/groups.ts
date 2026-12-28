@@ -7,7 +7,7 @@ import type { Change, Columns, Group, Policy, Projection, Row, RowId, Tables } f
 export type GroupInput = { tables: Tables, columns: Columns, column?: number, tokens: ReadonlyMap<number,string> }
 export type Bucket = 'excluded' | 'collision' | 'alone' | 'shared'
 export type Disposition = 'Counted' | 'Added' | 'Blank amount' | 'Invalid amount' | 'Held with group'
-export type Shared = { group: Group, ref: number, total?: number, added: number, blanks: number, invalid: number,
+export type Shared = { group: Group, ref: number, total?: number, partial?: number, added: number, blanks: number, invalid: number,
   held: number, status: 'Counted' | 'Total ready' | 'Blank amounts skipped' | 'No amounts to add' | 'Total withheld' }
 export type RecordResult = { row: Row, projection: Projection, bucket: Bucket, repeated: boolean, shared?: Shared,
   exception?: Exception, amount?: Amount, disposition?: Disposition }
@@ -24,9 +24,11 @@ function aggregate(g: Group, amounts: Map<RowId,Amount>): Shared {
     else if (a.kind === 'blank') blanks++
     else invalid++
   }
-  const total = invalid || !valid ? undefined : checkedTotal(sum)
+  const checked = valid ? checkedTotal(sum) : undefined
+  const total = invalid ? undefined : checked
+  const partial = invalid ? checked : undefined
   const withheld = !!invalid || (!!valid && total === undefined)
-  return { group:g, ref:Number(g.left[0].slice(2)), total, blanks, invalid, held: withheld ? valid : 0,
+  return { group:g, ref:Number(g.left[0].slice(2)), total, partial, blanks, invalid, held: withheld ? valid : 0,
     added: withheld ? 0 : valid, status: withheld ? 'Total withheld' : !valid ? 'No amounts to add' :
       blanks ? 'Blank amounts skipped' : 'Total ready' }
 }
@@ -34,6 +36,7 @@ function aggregate(g: Group, amounts: Map<RowId,Amount>): Shared {
 export function calculateGroups(input: GroupInput, policy: Policy): GroupSnapshot {
   const { tables, columns, column, tokens } = input
   requireValid(column === undefined || column !== columns[1] && Number.isInteger(column) && column >= 0 && column < tables[1].names.length)
+  requireValid(column !== undefined || !policy.formatted)
   const project = projector(policy)
   const projections = new Map<RowId,Projection>()
   for (const [i,t] of tables.entries()) for (const row of t.rows) {
@@ -42,7 +45,7 @@ export function calculateGroups(input: GroupInput, policy: Policy): GroupSnapsho
   }
   const keys = group([...projections.values()]), index = members(keys)
   const amounts = new Map<RowId,Amount>()
-  if (column !== undefined) for (const r of tables[1].rows) amounts.set(r.id,amount(r.cells[column],tokens.get(r.record)))
+  if (column !== undefined) for (const r of tables[1].rows) amounts.set(r.id,amount(r.cells[column],tokens.get(r.record),policy.formatted))
   const shared = new Map<Group,Shared>(), blocked = new Map<Group,Exception>()
   for (const g of keys) {
     const affected = collapsing(g,id => projections.get(id)!.original)
@@ -92,7 +95,7 @@ export function calculateGroups(input: GroupInput, policy: Policy): GroupSnapsho
 
 const same = (a: readonly RowId[], b: readonly RowId[]) => a.length === b.length && a.every((id,i) => id === b[i])
 function equalResult(a: Shared,b: Shared) {
-  return a.total === b.total && a.added === b.added && a.held === b.held && a.invalid === b.invalid &&
+  return a.partial === b.partial && a.total === b.total && a.added === b.added && a.held === b.held && a.invalid === b.invalid &&
     a.blanks === b.blanks && a.status === b.status && a.ref === b.ref
 }
 
@@ -126,13 +129,14 @@ export function assertGroups(input: GroupInput, snapshot: GroupSnapshot) {
 }
 
 export type GroupImpact = { proposed: GroupSnapshot, changes: Map<RowId,Change>, switches: Set<RowId>,
-  lost: number, counts: Record<Change,[number,number]>, gainedRows: number, lostRows: number }
+  completed: number, lost: number, counts: Record<Change,[number,number]>, gainedRows: number, lostRows: number }
 
 export function compareGroups(before: GroupSnapshot, proposed: GroupSnapshot): GroupImpact {
   const changes = new Map<RowId,Change>(), switches = new Set<RowId>()
   const counts: GroupImpact['counts'] = {kept:[0,0],atRisk:[0,0],recovered:[0,0],unresolved:[0,0]}
   const lost = new Set<Shared>()
-  let gainedRows = 0, lostRows = 0
+  let gainedRows = 0, lostRows = 0, completed = 0
+  const formatChanged = !!before.policy.formatted !== !!proposed.policy.formatted
   for (const [slot,rows] of before.rows.entries()) {
     const compared = new Map<Shared,Map<Shared,boolean>>()
     requireValid(rows.length === proposed.rows[slot].length)
@@ -146,7 +150,10 @@ export function compareGroups(before: GroupSnapshot, proposed: GroupSnapshot): G
         if (!cache) compared.set(a,cache = new Map())
         if (!cache.has(b)) {
           const mains = same(a.group.left,b.group.left), lookups = same(a.group.right,b.group.right)
-          if (mains && lookups) requireValid(equalResult(a,b))
+          if (mains && lookups) {
+            if (!formatChanged) requireValid(equalResult(a,b))
+            if (slot === 0 && a.status === 'Total withheld' && b.total !== undefined) completed++
+          }
           cache.set(b,slot ? mains : lookups)
         }
         if (cache.get(b)) change = 'kept'
@@ -161,5 +168,5 @@ export function compareGroups(before: GroupSnapshot, proposed: GroupSnapshot): G
     }
     requireValid(Object.values(counts).reduce((n,c) => n+c[slot],0) === rows.length)
   }
-  return {proposed,changes,switches,counts,lost:lost.size,gainedRows,lostRows}
+  return {proposed,changes,switches,counts,completed,lost:lost.size,gainedRows,lostRows}
 }

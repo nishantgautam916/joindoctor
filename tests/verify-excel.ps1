@@ -24,7 +24,7 @@ try {
     $excel.DisplayAlerts = $false
     $excel.EnableEvents = $false
     $excel.AutomationSecurity = 3
-    foreach ($kind in 'matched', 'allMain', 'audit', 'allLookup', 'full', 'lookup', 'totals', 'counts') {
+    foreach ($kind in 'matched', 'allMain', 'audit', 'allLookup', 'full', 'lookup', 'totals', 'counts', 'formatted') {
         $path = Join-Path $Profile ($kind + '.xlsx')
         Check-Xml $path
         $book = $excel.Workbooks.Open($path, 0, $true)
@@ -33,7 +33,7 @@ try {
                 throw 'Unexpected workbook state'
             }
             if ($book.ActiveSheet.Range('A1').Font.Size -ne 16) { throw 'Missing cover style' }
-            $expected = if ($kind -eq 'audit') { 5 } elseif ($kind -in 'totals','counts') { 4 } else { 3 }
+            $expected = if ($kind -eq 'audit') { 5 } elseif ($kind -in 'totals','counts','formatted') { 4 } else { 3 }
             if ($book.Worksheets.Count -ne $expected) { throw 'Unexpected tab count' }
             for ($i = 2; $i -le $expected; $i++) {
                 $sheet = $book.Worksheets.Item($i)
@@ -46,6 +46,11 @@ try {
                 }
                 if (!$sheet.AutoFilterMode -or $sheet.AutoFilter.Range.Address() -ne $sheet.UsedRange.Address()) {
                     throw 'Filter range does not cover the table'
+                }
+                if ($kind -eq 'formatted' -and $i -eq 3) {
+                    if ($sheet.Range('K3').Value2 -ne '' -or $sheet.Range('L3').Value2 -ne 6.75 -or
+                        $sheet.Range('M3').Value2 -ne 1 -or $sheet.Range('K2').Value2 -ne 123400.6 -or
+                        $sheet.Range('L3').Interior.Color -eq $sheet.Range('K2').Interior.Color) { throw 'Partial total failed' }
                 }
                 if ($kind -eq 'counts' -and $i -eq 3) {
                     if ($excel.WorksheetFunction.Sum($sheet.Range('F2:F26')) -ne 28) { throw 'Incorrect transaction count' }

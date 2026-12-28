@@ -193,3 +193,5 @@ summary { padding:.55rem 0; min-height:44px }
 .figures strong { font-size:2rem; font-variant-numeric:tabular-nums; line-height:2.25rem; color:var(--green) }
 .figures span { font-size:.875rem; color:var(--ink); font-weight:600 }
 @media(max-width:560px) { .figures { grid-template-columns:minmax(0,1fr) } .figures > div { display:flex; align-items:center; gap:1rem; padding:.5rem 1rem } }
+
+th.partial, td.partial { background: #FFF1D9; color: #945000; font-weight: 700 }

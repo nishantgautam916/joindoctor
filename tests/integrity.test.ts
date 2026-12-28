@@ -16,10 +16,10 @@ function checkPackage(bytes: Uint8Array) {
     if (part.name.endsWith('.rels')) expect(Buffer.from(part.content).toString()).not.toContain('TargetMode="External"')
   }
   const styles = xml('styles')
-  expect(styles).toContain('<cellXfs count="9">')
+  expect(styles).toContain('<cellXfs count="11">')
   expect(styles).toContain('rgb="FFFFFFFF"')
   expect(styles).toContain('rgb="FF006858"')
-  expect(styles.match(/wrapText="1"/g)).toHaveLength(8)
+  expect(styles.match(/wrapText="1"/g)).toHaveLength(10)
   const filters: string[] = []
   for (const [i, name] of book.SheetNames.entries()) {
     const sheet = book.Sheets[name]

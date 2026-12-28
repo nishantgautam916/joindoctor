@@ -37,7 +37,7 @@ export function tabName(source: SourceInfo, slot: Slot) {
 export const columnName = (name: string, i: number) => (i + 1) + ' · ' + (name.trim() ? name : '(blank)')
 export const fieldName = (label: string, name: string, i: number) => label + ' · ' + columnName(name, i)
 export const ruleName = (rule: Rule) => labels[rule] + ' (' + rule + ')'
-export const changesName = (p: Policy) => p.enabled.map(ruleName).join(' + ') || 'Exact values only'
+export const changesName = (p: Policy) => [...p.enabled.map(ruleName), ...(p.formatted ? ['Read formatted numbers'] : [])].join(' + ') || 'Exact values only'
 export const policyText = (p: Policy) => changesName(p) + ' · Excluded placeholders ' + JSON.stringify(p.placeholders)
 export const observed = 'Found in the approved result'
 export const possible = 'What could change if you apply this fix'

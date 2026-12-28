@@ -33,12 +33,13 @@ export function select(label: string, values: string[], value: number): HTMLLabe
 export function table(caption: string, headings: string[], rows: (string | Node)[][]): HTMLElement {
   const head = el('tr')
   for (const text of headings) {
-    const th = el('th', '', text)
+    const th = el('th', text.startsWith('Partial total (') ? 'partial' : '', text)
     th.scope = 'col'
     head.append(th)
   }
   const body = el('tbody')
-  for (const fields of rows) body.append(el('tr', '', ...fields.map(field => el('td', '', field))))
+  const partial = headings.findIndex(h=>h.startsWith('Partial total ('))
+  for (const fields of rows) body.append(el('tr', '', ...fields.map((field,i) => el('td', i === partial ? 'partial' : '', field))))
   const region = el('div', 'scroll', el('table', '', el('caption', '', caption), el('thead', '', head), body))
   region.setAttribute('role', 'region')
   region.setAttribute('aria-label', caption)

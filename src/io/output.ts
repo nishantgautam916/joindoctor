@@ -5,6 +5,7 @@ export type Field = string | number
 export type Grid = Field[][]
 export type Sheet = {
   name: string, widths: number[], length: number, row: (index: number) => Field[],
+  partialColumn?: number,
   cover?: { headings: Set<number>, sections: Set<number>, warnings?: Set<number>, losses?: Set<number> }
 }
 
@@ -39,7 +40,7 @@ export function stylePart(xml: string) {
   extend('fonts', 1, [font(11, '142D3E', false), font(11, 'FFFFFF'), font(16, 'FFFFFF'), font(11, '142D3E'),
     font(11,'945000'),font(11,'AB2538')])
   extend('fills', 2, [fill('006858'), fill('E0F4EF'), fill('FFFFFF'), fill('142D3E'), fill('FFF1D9'), fill('FFECEE')])
-  extend('cellXfs', 1, [xf(1,4),xf(2,2),xf(3,5),xf(4,3),xf(5,6),xf(6,7),xf(1,4,1),xf(1,4,165)])
+  extend('cellXfs', 1, [xf(1,4),xf(2,2),xf(3,5),xf(4,3),xf(5,6),xf(6,7),xf(1,4,1),xf(1,4,165),xf(5,6,1),xf(5,6,165)])
   return xml
 }
 
@@ -64,11 +65,12 @@ function styleSheet(xml: string, sheet: Sheet) {
     const styled = row.replace(/<c [^>]+>/g, (cell: string, argumentsOffset: number) => {
       const ref = '<c r="' + columns[cells++] + n + '"'
       check(cell === ref + '>' || cell === ref + ' t="s">')
-      let format = style
+      const partial = sheet.partialColumn === cells - 1
+      let format = partial ? 5 : style
       if (style === 1 && cell === ref + '>') {
         const token = row.slice(argumentsOffset + cell.length).match(/^<v>([^<]+)<\/v>/)?.[1]
         check(token && Number.isFinite(Number(token)))
-        format = Number.isInteger(Number(token)) ? 7 : 8
+        format = (Number.isInteger(Number(token)) ? 7 : 8) + (partial ? 2 : 0)
       }
       return '<c s="' + format + '" ' + cell.slice(3)
     })

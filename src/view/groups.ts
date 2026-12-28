@@ -26,7 +26,7 @@ export function showGroupPage(node:HTMLElement, data:GroupPage,dispatch:Dispatch
 }
 
 function approval(data:GroupReport,dispatch:Dispatch) {
-  const {counts,lost,switches,lostRows,gainedRows} = data.changes!
+  const {counts,lost,switches,lostRows,gainedRows,completed,examples} = data.changes!
   const ack = el('input')
   ack.type = 'checkbox'
   ack.id = 'ack'
@@ -43,6 +43,8 @@ function approval(data:GroupReport,dispatch:Dispatch) {
     changes.append(b)
   }
   return el('section','decision',el('h2','','Review proposed changes'),el('p','','Preview only · '+policyText(data.draft!)),
+    data.column !== undefined && el('p','lead',completed+' withheld '+(completed===1?'total becomes':'totals become')+' complete for unchanged groups.'),
+    !!examples.length && table('Converted amounts · selected column',['Lookup row','Original','Parsed'],examples),
     el('p','',lostRows+' contributions at risk · '+gainedRows+' newly usable'),changes,
     !!switches && el('div','warning','A row would change groups. Revise the fixes before approving. ',inspect('switches',dispatch)),
     !switches && !!lost && el('label','warning rule',ack,'I agree to remove '+lost+' shared '+(lost===1?'ID':'IDs')+
@@ -57,7 +59,7 @@ export function groupView(data:GroupReport,dispatch:Dispatch,downloading:boolean
   const stats = el('section','snapshot',count ? figures([[s.shared,'Shared IDs'],[s.dispositions.Counted,'Rows counted'],[s.repeated,'Repeated main rows']]) : figures([[s.shared,'Shared IDs'],[s.dispositions.Added,'Lookup rows added'],[s.withheld,'Withheld totals']]),el('h2','',s.shared+' shared IDs'+(changes?' · Preview only':'')),
     el('p','muted',data.baseline.shared+' original · '+data.current.shared+' approved · '+policyText(data.approved)),
     !count && el('p','lead',s.dispositions['Blank amount']+' blank amounts · '+s.dispositions['Invalid amount']+' invalid amounts · '+s.dispositions['Held with group']+' rows held with their group'),
-    !!s.withheld && el('p','warning','Some totals are missing. Check Lookup rows before using these results.'),
+    !!s.withheld && el('p','warning','Total withheld leaves Total blank. '+s.partials+' partial totals include readable amounts only. N counts unreadable rows, excluding blanks. No partial appears without valid amounts or outside supported precision. Check Lookup rows.'),
     !count && !!s.shared && !s.usable && el('p','warning','No totals could be calculated. Use Change amount column or choose Count rows only under Change calculation.'),
     el('p',s.repeated ? 'warning':'muted',s.repeated+' repeated main rows. Shared '+(count?'count':'total')+' · do not add these rows together. Use By ID once per shared ID.'),
     ...slots.map(i => {
@@ -89,5 +91,5 @@ export function groupView(data:GroupReport,dispatch:Dispatch,downloading:boolean
     rows,table(changes ? 'Proposed main result' : 'Main result preview',data.headers,data.rows))
   body.id = 'decisions'
   return el('div','',el('div','toolbar',intro,el('div','actions',undo,next)),
-    el('div','report-grid',el('aside','panel',editor(data,dispatch),button('Discard draft',()=>dispatch({kind:'discard'}),'plain')),body))
+    el('div','report-grid',el('aside','panel',editor(data,dispatch,!count),button('Discard draft',()=>dispatch({kind:'discard'}),'plain')),body))
 }

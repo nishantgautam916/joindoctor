@@ -164,7 +164,7 @@ export function keyView(page: Page, files: Files, dispatch: Dispatch): HTMLEleme
   count.checked = !!page.countOnly
   sum.checked = !count.checked
   const amountOptions = el('div','stack',amountLabel,profile,
-    el('p','','Are these amounts in the same unit or currency? Separate mixed units first. Repeated transactions count separately.'))
+    el('p','','Are these amounts in the same unit or currency? Separate mixed units first. Repeated transactions count separately. For grouped numbers and currency marks, preview Read formatted numbers at review.'))
   amountOptions.hidden = count.checked
   sum.onchange = count.onchange = () => {
     amountOptions.hidden = count.checked

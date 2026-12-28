@@ -218,9 +218,11 @@ export class Session {
       if (!Array.isArray(action.policy?.enabled) || Array.from(action.policy.enabled).some(r => !rules.includes(r)) ||
         new Set(action.policy.enabled).size !== action.policy.enabled.length ||
         !Array.isArray(action.policy.placeholders) || Array.from(action.policy.placeholders).some(v => typeof v !== 'string' || /[\r\n]/.test(v))) throw stale()
+      const formatted = action.policy.formatted
+      if (formatted !== undefined && (typeof formatted !== 'boolean' || group?.column === undefined)) throw stale()
       this.dirty = false
       this.preview = this.revision
-      const policy = { enabled:rules.filter(r => action.policy.enabled.includes(r)), placeholders:[...action.policy.placeholders] }
+      const policy = { ...(formatted ? {formatted} : {}), enabled:rules.filter(r => action.policy.enabled.includes(r)), placeholders:[...action.policy.placeholders] }
       if (group) this.impact = compareGroups(group.approved,calculateGroups(group,policy))
       else this.draft = propose(run!,policy)
       return this.show()

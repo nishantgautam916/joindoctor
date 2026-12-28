@@ -36,7 +36,17 @@ export function checkedTotal(value: bigint): number | undefined {
   if (units(token,false) === value && units(String(number),true) === value) return number
 }
 
-export function amount(cell: Cell, token?: string): Amount {
+// Validate the complete token before removing a single separator. Never infer locale from a display.
+function formattedDecimal(text: string) {
+  const parts = /^([+-]?)(?:(?:₹|Rs\.|\$) ?)?(\d[\d,]*)(\.\d+)?$/.exec(text)
+  if (!parts) return
+  const [,sign,integer,fraction = ''] = parts
+  if (integer.includes(',') && !/^[1-9]\d{0,2}(?:,\d{3})+$/.test(integer) &&
+    !/^[1-9]\d?(?:,\d{2})+,\d{3}$/.test(integer)) return
+  return sign + integer.replaceAll(',','') + fraction
+}
+
+export function amount(cell: Cell, token?: string, formatted = false): Amount {
   if (cell.formula !== undefined) return invalid('Formula amount')
   if (cell.kind === 'blank') return {kind:'blank'}
   let value: bigint | undefined
@@ -47,8 +57,11 @@ export function amount(cell: Cell, token?: string): Amount {
     while (end > start && /\p{White_Space}/u.test(source[end-1])) end--
     const text = source.slice(start,end)
     if (!text) return {kind:'blank'}
-    if (!/^[+-]?\d+(?:\.\d+)?$/.test(text)) return invalid('Expected plain decimal text')
-    value = units(text,false)
+    const normalized = formatted ? formattedDecimal(text) : text
+    if (!normalized || !/^[+-]?\d+(?:\.\d+)?$/.test(normalized)) return invalid(formatted
+      ? 'Unsupported number format. Use a decimal point and complete Western or Indian comma groups.'
+      : 'Expected plain decimal text. Preview Read formatted numbers for grouped or currency amounts.')
+    value = units(normalized,false)
   } else if (cell.kind === 'number') {
     if (typeof cell.value !== 'number' || !Number.isFinite(cell.value)) return invalid('Invalid number')
     value = token === undefined ? undefined : units(token,true)

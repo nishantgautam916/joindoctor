@@ -222,7 +222,7 @@ function render(next: Page, downloading = false) {
         : reportView(report!, dispatch, () => render(page, true))
   root.replaceChildren(content)
   const restore = focusId && document.getElementById(focusId)
-  if (previousView !== 'keys' && restore && rules.includes(focusId as Rule) && (report ?? group)?.draft) restore.focus()
+  if (previousView !== 'keys' && restore && (focusId === 'formatted' || rules.includes(focusId as Rule)) && (report ?? group)?.draft) restore.focus()
   else root.querySelector('h1')?.focus()
   if (page.error) error(page.error, page.error.side)
   else if (group) status.textContent = group.shown.shared + ' shared IDs.' + (group.column === undefined ? '' : ' ' + group.shown.withheld + ' totals withheld.')

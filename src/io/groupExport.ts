@@ -6,13 +6,17 @@ import { keyText, table } from './export'
 import { writeSheets, type Grid, type Sheet } from './output'
 
 export const repeatedWarning = 'Shared total · do not add these rows together. Use By ID once per shared ID.'
-export const heldWarning = 'Some totals are missing. Check Lookup rows before using these results.'
+const partialHeader = 'Partial total (excludes N unreadable rows)'
+const unreadable = 'Unreadable rows (N)'
+export const heldWarning = 'Total withheld leaves Total blank. The separate partial includes only readable amounts. N counts invalid rows, excluding blanks. No partial is shown without a valid amount or when the sum exceeds supported precision.'
 export const amountGuide = 'Stored numbers count. For example, 25% stored as 0.25 adds 0.25. Use one unit, up to six decimal places and 15 digits. Blank amounts are skipped. Invalid amounts withhold the whole total.'
 const type = (c:Cell) => c.formula === undefined ? c.kind : 'formula'
 const approved = (r: RecordResult) => r.projection.excluded ? '' : keyText(r.projection.key)
 
 function guidance(s: Shared) {
-  if (s.invalid) return ['Invalid amount in group','Check the amount and export plain numbers']
+  if (s.invalid && s.held && s.partial === undefined)
+    return ['Invalid amount and partial outside supported precision','Check invalid rows and rescale the amounts at source']
+  if (s.invalid) return ['Invalid amount in group', 'Inspect Lookup rows and correct unreadable amounts at source']
   if (s.held) return ['Total outside supported precision','Split or rescale the amounts at source']
   if (s.blanks) return [s.blanks + ' blank amounts','Check missing amounts in Lookup rows']
   return ['','']
@@ -46,29 +50,30 @@ export function groupSheets(run: GroupRun, t: Presentation, snapshot = run.appro
   // Omit sum-only fields in both headers and rows before width and budget checks.
   const numeric = <T>(...fields:T[]) => count ? [] : fields
   const mainResult = table('Main result',[id(0),'Original ID','Approved ID',groupRef,'Status','Reason','Action',
-    'Main copies in group',...numeric('Total'),'Rows matched',...numeric('Rows added'),...t.headings[0]],
-    [22,32,32,22,52,52,52,20,...numeric(24),18,...numeric(18),...t.headings[0].map(()=>32)], main.length,i => {
+    'Main copies in group',...numeric('Total'),'Rows matched',...numeric('Rows added',partialHeader,unreadable),...t.headings[0]],
+    [22,32,32,22,52,52,52,20,...numeric(24),18,...numeric(18,33,20),...t.headings[0].map(()=>32)], main.length,i => {
       const r = main[i], s = r.shared
       const zero = r.bucket === 'alone' ? 0 : ''
       const [status,why,action,affected] = describe(r,t)
       const reason = r.bucket === 'collision' ? why+' Affected file · '+affected : why
       const row = [record(r,0,i),source(r),approved(r),s?.ref ?? '',status,reason,action,
-        s?.group.left.length ?? '',...numeric(s?.total ?? zero),s?.group.right.length ?? zero,...numeric(s?.added ?? zero),...r.row.cells.map(cellText)]
+        s?.group.left.length ?? '',...numeric(s?.total ?? zero),s?.group.right.length ?? zero,...numeric<number|string>(s?.added ?? zero,s?.partial ?? '',s?.invalid ?? zero),...r.row.cells.map(cellText)]
       if (count) requireValid(row[3] === (s?.ref ?? '') && row[8] === (s?.group.right.length ?? zero) &&
         r.row.cells.every((c,j) => row[9+j] === cellText(c)))
       else requireValid(row[3] === (s?.ref ?? '') && row[8] === (s?.total ?? zero) && row[9] === (s?.group.right.length ?? zero) &&
-        row[10] === (s?.added ?? zero) && r.row.cells.every((c,j) => row[11+j] === cellText(c)))
+        row[10] === (s?.added ?? zero) && row[11] === (s?.partial ?? '') && row[12] === (s?.invalid ?? zero) &&
+        r.row.cells.every((c,j) => row[13+j] === cellText(c)))
       return row
     })
   const byId = table('By ID',[groupRef,'Approved ID','Original ID · '+t.files[0],'Original ID · '+t.files[1],
-    'Main copies','Rows matched',...numeric('Rows added','Blank amounts','Invalid amounts','Held rows','Total'),'Status','Action'],
-    [22,32,32,32,16,18,...numeric(18,18,18,16,24),48,56],snapshot.groups.length,i => {
+    'Main copies','Rows matched',...numeric('Rows added','Blank amounts','Invalid amounts','Held rows','Total',partialHeader,unreadable),'Status','Action'],
+    [22,32,32,32,16,18,...numeric(18,18,18,16,24,33,20),48,56],snapshot.groups.length,i => {
       const s = snapshot.groups[i], g = s.group
       const first = main[s.ref-run.tables[0].header-1]
       const other = lookup[Number(g.right[0].slice(2))-run.tables[1].header-1]
       requireValid(first?.shared === s && other?.shared === s && first.row.id === g.left[0] && other.row.id === g.right[0])
       const [reason,action] = guidance(s)
-      return [s.ref,keyText(g.key),source(first),source(other),g.left.length,g.right.length,...numeric<number|string>(s.added,s.blanks,s.invalid,s.held,s.total ?? ''),s.status + (reason ? ' · '+reason : ''),action]
+      return [s.ref,keyText(g.key),source(first),source(other),g.left.length,g.right.length,...numeric<number|string>(s.added,s.blanks,s.invalid,s.held,s.total ?? '',s.partial ?? '',s.invalid),s.status + (reason ? ' · '+reason : ''),action]
     })
   const ledger = table('Lookup rows',[id(1),'Original ID','Original type','Approved ID',groupRef,...numeric('Original amount','Amount type','Accepted decimal'),'Disposition','Reason','Action','Affected file'],
     [22,32,18,32,22,...numeric(32,18,24),32,52,56,40],lookup.length,i => {
@@ -81,6 +86,10 @@ export function groupSheets(run: GroupRun, t: Presentation, snapshot = run.appro
       requireValid(!r.shared || row[8] === r.disposition && row[4] === r.shared.ref)
       return row
     })
+  if (!count) {
+    mainResult.partialColumn = 11
+    byId.partialColumn = 11
+  }
   return [mainResult,byId,ledger]
 }
 
@@ -88,6 +97,7 @@ export function metrics(s: GroupSnapshot) {
   return { shared:s.groups.length, counts:s.counts, dispositions:s.dispositions,
     repeated:s.rows[0].filter(r => r.shared && r.repeated).length,
     withheld:s.groups.filter(g => g.status === 'Total withheld').length,
+    partials:s.groups.filter(g=>g.partial !== undefined).length,
     usable:s.groups.filter(g => g.total !== undefined).length }
 }
 
@@ -97,7 +107,7 @@ function cover(run: GroupRun, sources: Sources, t: Presentation): Sheet {
   const count = run.column === undefined
   const grid: Grid = [[count ? 'JoinDoctor · Count rows only' : 'JoinDoctor · Add up values per ID',sources.every(x => x.sample) ? 'Sample data' : 'Private data'],
     ['Shared IDs',c.shared],['Repeated main rows',c.repeated],['Use By ID',count ? 'Shared count · do not add these rows together. Use By ID once per shared ID.' : repeatedWarning]]
-  if (!count) grid.push(['Withheld groups',c.withheld],['Blank amounts',c.dispositions['Blank amount']])
+  if (!count) grid.push(['Withheld groups',c.withheld],['Partial totals',c.partials],['Blank amounts',c.dispositions['Blank amount']])
   const warnings = new Set<number>([4]), losses = new Set<number>()
   if (c.withheld) losses.add(grid.push(['Check totals',heldWarning]))
   grid.push(['Every source row accounted for'])
@@ -106,7 +116,7 @@ function cover(run: GroupRun, sources: Sources, t: Presentation): Sheet {
   heading('Sheet','What it contains')
   grid.push(['Summary','Sources, approved policies and all original headings including omitted fields.'],
     ['Main result','One row per main record. Group refers to the first main source record on By ID.'],
-    ['By ID',count ? 'Use Rows matched to count each shared lookup record once.' : 'Each shared ID once, including withheld groups. Sum this column only after checking withheld totals.'],
+    ['By ID',count ? 'Use Rows matched to count each shared lookup record once.' : 'Each shared ID once, including withheld groups. Use Total for complete amounts. Never add partials to Total.'],
     ['Lookup rows','Every lookup row once. Filter Disposition to inspect each contribution.'],
     ['Zeros and blanks',count ? 'No matching rows means zero. Excluded IDs and collisions stay blank.' : 'No matching rows means zero. Excluded and blocked IDs have blank results. A shared group can have no usable amounts.'],
     ['References','CSV logical records or Excel worksheet rows including headers and preamble.'],

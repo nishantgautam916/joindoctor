@@ -30,7 +30,7 @@ export function groupPage(run: GroupRun,t: Presentation,draft: GroupImpact | und
     const opposite = r.row.id[0] === 'L' ? s.group.right : s.group.left
     const examples = opposite.slice(0,5).map(id=>reference(id,t)).join(', ')
     return reference(s.group.left[0],t) + ' · ' + s.group.left.length + ' main / ' + s.group.right.length +
-      ' lookup · ' + s.status + (run.column === undefined ? '' : ' · '+(s.total ?? '—')) + (r.disposition ? ' · ' + r.disposition : '') +
+      ' lookup · ' + s.status + (run.column === undefined ? '' : ' · '+(s.total ?? '—') + (s.partial === undefined ? '' : ' · Partial total '+s.partial+' (excludes '+s.invalid+' unreadable)')) + (r.disposition ? ' · ' + r.disposition : '') +
       '\nOpposite records · ' + examples + (opposite.length > 5 ? ' …' : '')
   }
   for (const [slot,records] of snapshot.rows.entries()) for (const [i,r] of records.entries()) {
@@ -57,7 +57,15 @@ export function groupPage(run: GroupRun,t: Presentation,draft: GroupImpact | und
 export function groupReport(run:GroupRun,text:Presentation,canUndo:boolean,draft?:GroupImpact,preview?:number) {
   const snapshot = draft?.proposed ?? run.approved
   const sheet = groupSheets(run,text,snapshot)[0]
-  const changes = draft && { counts:draft.counts, lost:draft.lost, switches:draft.switches.size,
+  const examples: string[][] = []
+  if (draft && run.column !== undefined && snapshot.policy.formatted && !run.approved.policy.formatted) {
+    for (const [i,r] of snapshot.rows[1].entries()) {
+      if (r.amount?.kind !== 'number' || run.approved.rows[1][i].amount?.kind !== 'invalid') continue
+      examples.push([reference(r.row.id,text),cellText(r.row.cells[run.column]),r.amount.decimal])
+      if (examples.length === 5) break
+    }
+  }
+  const changes = draft && { completed:draft.completed, examples, counts:draft.counts, lost:draft.lost, switches:draft.switches.size,
     gainedRows:draft.gainedRows,lostRows:draft.lostRows }
   const filter = changes?.counts.atRisk.some(Boolean) ? 'atRisk' : changes?.counts.recovered.some(Boolean) ? 'recovered' :
     changes?.counts.unresolved.some(Boolean) ? 'unresolved' : 'kept'
