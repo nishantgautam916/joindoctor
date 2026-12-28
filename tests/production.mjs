@@ -1,11 +1,13 @@
 // Run after npm run build with node tests/production.mjs [path to Chrome].
+// Pass --live to exercise the published Pages site instead of the local server.
+// Set JOINDOCTOR_SMALL=1 to reduce just the cancellation fixture.
 import process from 'node:process'
 import console from 'node:console'
 import { performance } from 'node:perf_hooks'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
@@ -14,6 +16,16 @@ import * as XLSX from 'xlsx'
 
 const { fetch, WebSocket } = globalThis
 const prefix = '/joindoctor/'
+const live = process.argv.includes('--live')
+const chromePath = process.argv.slice(2).find(arg => arg !== '--live')
+const cancelRows = process.env.JOINDOCTOR_SMALL === '1' ? 3000 : 50000
+// Include the inlined worker and both third-party parsers in the bundle check.
+const assets = await readdir('dist/assets')
+const scripts = assets.filter(f => f.endsWith('.js'))
+assert.equal(scripts.length, 1)
+const source = await readFile(join('dist/assets', scripts[0]), 'utf8')
+assert.equal(/\bconsole\s*\.|\bfetch\(|localStorage|sessionStorage|indexedDB|sendBeacon|WebSocket|caches\.|pushState|replaceState/.test(source), false,
+  'Production script includes a log, request or persistence path')
 const server = createServer(async (req, res) => {
   const asset = req.url.slice(prefix.length) || 'index.html'
   const type = asset.endsWith('.js') ? 'text/javascript' : asset.endsWith('.css') ? 'text/css' : 'text/html'
@@ -27,7 +39,7 @@ const server = createServer(async (req, res) => {
   } catch { res.writeHead(404).end() }
 })
 const profile = await mkdtemp(join(tmpdir(), 'joindoctor-test-'))
-const chrome = spawn(process.argv[2] || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', [
+const chrome = spawn(chromePath || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', [
   '--headless', '--disable-background-networking', '--disable-extensions', '--no-first-run',
   '--no-default-browser-check', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'
 ], { windowsHide: true, stdio: 'ignore' })
@@ -76,8 +88,10 @@ function receive(event) {
 }
 
 async function connect() {
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
+  if (!live) {
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+  }
   const port = await waitFor(async () => {
     try { return (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0] }
     catch { return false }
@@ -101,7 +115,8 @@ async function connect() {
 }
 
 async function exercise(send) {
-  const url = 'http://127.0.0.1:' + server.address().port + prefix
+  const url = live ? 'https://nishantgautam916.github.io' + prefix : 'http://127.0.0.1:' + server.address().port + prefix
+  console.log('Testing', url)
   const evaluate = async expression => {
     const { result, exceptionDetails } = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
     assert.ok(!exceptionDetails, 'Page expression failed')
@@ -152,22 +167,31 @@ async function exercise(send) {
   }
   await send('Page.navigate', { url })
   await ready('.sample')
+  assert.match(await evaluate('document.querySelector("meta[http-equiv=Content-Security-Policy]").content'), /connect-src 'none'/)
+  const historyLength = await evaluate('history.length')
   await layout(1280, 720)
   monitoring = true
   await send('Network.setBlockedURLs', { urls: ['http://*', 'https://*'] })
   await send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 })
   await press('.sample')
+  await ready('input[name=key]')
+  assert.match(await evaluate('document.querySelector(".candidate strong").textContent'), /Order ID.*Reference/)
   await chooseKey()
   assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '22 approved pairs')
   await press('#J02', true)
   await ready('#apply:enabled')
   assert.equal(await evaluate('document.querySelector(".snapshot h3").textContent'), '23 proposed pairs')
+  const changes = await evaluate('document.querySelector(".changes").textContent')
+  assert.match(changes, /Recovered · 1 pair/)
+  assert.match(changes, /At risk · 0 pairs/)
   await press('#apply')
   await ready('#undo:enabled')
   assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '23 approved pairs')
   await press('#undo')
   await ready('#undo:disabled')
+  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '22 approved pairs')
   const { Summary, Matched, Left, Right } = await download()
+  assert.equal(await evaluate('document.activeElement.id'), 'download', 'Return focus after saving')
   assert.equal(await evaluate('document.querySelector("#status").textContent'), 'Workbook prepared for download.')
   assert.equal(Summary.B9.v, 22)
   assert.match(Summary.B7.v, /^Rules none/)
@@ -201,7 +225,7 @@ async function exercise(send) {
   for (const side of ['L', 'R']) {
     await evaluate(`(() => {
       const data = new DataTransfer()
-      const ids = Array.from({ length: 50000 }, (_, i) => 'ID-' + i)
+      const ids = Array.from({ length: ${cancelRows} }, (_, i) => 'ID-' + i)
       data.items.add(new File(['ID\\n' + ids.join('\\n')], 'synthetic.csv'))
       const field = document.querySelector('#file${side}')
       field.files = data.files
@@ -252,14 +276,73 @@ async function exercise(send) {
   assert.equal(await evaluate('document.activeElement.matches(".metrics button:nth-child(5)")'), true)
   await layout(640, 360, 2)
   console.log('Error recovery, inert headers and cells, and return focus verified')
+  await press('#reset')
+  await ready('.sample')
+  await putFile('L', 'ID\n07\n7\n003\nX')
+  await ready('#headerL')
+  await putFile('R', 'ID\n7\n3\nX')
+  await ready('#rank:enabled')
+  await press('#rank')
+  await chooseKey()
+  const collision = await evaluate('Array.from(document.querySelectorAll(".finding")).find(f => f.textContent.includes("J16")).textContent')
+  assert.match(collision, /Across all rows/)
+  await press('#J07', true)
+  await ready('#ack')
+  assert.equal(await evaluate('document.querySelector("#apply").disabled && document.querySelector("#download").disabled'), true)
+  assert.match(await evaluate('document.querySelector(".changes").textContent'), /At risk.*Recovered.*Needs a decision.*Kept/)
+  assert.match(await evaluate('document.querySelector("#ack").parentElement.textContent'), /remove 1 approved pair from Matched/)
+  await press('.changes .risk')
+  await ready('#rows button')
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("#rows td summary"), s => s.textContent)'), ['L:3', 'R:2'])
+  await press('#rows button')
+  assert.equal(await evaluate('document.activeElement.matches(".changes .risk")'), true)
+  await press('#ack', true)
+  await press('#apply')
+  await ready('#undo:enabled')
+  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '2 approved pairs')
+  console.log('Whole-policy totals, loss review and acknowledgement verified')
+  await press('#reset')
+  await ready('.sample')
+  const orders = Array.from({ length: 32 }, (_, i) => 'ORD-' + (i + 1))
+  const csv = rows => 'Row,Order\n' + rows.map((id, i) => (i + 1) + ',' + id).join('\n')
+  await putFile('L', csv(orders.map((id, i) => i < 2 ? id : id + ' ')))
+  await ready('#headerL')
+  await putFile('R', csv([...orders].reverse()))
+  await ready('#rank:enabled')
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".controls label, .controls button"), c => c.firstChild.textContent)'),
+    ['Left delimiter', 'Left header row', 'Update left', 'Right delimiter', 'Right header row', 'Update right'])
+  await press('#rank')
+  await ready('input[name=key]')
+  assert.equal(await evaluate('document.querySelector(".candidate strong").textContent'), '1 · Row ↔ 1 · Row')
+  assert.match(await evaluate('document.querySelector(".candidate").textContent'), /row numbers/)
+  assert.doesNotMatch(await evaluate('document.querySelectorAll(".candidate")[1].textContent'), /row numbers/)
+  assert.equal(await evaluate('document.querySelector(".stack button").disabled'), true)
+  assert.equal(await evaluate('!!document.querySelector(".candidate input:checked")'), false)
+  await press('.candidate:first-of-type input', true)
+  await key('ArrowDown', 'ArrowDown', 40)
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".stack select"), s => s.selectedIndex)'), [1, 1])
+  await press('.stack button')
+  await ready('#J02')
+  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '2 approved pairs')
+  await press('#J02', true)
+  await ready('#apply:enabled')
+  await press('#rows .actions button:last-child')
+  await waitFor(() => evaluate('document.querySelector("#rows caption")?.textContent === "Rows 51–60 of 60"'), 'second page')
+  assert.equal(await evaluate('document.activeElement.matches("#rows h3")'), true, 'Focus on the next page of preview evidence')
+  await press('#rows .actions button:first-child')
+  await waitFor(() => evaluate('document.querySelector("#rows caption")?.textContent === "Rows 1–50 of 60"'), 'first page')
+  assert.equal(await evaluate('document.activeElement.matches("#rows h3")'), true, 'Focus on the previous page of preview evidence')
+  console.log('Row-number distractor, keyboard override and preview pagination verified')
   assert.equal(await evaluate('location.href'), url)
+  assert.equal(await evaluate('history.length'), historyLength)
+  assert.equal(await evaluate('history.state'), null)
   assert.equal(await evaluate('localStorage.length + sessionStorage.length'), 0)
   assert.equal(await evaluate('document.cookie'), '')
   assert.equal(await evaluate('indexedDB.databases().then(d => d.length)'), 0)
   assert.equal(await evaluate('caches.keys().then(d => d.length)'), 0)
   assert.deepEqual(requests, [])
   assert.deepEqual(failures, [])
-  console.log({ browser: browser.Browser, requests: requests.length, localBlobs, failures: failures.length, cancelMs })
+  console.log({ browser: browser.Browser, requests: requests.length, localBlobs, failures: failures.length, cancelRows, cancelMs })
   monitoring = false
   await send('Network.setBlockedURLs', { urls: [] })
   await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 })
@@ -277,7 +360,7 @@ try {
     await call('Browser.close').catch(() => {})
     socket.close()
   } else chrome.kill()
-  server.close()
+  if (!live) server.close()
   await exited
   if (dirname(profile) === resolve(tmpdir()) && profile.startsWith(join(tmpdir(), 'joindoctor-test-'))) {
     await rm(profile, { recursive: true, force: true, maxRetries: 3 })

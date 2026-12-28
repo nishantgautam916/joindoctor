@@ -7,6 +7,12 @@ export type Cell = {
   format?: string
   formula?: string
 }
+export function cellText(cell: Cell): string {
+  if (cell.formula !== undefined) return '=' + cell.formula
+  if (cell.kind === 'error' && cell.display) return cell.display
+  return String(cell.value ?? '')
+}
+
 export type Row = { id: RowId, record: number, cells: readonly Cell[] }
 export type Table = { side: Side, delimiter?: ',' | ';' | '\t', sheet?: string, header: number, names: readonly string[], rows: readonly Row[] }
 export type Tables = readonly [Table, Table]

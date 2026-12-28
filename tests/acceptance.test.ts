@@ -83,8 +83,8 @@ test('T04 · every placeholder stays excluded across all policies, including new
     const enabled = rules.filter((_, i) => mask & (1 << i))
     const result = simulate(data, columns, base, base, { ...defaults, enabled })
     const pairs = result.proposed.pairs.map(([id]) => id)
-    expect(pairs).toEqual([...(enabled.includes('J12') ? [] : ['L:9']),
-      ...(enabled.includes('J07') ? [] : ['L:10']), 'L:12'])
+    // An invisible mark cannot make a configured placeholder eligible, even before J12.
+    expect(pairs).toEqual([...(enabled.includes('J07') ? [] : ['L:10']), 'L:12'])
   }
   const repeated = tables(Array(200).fill('MISSING'), Array(300).fill('MISSING'))
   expect(baseline(repeated, columns).pairs).toEqual([])

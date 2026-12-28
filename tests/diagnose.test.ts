@@ -68,3 +68,12 @@ test('tentative passes use the first equally ranked rule, never override duplica
   expect(suggest(tables(['x', 'x', ' A'], ['x', 'A'])).tentative).toEqual([])
   expect(suggest(tables([7], ['7'])).tentative[0].probe).toBe('J03')
 })
+
+test('customer overlap can outrank the actual orders and cannot establish order identity', () => {
+  const data = tables([['C1', 'O1'], ['C2', 'O2'], ['C3', 'O3']], [['C2', 'O4'], ['C3', 'O3'], ['C1', 'O5']])
+  const ranking = suggest(data)
+  expect(ranking.exact[0]).toMatchObject({ columns: [0, 0], unique: 3, hits: [3, 3] })
+  expect(warning(ranking, [0, 0])).toBeUndefined()
+  expect(warning(ranking, [1, 1])?.alternative?.columns).toEqual([0, 0])
+  expect(baseline(data, [1, 1]).pairs).toEqual([['L:4', 'R:3']])
+})

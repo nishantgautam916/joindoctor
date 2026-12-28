@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx'
-import type { Cell, Row, Side, Table } from '../engine/model'
+import { cellText, type Cell, type Row, type Side, type Table } from '../engine/model'
 import { checkArchive } from './archive'
 import { csv } from './csv'
 import { checkSize, InputError, maxBytes } from './types'
@@ -9,7 +9,10 @@ export type Input = { table: Table, preview: Preview }
 
 function convert(raw?: XLSX.CellObject): Cell {
   if (!raw) return { kind: 'blank', value: null }
-  const value = raw.v instanceof Date ? raw.v.toISOString() : raw.v ?? null
+  // For errors the XML token is in w. The library's internal v code can be
+  // absent for newer errors, or indistinguishable from a legitimate number.
+  if (raw.t === 'e' && !raw.w && raw.f === undefined && !raw.F) throw new InputError({ code: 'fidelity' })
+  const value = raw.t === 'e' ? raw.w ?? null : raw.v instanceof Date ? raw.v.toISOString() : raw.v ?? null
   const format = raw.z === undefined ? undefined : String(raw.z)
   const kind = raw.t === 'n' ? (format && XLSX.SSF.is_date(format) ? 'date' : 'number')
     : raw.t === 's' ? 'text' : raw.t === 'b' ? 'boolean' : raw.t === 'e' ? 'error'
@@ -22,7 +25,7 @@ function rectangle(ws: XLSX.WorkSheet, side: Side, sheet: string, header: number
   for (const key of Object.keys(ws)) {
     if (key.startsWith('!')) continue
     const raw = ws[key]
-    if (raw.f === undefined && !raw.F && (raw.t === 'z' || raw.v == null)) continue
+    if (raw.t !== 'e' && raw.f === undefined && !raw.F && (raw.t === 'z' || raw.v == null)) continue
     const { r, c } = XLSX.utils.decode_cell(key)
     last = Math.max(last, r + 1)
     if (r + 1 >= header) width = Math.max(width, c + 1)
@@ -31,7 +34,7 @@ function rectangle(ws: XLSX.WorkSheet, side: Side, sheet: string, header: number
   checkSize(last - header + 1, width)
   const cells = (record: number) => Array.from({ length: width }, (_, c) =>
     convert(ws[XLSX.utils.encode_cell({ r: record - 1, c })]))
-  const names = cells(header).map(c => c.formula !== undefined ? '=' + c.formula : String(c.value ?? ''))
+  const names = cells(header).map(cellText)
   const rows: Row[] = []
   let hidden = 0, blanks = 0, characters = 0
   for (let record = header + 1; record <= last; record++) {

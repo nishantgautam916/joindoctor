@@ -2,7 +2,7 @@
 :root {
   font: 15px/1.48 "Segoe UI", system-ui, sans-serif;
   color: #172f3b; background: #f5f8f8;
-  --ink: #172f3b; --soft: #536975; --green: #086356; --mint: #e3f5ee; --line: #d5e0e2;
+  --ink: #172f3b; --soft: #536975; --green: #086356; --mint: #e3f5ee; --line: #d5e0e2; --control: #70838c;
 }
 body, h1, h2, h3, p, fieldset { margin: 0 }
 [hidden], :empty:is(#alert,#context,#status,.rows) { display: none !important }
@@ -16,7 +16,7 @@ header { background: white; border-bottom: 1px solid var(--line) }
 .privacy { color: var(--green); font-size: .9rem; gap: .4rem; font-weight: 600 }
 button, input, select, textarea { font: inherit; color: inherit; accent-color: var(--green) }
 button, .browse {
-  border-radius: 8px; padding: .57rem 1rem; min-height: 40px; border: 1px solid #b9cbd0;
+  border-radius: 8px; padding: .57rem 1rem; min-height: 40px; border: 1px solid var(--control);
   background: white; font-weight: 620; cursor: pointer; color: var(--ink); overflow-wrap: anywhere;
 }
 button:hover:enabled, .drop:hover .browse { background: #edf6f3; border-color: var(--green); color: var(--green) }
@@ -25,7 +25,6 @@ button.primary:hover:enabled { background: #01493f; color: white }
 button.plain { border-color: transparent; background: transparent; color: var(--green); padding: .35rem .6rem }
 button:disabled { color: #566972; background: #e7edef; border-color: #dbe4e7; cursor: default }
 button:focus-visible, :focus-visible, .drop:focus-within { outline: solid 3px #236acf; outline-offset: 3px }
-h1:focus, h3:focus { outline: none }
 a { color: inherit; font-weight: 650 }
 #steps { display: flex; align-items: center; gap: 1rem; padding: 1.5rem 0 .3rem; font-weight: 600; font-size: .93rem; color: var(--soft) }
 #steps span, #steps b { display: inline-flex; align-items: center; gap: .55rem }
@@ -59,7 +58,7 @@ h3, legend { font-size: 1.08rem; font-weight: 680 }
 .source h2 .muted { margin-left: auto; font-weight: 500; letter-spacing: 0 }
 .drop {
   display: flex; flex-direction: column; justify-content: center; align-items: center; gap: .9rem;
-  border: 1.5px dashed #9bb5bc; border-radius: 11px; padding: 1.35rem; min-height: 235px;
+  border: 1.5px dashed var(--control); border-radius: 11px; padding: 1.35rem; min-height: 235px;
   background: #f9fbfb; cursor: pointer; position: relative;
 }
 .drop strong { font-size: 1.1rem; font-weight: 600; overflow-wrap: anywhere; max-width: 100% }
@@ -74,9 +73,9 @@ h3, legend { font-size: 1.08rem; font-weight: 680 }
 .grid + .toolbar { margin-top: 1.3rem }
 .control, .stack, .editor, .choices, .results, .findings { display: grid; min-width: 0; gap: .7rem }
 .control { gap: .3rem; font-weight: 600 }
-.controls { display: grid; grid-template-columns: minmax(0,1fr) 7rem auto; gap: .6rem; align-items: end; margin: 1rem 0 }
+.controls { display: grid; grid-template-columns: minmax(0,1fr) 8rem auto; gap: .6rem; align-items: end; margin: 1rem 0 }
 .edited button { color: white; background: var(--green) }
-select, input[type=number], textarea { width: 100%; border-radius: 6px; border: 1px solid #a6bac2; padding: .5rem; background: white; min-height: 40px; font-weight: 400; color: var(--ink) }
+select, input[type=number], textarea { width: 100%; border-radius: 6px; border: 1px solid var(--control); padding: .5rem; background: white; min-height: 40px; font-weight: 400; color: var(--ink) }
 textarea { resize: vertical }
 .scroll { overflow: auto; max-height: 55vh; margin: .7rem 0; border: 1px solid var(--line); border-radius: 8px; background: white; min-width: 0 }
 table { font-size: .88rem; width: 100%; border-collapse: collapse; text-align: left }
@@ -124,4 +123,4 @@ summary { color: var(--green); font-weight: 600 }
   .drop { min-height: 160px }
   #steps span { font-size: .8rem; gap: .25rem }
 }
-.sample { background: var(--mint); color: var(--green); border-color: #b1dcd1 }
+.sample { background: var(--mint); color: var(--green) }

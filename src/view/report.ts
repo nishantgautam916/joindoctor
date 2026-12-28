@@ -1,5 +1,5 @@
 import { labels } from '../engine/detectors'
-import { rules } from '../engine/model'
+import { defaults, rules } from '../engine/model'
 import type { Change, Outcome, Policy } from '../engine/model'
 import type { Counts } from '../engine/report'
 import type { Detail, Filter, Report, Slice, Summary } from '../protocol'
@@ -8,10 +8,18 @@ import type { Dispatch } from './html'
 
 const outcomes: Record<Outcome, string> = { exact: 'Exact', cleaned: 'Cleaned', excluded: 'Excluded',
   ambiguous: 'Ambiguous', leftOnly: 'Left only', rightOnly: 'Right only' }
-const changes: Record<Change, string> = { recovered: 'Recovered', atRisk: 'At risk', unresolved: 'Unresolved', kept: 'Kept' }
+const changes: Record<Change, string> = { recovered: 'Recovered', atRisk: 'At risk', unresolved: 'Needs a decision', kept: 'Kept' }
+const meaning: Record<Change, string> = {
+  recovered: 'Two previously unmatched rows would pair.',
+  atRisk: 'An approved pair would break.',
+  unresolved: 'Other rows still need review. Rows at risk count separately.',
+  kept: 'Both rows would keep the same partner.'
+}
+const pairCount = (n: number, label = '') => n + ' ' + (label ? label + ' ' : '') + (n === 1 ? 'pair' : 'pairs')
 const both = (n: readonly number[]) => n[0] + ' left · ' + n[1] + ' right'
 const pairs = (c: Counts) => c.exact[0] + c.cleaned[0]
-const policyName = (p: Policy) => p.enabled.join(' + ') || 'Exact values'
+const policyName = (p: Policy) => (p.enabled.join(' + ') || 'Exact values') +
+  (JSON.stringify(p.placeholders) === JSON.stringify(defaults.placeholders) ? '' : ' · Edited placeholders')
 
 export function filterName(filter: Filter, data: Report): string {
   if (typeof filter === 'number') return labels[data.summaries[filter].code]
@@ -46,7 +54,8 @@ function rows(caption: string, examples: Detail[]): HTMLElement {
 
 export function showSlice(node: HTMLElement, slice: Slice, data: Report, dispatch: Dispatch, opener?: HTMLElement): void {
   const { offset, count, filter } = slice
-  const title = el('h3', '', filterName(filter, data) + ' · ' + count + ' rows')
+  const range = 'Rows ' + (offset + 1) + '–' + Math.min(offset + 50, count) + ' of ' + count
+  const title = el('h3', '', filterName(filter, data) + ' · ' + range)
   title.tabIndex = -1
   const move = (n: number) => dispatch({ kind: 'page', filter, offset: n }, opener)
   const prev = button('Previous', () => move(offset - 50))
@@ -55,9 +64,10 @@ export function showSlice(node: HTMLElement, slice: Slice, data: Report, dispatc
   next.disabled = offset + 50 >= count
   const close = button('Close rows', () => { node.replaceChildren(); opener?.focus() })
   node.replaceChildren(el('div', 'toolbar', title, opener && close),
-    rows('Rows ' + (offset + 1) + '–' + Math.min(offset + 50, count) + ' of ' + count, slice.rows),
+    rows(range, slice.rows),
     el('div', 'actions', prev, next))
-  if (opener) title.focus()
+  // Initial render is detached. Paging that same table has no filter opener.
+  if (node.isConnected) title.focus()
 }
 
 function inspect(filter: Filter, dispatch: Dispatch, label: string, count: number, cls = '') {
@@ -73,14 +83,15 @@ function snapshot(report: Report, dispatch: Dispatch) {
   for (const outcome of ['excluded', 'ambiguous', 'leftOnly', 'rightOnly', 'exact', 'cleaned'] as const) {
     const [l, r] = counts[outcome]
     const b = inspect(outcome, dispatch, outcomes[outcome], l + r)
-    b.append(el('strong', '', outcome === 'exact' || outcome === 'cleaned' ? l + ' pairs' :
+    b.append(el('strong', '', outcome === 'exact' || outcome === 'cleaned' ? pairCount(l) :
       outcome === 'leftOnly' ? l + ' left' : outcome === 'rightOnly' ? r + ' right' : both([l, r])))
     totals.append(b)
   }
-  return el('section', 'snapshot', el('div', 'toolbar', el('h2', '', pairs(current) + ' approved pairs'),
-    el('span', 'muted', pairs(baseline) + ' baseline · ' + policyName(report.approved))),
-    proposed && el('h3', '', pairs(proposed) + ' proposed pairs'), totals,
-    el('p', 'muted', 'Inspect misses on either side. Check export dates and filters for IDs with no counterpart.'))
+  return el('section', 'snapshot', el('div', 'toolbar', el('h2', '', pairCount(pairs(current), 'approved')),
+    el('span', 'muted', pairCount(pairs(baseline), 'original') + ' · Approved settings · ' + policyName(report.approved))),
+    proposed && el('h3', '', pairCount(pairs(proposed), 'proposed')), totals,
+    el('p', 'muted', 'Exact pairs were in the original match. Cleaned pairs need a rule or placeholder change. ' +
+      'For IDs with no counterpart, check export dates and filters.'))
 }
 
 function finding(s: Summary, index: number, dispatch: Dispatch, draft: boolean): HTMLElement {
@@ -90,8 +101,9 @@ function finding(s: Summary, index: number, dispatch: Dispatch, draft: boolean):
   const panel = el('details', 'finding', title, el('p', '', s.reason + ' ' + s.action),
     el('p', 'muted', 'Distinct original IDs · ' + both(s.distinct) +
       (s.avoided !== undefined ? ' · ' + s.avoided + ' avoided exact pairs' : '')))
-  if (s.totals) panel.append(el('p', '', s.totals.recovered[0] + ' recovered pairs · ' +
-    s.totals.atRisk[0] + ' pairs at risk · unresolved ' + both(s.totals.unresolved)))
+  if (s.totals) panel.append(el('p', '', el('strong', '', 'Across all rows with these settings'),
+    ' · ' + pairCount(s.totals.recovered[0], 'recovered') + ' · ' + pairCount(s.totals.atRisk[0]) +
+    ' at risk · Needs a decision · ' + both(s.totals.unresolved)))
   panel.append(rows('Examples in source order', s.examples), el('div', 'actions',
     inspect(index, dispatch, 'Inspect all affected rows', s.examples.length),
     s.proposal && !draft && button('Preview ' + policyName(s.proposal!), () => dispatch({ kind: 'simulate', policy: s.proposal! }), 'primary'),
@@ -153,18 +165,20 @@ function approval(data: Report, dispatch: Dispatch): HTMLElement {
   const order: Change[] = risk ? ['atRisk', 'recovered', 'unresolved', 'kept'] : ['recovered', 'atRisk', 'unresolved', 'kept']
   for (const value of order) {
     const [l, r] = totals[value]
-    const b = inspect(value, dispatch, changes[value] + (value === 'unresolved' ? '' : ' · ' + l + ' pairs'),
+    const b = inspect(value, dispatch, changes[value] + (value === 'unresolved' ? '' : ' · ' + pairCount(l)),
       l + r, value === 'atRisk' && risk ? 'risk' : '')
-    b.append(el('strong', '', both([l, r])))
+    b.append(el('strong', '', both([l, r])), el('span', '', meaning[value]))
     filters.append(b)
   }
-  return el('section', 'decision', el('h2', '', 'Changes from approved pairs'),
+  return el('section', 'decision', el('h2', '', 'What would change if you apply these settings?'),
     el('p', '', risks.newExclusions + ' newly excluded rows · ' + risks.newRepeats + ' new repeat groups · ' +
       risks.collisions + ' collision groups held for review'),
     data.switches > 0 && el('div', 'warning', 'Partner switches block approval. Revise the rules or source. ',
       inspect('switches', dispatch, 'Inspect ' + data.switches + ' switched rows', data.switches)),
-    !!risk && !data.switches && el('label', 'warning rule', ack, 'I understand that ' + risk + ' approved pairs will move to review.'),
-    el('div', 'actions', apply), filters)
+    filters,
+    !!risk && !data.switches && el('label', 'warning rule', ack, 'I agree to remove ' + pairCount(risk, 'approved') +
+      ' from Matched. The rows stay in the Left and Right sheets.'),
+    el('div', 'actions', apply))
 }
 
 export function reportView(data: Report, dispatch: Dispatch): HTMLElement {

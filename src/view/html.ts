@@ -1,4 +1,4 @@
-import type { Cell, Key, Side } from '../engine/model'
+import type { Key, Side } from '../engine/model'
 import type { Action } from '../protocol'
 
 export type Dispatch = (action: Action, opener?: HTMLElement) => void
@@ -44,11 +44,11 @@ export function table(caption: string, headings: string[], rows: (string | Node)
 export const sides = ['L', 'R'] as const
 export const sideName = (s: Side): string => s === 'L' ? 'Left' : 'Right'
 export const column = (name: string, i: number): string => (i + 1) + ' · ' + (name || '(blank)')
-export const raw = (cell: Cell): string => cell.formula !== undefined ? '=' + cell.formula : String(cell.value ?? '')
+export { cellText as raw } from '../engine/model'
 export const typed = (key: Key): string => key[0] + ' ' + visible(String(key[1]))
 export function visible(text: string): string {
   return Array.from(text, (c, i) => {
-    if (!/[\p{White_Space}\u200b-\u200d\u2060\ufeff]/u.test(c)) return c
+    if (!/[\p{White_Space}\p{Default_Ignorable_Code_Point}\p{Cc}]/u.test(c)) return c
     return (c === ' ' ? '␠' : '') + '[U+' + c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0') + ' @' + (i + 1) + ']'
   }).join('') || '∅'
 }

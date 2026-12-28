@@ -44,9 +44,10 @@ function source(side: Side, files: Files, page: Page, dispatch: Dispatch, choose
     sideName(side) + ' file', el('span', 'muted', side === 'L' ? 'Main table' : 'Lookup table')), picker(side, choose, file))
   if (!file) return panel
   const { selection, format } = file
+  const name = sideName(side)
   const sheets = preview?.sheets ?? file.error?.sheets ?? []
-  const menu = format === 'csv' ? select('Delimiter', ['Comma', 'Semicolon', 'Tab'], delimiters.indexOf(selection.delimiter ?? ','))
-    : select('Worksheet', [...sheets], Math.max(0, sheets.indexOf(selection.sheet ?? '')))
+  const menu = format === 'csv' ? select(name + ' delimiter', ['Comma', 'Semicolon', 'Tab'], delimiters.indexOf(selection.delimiter ?? ','))
+    : select(name + ' worksheet', [...sheets], Math.max(0, sheets.indexOf(selection.sheet ?? '')))
   const field = menu.querySelector('select')!
   field.disabled = format === 'xlsx' && !sheets.length
   field.id = 'menu' + side
@@ -63,7 +64,8 @@ function source(side: Side, files: Files, page: Page, dispatch: Dispatch, choose
     file.selection = next
     dispatch({ kind: 'select', side, selection: next })
   }
-  const controls = el('div', 'controls', menu, el('label', 'control', 'Header row', header), button('Update', update))
+  const controls = el('div', 'controls', menu, el('label', 'control', name + ' header row', header),
+    button('Update ' + name.toLowerCase(), update))
   for (const control of [field, header]) {
     control.oninput = () => {
       const confirm = document.querySelector<HTMLButtonElement>('#rank')
@@ -120,6 +122,13 @@ export function keyView(page: Page, dispatch: Dispatch): HTMLElement {
     const card = el('div', 'candidate', el('label', '', radio, el('strong', '', title)),
       el('p', '', s.unique + ' unique pairs · ' + s.shared + ' shared IDs · ' + s.repeated + ' repeated rows'),
       el('p', 'muted', coverage.join(' · ')))
+    if (examples.length >= 2 && examples.every(pair => pair.every((row, i) =>
+      raw(row.cells[s.columns[i]]) === String(row.record - page.previews[sides[i]]!.selection.header)))) {
+      const warning = el('p', 'warning', 'These examples look like row numbers. If the files are sorted differently, even 100% overlap can pair the wrong records.')
+      warning.id = 'order-hint-' + s.columns.join('-')
+      radio.setAttribute('aria-describedby', warning.id)
+      card.append(warning)
+    }
     if (s.probe) card.append(el('p', 'warning', 'Tentative with ' + s.probe + ' · ' + labels[s.probe] +
       '. Confirmation starts with exact values.'))
     if (s.tiedCount > 1) card.append(el('p', 'warning', s.tiedCount + ' candidates tied, including any outside the top three.'))
@@ -131,7 +140,7 @@ export function keyView(page: Page, dispatch: Dispatch): HTMLElement {
   }
   if (!choices.length) list.append(el('p', 'warning', 'No shared ID evidence. Select both columns manually.'))
   else if (!choices[0].score.unique) list.append(el('p', 'warning', 'Duplicate-only overlap. No unique pairs support this suggestion.'))
-  return el('div', '', heading('Confirm your ID columns', 'Check a known record against another field. A shared value alone cannot prove identity.'),
+  return el('div', '', heading('Confirm your ID columns', 'Even a perfect match can use the wrong ID. Check a known pair against another field, such as a customer name or invoice amount.'),
     el('div', 'key-grid', list, el('div', 'panel stack', el('h2', '', 'Your selection'), ...selects,
       el('p', 'muted', 'Choose a suggestion or set both columns manually. All records count toward coverage.'), confirm)))
 }

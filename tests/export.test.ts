@@ -59,3 +59,35 @@ test('XML-like literal strings survive Excel escape syntax and entity decoding',
     for (const sheet of [Left, Right, Matched]) expect(sheet['D' + (i + 2)]).toMatchObject({ t: 's', v: text })
   })
 })
+
+test('all audit columns keep formula-shaped input literal, including metadata and traces', () => {
+  const values = ['=1+1', '+cmd', '-3', '@test', '\t=2', '\r+2', '\n-2', ' =3', '_x003D_5', 'https://example.invalid']
+  const inputs = tables(values.map(v => [v + ' ', v]), values.map(v => [v, v]))
+  const source = (i: 0 | 1) => ({ ...inputs[i], sheet: '=Source', names: ['+ID', '@Note'],
+    rows: inputs[i].rows.map(r => ({ ...r, cells: [{ ...r.cells[0], format: '@fmt', display: '=shown' }, r.cells[1]] })) })
+  const run = audit([source(0), source(1)])
+  const bytes = workbook(run)
+  const book = XLSX.read(bytes)
+  const { Summary, Matched, Left, Right, Findings } = book.Sheets
+  expect(book.SheetNames).toEqual(['Summary', 'Matched', 'Left', 'Right', 'Findings'])
+  expect(Summary.B2).toMatchObject({ t: 's', v: '=Source' })
+  expect(Left.E2.v).toBe('=shown')
+  expect(Right.F2.v).toBe('@fmt')
+  expect(Findings.A2.v).toContain('J02')
+  for (const [index, value] of values.entries()) {
+    const n = index + 2
+    expect(Matched['E' + n].v).toBe(value)
+    expect(Matched['F' + n].v).toBe(value)
+    expect(Right['C' + n].v).toBe(value)
+    expect(Left['H' + n].v).toContain(JSON.stringify(value + ' '))
+  }
+  for (const sheet of Object.values(book.Sheets)) for (const [ref, cell] of Object.entries(sheet)) {
+    if (ref.startsWith('!')) continue
+    expect(cell.f ?? cell.F ?? cell.l).toBeUndefined()
+    expect(['s', 'n']).toContain(cell.t)
+  }
+  const zip = XLSX.CFB.read(bytes, { type: 'buffer' })
+  for (const part of zip.FileIndex) if (part.name.endsWith('.xml') || part.name.endsWith('.rels')) {
+    expect(/<(?:f|hyperlink)[\s/>]|TargetMode="External"/.test(Buffer.from(part.content).toString())).toBe(false)
+  }
+})
