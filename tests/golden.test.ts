@@ -7,7 +7,8 @@ import { defaults } from '../src/engine/model'
 import type { Rule, Side, Tables } from '../src/engine/model'
 import { simulate } from '../src/engine/simulate'
 import { suggest } from '../src/engine/suggest'
-import { cellText } from '../src/engine/model'
+import { files, reason } from './fixtures/reasons'
+import Papa from 'papaparse'
 import { workbook, rowsOf, measure, ledgers } from './fixtures/workbooks'
 import { readTable } from '../src/io/read'
 import expected from './fixtures/golden/expected.json'
@@ -25,10 +26,16 @@ async function load(name: string, side: Side) {
   const delimiter = name === 'orders' ? (side === 'L' ? ';' : '\t') : ','
   const result = await readTable(bytes, format, side, { header: 1, sheet: 'Data', delimiter })
   if (!result.ok) throw new Error(result.error.code)
-  return result.data
+  // Read the original field blocks independently of the app's cell projection.
+  const grid = format === 'csv'
+    ? Papa.parse<string[]>(new TextDecoder().decode(bytes), { delimiter }).data
+    : rowsOf(XLSX.read(bytes).Sheets.Data)
+  if (format === 'csv' && grid.at(-1)?.length === 1 && grid.at(-1)?.[0] === '') grid.pop()
+  const originals = grid.map(row => grid[0].map((_, i) => String(row[i] ?? '').replaceAll('\r\n', '\n')))
+  return { table: result.data, originals }
 }
 
-function check(name: string, tables: Tables, reverse: boolean) {
+function check(name: string, tables: Tables, reverse: boolean, originals: string[][][]) {
   const item = expected[name as keyof typeof expected]
   const base = baseline(tables, columns)
   const ranking = suggest(tables)
@@ -88,27 +95,42 @@ function check(name: string, tables: Tables, reverse: boolean) {
     [Number(id.slice(2)), labels[status], partner ? Number(partner.slice(2)) : '']))
   expect(data(Findings).filter(row => row[1] === 'Found in the approved result').map(row => row[14]))
     .toEqual(findings.map(f => f.code))
-  const fields = (slot: number, record?: number) => record ? tables[slot].rows[record - 2].cells.map(c =>
-    cellText(c).replaceAll('\r\n', '\n')) : tables[slot].names.map(() => '')
+  const headings = originals.map((grid, i) => grid[0].map((h, j) => files[i] + ' · ' + (j + 1) + ' · ' + h))
+  const fields = (i: number, record?: number) => record ? originals[i][record - 1] : headings[i].map(() => '')
+  const tags = item.exceptions.split(':')
+  if (reverse) tags.reverse()
+  const exceptions = rows.filter(r => !r[2]).map(([id]) => {
+    const i = Number(id.startsWith('R:')), n = Number(id.slice(2))
+    const code = tags[i][0]
+    tags[i] = tags[i].slice(1)
+    const why = reason(code, i, reverse)
+    expect(data(i ? Right : Left)[n - 2].slice(10, 13)).toEqual(why)
+    return [files[i], n, headings[i][0], fields(i, n)[0], ...why,
+      ...fields(0, i ? 0 : n), ...fields(1, i ? n : 0)]
+  })
+  expect(tags).toEqual(['', ''])
+  const all = rows.filter(r => r[0].startsWith('L:')).map(([id, status, partner]) => {
+    const n = Number(id.slice(2)), other = Number(partner.slice(2))
+    const why = exceptions.find(e => e[0] === files[0] && e[1] === n)
+    return [n, other || '', other ? labels[status] : why![4], ...fields(0, n), ...fields(1, other)]
+  })
+  const matched = all.filter(r => r[1] !== '')
+  const headers = files.map((f, i) => f + (tables[i].sheet ? ' row' : ' record'))
+  const pairHeader = [...headers, 'Match type', ...headings.flat()]
+  expect(rowsOf(Matched)).toEqual([pairHeader, ...matched])
   for (const format of ['matched', 'allMain'] as const) {
     const merged = XLSX.read(workbook(run, { book: 'merged', format }))
-    expect(merged.SheetNames).toEqual(['Summary','Merged','Not merged'])
-    const entries = data(merged.Sheets.Merged)
-    expect(entries.filter(r => r[1] !== '')).toEqual(data(Matched))
-    expect(entries.map(r => r[0])).toEqual(format === 'matched' ? expectedPairs.map(p => p[0]) : tables[0].rows.map(r => r.record))
-    for (const r of entries) {
-      expect(r.slice(3)).toEqual([...fields(0, Number(r[0])), ...fields(1, Number(r[1]))])
-      if (!r[1]) expect(r[2]).toEqual(data(Left)[Number(r[0]) - 2][10])
-    }
-    const exceptions = data(merged.Sheets['Not merged'])
-    expect(exceptions.map(r => r.slice(0, 2))).toEqual(rows.filter(r => !r[2]).map(([id]) =>
-      [id.startsWith('L:') ? 'main.csv (main file)' : 'lookup.csv (lookup file)', Number(id.slice(2))]))
-    for (const r of exceptions) {
-      const slot = String(r[0]).startsWith('main') ? 0 : 1
-      const n = Number(r[1])
-      expect(r.slice(4, 7)).toEqual(data(slot ? Right : Left)[n - 2].slice(10, 13))
-      expect(r.slice(7)).toEqual([...fields(0, slot ? 0 : n), ...fields(1, slot ? n : 0)])
-    }
+    expect(merged.SheetNames).toEqual(['Summary', 'Merged', 'Not merged'])
+    const keep = format === 'allMain'
+    expect(rowsOf(merged.Sheets.Merged)).toEqual([
+      keep ? [...headers, 'Status', ...headings.flat()] : pairHeader, ...(keep ? all : matched)
+    ])
+    expect(rowsOf(merged.Sheets['Not merged'])).toEqual([[
+      'Source file', 'Source record or row', 'Matching column', 'Original ID', 'Why it was not merged',
+      'What to do next', 'Affected file', ...headings.flat()
+    ], ...exceptions])
+    expect(measure(merged.Sheets.Summary, 'Merged rows')[0]).toBe(keep ? all.length : matched.length)
+    expect(measure(merged.Sheets.Summary, 'Not merged rows')[0]).toBe(exceptions.length)
   }
   for (const sheet of Object.values(book.Sheets)) {
     for (const [ref, cell] of Object.entries(sheet)) {
@@ -129,10 +151,13 @@ function check(name: string, tables: Tables, reverse: boolean) {
 }
 
 test.each(Object.keys(expected))('%s · file pair, reverse inputs and five-sheet audit', async name => {
-  const left = await load(name, 'L'), right = await load(name, 'R')
-  check(name, [left, right], false)
+  const a = await load(name, 'L'), b = await load(name, 'R')
+  const left = a.table, right = b.table
+  check(name, [left, right], false, [a.originals, b.originals])
   check(name, [
     { ...right, side: 'L', rows: right.rows.map(r => ({ ...r, id: `L:${r.record}` as const })) },
     { ...left, side: 'R', rows: left.rows.map(r => ({ ...r, id: `R:${r.record}` as const })) }
-  ], true)
+  ], true, [b.originals, a.originals])
 })
+
+
