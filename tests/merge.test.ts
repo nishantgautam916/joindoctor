@@ -27,14 +27,15 @@ test('all four projections independently partition IDs for all 64 rule combinati
       const { merged, exceptions } = projectMerge(job, format)
       const main = data[0].rows.map(r => r.record), lookup = data[1].rows.map(r => r.record)
       const pairs = expected.map(n => [n, 11-n])
+      if (format !== 'allLookup') pairs.push([10,10],[11,10])
       const order = format === 'matched' ? pairs :
-        format === 'allMain' ? main.map(n => [n, expected.includes(n) ? 11-n : undefined]) :
+        format === 'allMain' ? main.map(n => [n, pairs.find(p=>p[0]===n)?.[1]]) :
         format === 'allLookup' ? lookup.map(n => [expected.includes(11-n) ? 11-n : undefined, n]) :
-        [...pairs, ...main.filter(n => !expected.includes(n)).map(n => [n,undefined]),
-          ...lookup.filter(n => !expected.includes(11-n)).map(n => [undefined,n])]
+        [...pairs, ...main.filter(n => !pairs.some(p=>p[0]===n)).map(n => [n,undefined]),
+          ...lookup.filter(n => !pairs.some(p=>p[1]===n)).map(n => [undefined,n])]
       expect(merged.map(r => [r.main?.row.record,r.lookup?.row.record])).toEqual(order)
       expect(exceptions.map(e => e.row.id)).toEqual(data.flatMap((t, i) =>
-        t.rows.filter(r => !expected.includes(i ? 11 - r.record : r.record)).map(r => r.id)))
+        t.rows.filter(r => !pairs.some(p=>p[i]===r.record)).map(r => r.id)))
     }
   }
 })
@@ -103,16 +104,19 @@ test('closed exception copy and affected file for each original record in both d
     if (reverse) expected.reverse()
     const audit = XLSX.read(workbook({ ...job, ranking: suggest(job.tables) })).Sheets
     const ledger = ledgers(audit)
-    const exceptions = expected.flatMap((codes, slot) => {
+    const original = expected.flatMap((codes, slot) => {
       const rows = rowsOf(slot ? ledger.lookup : ledger.main).slice(1)
       expect(rows.at(-1)!.slice(8, 13)).toEqual(['Exact match', expected[1 - slot].length + 2, '', '', ''])
       return [...codes].map((code, i) => {
         const copy = reason(code, slot, reverse)
-        expect(rows[i].slice(10, 13)).toEqual(copy)
+        if (reverse && code === 'r') expect(rows[i][8]).toContain('Shared lookup row')
+        else expect(rows[i].slice(10, 13)).toEqual(copy)
         return [files[slot], i + 2, ...copy]
       })
     })
     for (const format of ['matched', 'allMain', 'allLookup', 'full'] as const) {
+      const shared = format === 'full' || (format === 'allLookup') !== reverse
+      const exceptions = original.filter(r=>!shared || (r[0] === files[Number(reverse)] ? r[1] !== 20 : ![7,8].includes(Number(r[1]))))
       const book = XLSX.read(workbook({ ...job, ranking: suggest(job.tables) }, { book: 'merged', format }))
       expect(rowsOf(book.Sheets['Not merged']).slice(1).map(r => [...r.slice(0, 2), ...r.slice(4, 7)]))
         .toEqual(exceptions)
@@ -126,7 +130,7 @@ test('closed exception copy and affected file for each original record in both d
         }
       }
       if (format === 'allMain') {
-        expect(rowsOf(book.Sheets.Merged).slice(1, -1).map(r => r[2]))
+        expect(rowsOf(book.Sheets.Merged).slice(1).filter(r=>!r[1]).map(r => r[2]))
           .toEqual(exceptions.filter(r => r[0] === files[0]).map(r => r[2]))
       }
     }

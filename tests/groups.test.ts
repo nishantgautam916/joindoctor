@@ -128,7 +128,7 @@ test('sample totals at baseline, trim and Undo use the ledger once and reset his
   expect(await send({kind:'export',book:'audit'})).toHaveProperty('failure')
   expect(await send({kind:'goal',goal:'matched'})).toHaveProperty('failure')
   expect(await send({kind:'goal',goal:'matched',restart:true})).toMatchObject({view:'keys',previous:[0,0]})
-  expect(await send({kind:'confirm',columns:[0,0]})).toMatchObject({report:{canUndo:false,current:{exact:[22,22]}}})
+  expect(await send({kind:'confirm',columns:[0,0]})).toMatchObject({report:{canUndo:false,current:{exact:[24,23]}}})
 })
 
 test('loss needs acknowledgement and a switch of equal-value transactions is blocked', async () => {

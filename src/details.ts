@@ -77,7 +77,8 @@ export function report(run: Run, text: Presentation, canUndo: boolean, goal: Exc
   const read = reader(run, text)
   visitFindings(run, ({ finding: f, proposal, totals }, impact) => {
     const examples = f.rows.slice(0, 5).map(read(proposal ? impact : undefined, f))
-    summaries.push({ code: f.code, reason: findingReason(f.reason, text), action: f.action, affected: f.affected,
+    const info = f.code === 'J10' || f.code === 'J04'
+    summaries.push({ code: f.code, reason: findingReason(info ? 'Shared matches are shown for information. ' + f.reason : f.reason, text), action: f.action, affected: f.affected,
       distinct: f.distinct, avoided: f.avoided, examples, proposal, totals })
   }, draft)
   const result: Report = { goal, sample: sample(run, text, goal, selection), findingRows: summaries.reduce((n,s) => n + Math.ceil((s.affected[0]+s.affected[1])/2000),0), text, columns: run.columns, approved: run.approved.policy, canUndo, preview,

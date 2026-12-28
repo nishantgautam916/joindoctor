@@ -36,7 +36,11 @@ async function load(name: string, side: Side) {
 }
 
 function check(name: string, tables: Tables, reverse: boolean, originals: string[][][]) {
-  const item = expected[name as keyof typeof expected]
+  const original = expected[name as keyof typeof expected]
+  const share = (name === 'J10' && !reverse) || (name === 'J04' && reverse)
+  const inventory = name === 'inventory' && !reverse
+  const item = {...original,...(share ? {left:reverse?'X':'XX',right:reverse?'XX':'X',exceptions:':',
+    pairs:reverse?'2:2 2:3':'2:2 3:2'} : inventory ? {left:'CXCXX',right:'CCXXR',exceptions:':m',pairs:'2:3 3:4 4:2 5:5 6:5'} : {})}
   const base = baseline(tables, columns)
   const ranking = suggest(tables)
   const enabled = item.enabled as Rule[]
@@ -50,10 +54,11 @@ function check(name: string, tables: Tables, reverse: boolean, originals: string
   const codes = reverse ? [item.right, item.left] : [item.left, item.right]
   const rows = codes.flatMap((code, i) => [...code].map((letter, j) => {
     const id = (i ? 'R:' : 'L:') + (j + 2)
-    const partner = pairs.find(pair => pair[i] === id)?.[1 - i]
+    const links = pairs.filter(pair => pair[i] === id)
+    const partner = links.length > 1 ? 'Used by 2 rows · see Matched in the audit' : links[0]?.[1-i]
     return [id, outcomes[letter] ?? (i ? 'rightOnly' : 'leftOnly'), partner ?? '']
   }))
-  expect(approved.rows.map(r => [r.projection.id, r.outcome, r.partner ?? ''])).toEqual(rows)
+  expect(approved.rows.map(r => [r.projection.id, r.outcome, r.sharedWith ? 'Used by '+r.sharedWith.length+' rows · see Matched in the audit' : r.partner ?? ''])).toEqual(rows)
 
   const run = { tables, columns, ranking, baseline: base, approved }
   const findings = diagnose({ ...run, approved: base, impact })
@@ -89,10 +94,11 @@ function check(name: string, tables: Tables, reverse: boolean, originals: string
   const labels: Record<string, string> = { exact: 'Exact match', cleaned: 'Matched after approved changes',
     excluded: 'Excluded', ambiguous: 'Needs review', leftOnly: 'No match in lookup.csv (lookup file)',
     rightOnly: 'No match in main.csv (main file)' }
+  const statusOf = (id:string, status:string) => labels[status] + (share || inventory && ['L:5','L:6','R:5'].includes(id) ? ' · Shared lookup row' : '')
   const expectedPairs = rows.filter(r => r[0].startsWith('L:') && r[2]).map(r => [Number(r[0].slice(2)), Number(r[2].slice(2))])
   expect(data(Matched).map(row => row.slice(0, 2))).toEqual(expectedPairs)
   expect([...data(Left), ...data(Right)].map(row => [row[0], row[8], row[9]])).toEqual(rows.map(([id, status, partner]) =>
-    [Number(id.slice(2)), labels[status], partner ? Number(partner.slice(2)) : '']))
+    [Number(id.slice(2)), statusOf(id,status), partner.startsWith('Used') ? partner : partner ? Number(partner.slice(2)) : '']))
   expect(data(Findings).filter(row => row[1] === 'Found in the approved result').map(row => row[14]))
     .toEqual(findings.map(f => f.code))
   const headings = originals.map((grid, i) => grid[0].map((h, j) => files[i] + ' · ' + (j + 1) + ' · ' + h))
@@ -112,7 +118,7 @@ function check(name: string, tables: Tables, reverse: boolean, originals: string
   const all = rows.filter(r => r[0].startsWith('L:')).map(([id, status, partner]) => {
     const n = Number(id.slice(2)), other = Number(partner.slice(2))
     const why = exceptions.find(e => e[0] === files[0] && e[1] === n)
-    return [n, other || '', other ? labels[status] : why![4], ...fields(0, n), ...fields(1, other)]
+    return [n, other || '', other ? statusOf(id,status) : why![4], ...fields(0, n), ...fields(1, other)]
   })
   const matched = all.filter(r => r[1] !== '')
   const headers = files.map((f, i) => f + (tables[i].sheet ? ' row' : ' record'))

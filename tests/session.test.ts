@@ -96,7 +96,7 @@ test('a second approval swaps equal counts of gains and losses, preserving the e
   const trim = (await send({ kind: 'simulate', policy: { ...defaults, enabled: ['J02'] } }) as Page).report!
   await send({ kind: 'apply', preview: trim.preview!, acknowledgeLoss: false })
   const next = (await send({ kind: 'simulate', policy: { ...defaults, enabled: ['J02', 'J07'] } }) as Page).report!
-  expect(next.changes).toEqual({ atRisk: [1, 1], recovered: [1, 1], kept: [1, 1], unresolved: [2, 1] })
+  expect(next.changes).toEqual({ pairCounts:{kept:1,atRisk:1,recovered:1,unresolved:0}, atRisk: [1, 1], recovered: [1, 1], kept: [1, 1], unresolved: [2, 1] })
   const expected = {
     atRisk: ['L:3', 'R:2'], recovered: ['L:4', 'R:3'], kept: ['L:5', 'R:4'], unresolved: ['L:2', 'L:6', 'R:5']
   } as const
@@ -111,7 +111,7 @@ test('a second approval swaps equal counts of gains and losses, preserving the e
   const { main: Left, lookup: Right } = ledgers(sheets)
   expect([measure(Summary, 'Baseline pairs')[0], measure(Summary, 'Approved pairs')[0],
     ...measure(Summary, 'Accounted rows').slice(0, 2)]).toEqual([1, 2, 5, 4])
-  expect([measure(Summary, 'Exact pairs')[0], measure(Summary, 'Pairs after changes')[0]]).toEqual([0, 2])
+  expect([measure(Summary, 'Exact rows')[0], measure(Summary, 'Rows matched after changes')[0]]).toEqual([0, 2])
   expect(XLSX.utils.sheet_to_json<string[]>(Matched, { header: 1 }).slice(1).map(r => r.slice(0, 2)))
     .toEqual([[4, 3], [5, 4]])
   for (const [sheet, partners] of [[Left, ['', '', 3, 4, '']], [Right, ['', 4, 5, '']]] as const) {

@@ -2,21 +2,26 @@ import type { Change, Context, Finding, Impact, Outcome, Policy, RowId, Snapshot
 import { diagnose, probes } from './detectors'
 import { simulate } from './simulate'
 
-export type Counts = Record<Outcome, [number, number]>
-export type Changes = Record<Change, [number, number]>
+export type Counts = Record<Outcome, [number, number]> & { pairs: number }
+export type Changes = Record<Change, [number, number]> & { pairCounts: Record<Change,number> }
 export type Run = Omit<Context, 'impact'>
 export type Evidence = { finding: Finding, proposal?: Policy, totals?: Changes }
 
 export function outcomes(snapshot: Snapshot): Counts {
-  const counts: Counts = { exact: [0, 0], cleaned: [0, 0], excluded: [0, 0], ambiguous: [0, 0],
+  const counts: Counts = { pairs: snapshot.pairs.length, exact: [0, 0], cleaned: [0, 0], excluded: [0, 0], ambiguous: [0, 0],
     leftOnly: [0, 0], rightOnly: [0, 0] }
   for (const r of snapshot.rows) counts[r.outcome][r.projection.id[0] === 'L' ? 0 : 1]++
   return counts
 }
 
 export function changes(impact: Impact): Changes {
-  const totals: Changes = { kept: [0, 0], atRisk: [0, 0], recovered: [0, 0], unresolved: [0, 0] }
+  const totals: Changes = { pairCounts: {kept:0,atRisk:0,recovered:0,unresolved:0}, kept: [0, 0], atRisk: [0, 0], recovered: [0, 0], unresolved: [0, 0] }
   for (const [id, label] of impact.changes) totals[label][id[0] === 'L' ? 0 : 1]++
+  for (const [id] of impact.proposed.pairs) {
+    const label = impact.changes.get(id)!
+    if (label === 'kept' || label === 'recovered') totals.pairCounts[label]++
+  }
+  totals.pairCounts.atRisk = impact.lostPairs
   return totals
 }
 

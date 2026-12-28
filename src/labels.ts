@@ -1,6 +1,6 @@
 import { labels } from './engine/detectors'
 import type { Exception, Reason, Slot } from './engine/merge'
-import type { Code, Columns, Fact, Outcome, Policy, RowId, Rule } from './engine/model'
+import type { Code, Columns, Fact, Outcome, Policy, ResultRow, RowId, Rule } from './engine/model'
 
 export type SourceInfo = { name: string, sample?: boolean }
 export type Sources = readonly [SourceInfo, SourceInfo]
@@ -48,6 +48,15 @@ export function outcomeName(outcome: Outcome, files: readonly string[]) {
     leftOnly: 'No match in ' + files[1], rightOnly: 'No match in ' + files[0] }[outcome]
 }
 
+export function matchStatus(row: ResultRow, files: readonly string[], preview = false) {
+  const label = preview && row.outcome === 'cleaned' ? 'Would match after changes' : outcomeName(row.outcome,files)
+  return row.shared ? label + ' · Shared ' + row.shared + ' row' : label
+}
+
+export function usage(row: ResultRow) {
+  return row.sharedWith ? 'Used by ' + row.sharedWith.length + ' rows · see Matched in the audit' : ''
+}
+
 export function findingName(code: Code, files: readonly string[]) {
   if (code === 'J04' || code === 'J10' || code === 'J13') {
     return 'Repeated ID in ' + (code === 'J13' ? files.join(' and ') : files[code === 'J04' ? 1 : 0])
@@ -82,6 +91,7 @@ export function factText(fact: Fact | undefined, text: Presentation): string {
   const parts = [slots.map(i => counts[i] + ' in ' + text.files[i]).join(' × ') +
     ' = ' + (counts[0] * counts[1]) + ' potential pairs']
   for (const i of slots) {
+    if (counts[i] > 1) parts.push('This ID appears ' + counts[i] + ' times in ' + text.files[i] + '.')
     if (fresh[i]) parts.push('New repeat in ' + text.files[i])
     if (agreement[i]) parts.push(text.files[i] + ' other fields ' + agreement[i])
     if (collapsed.includes(i)) parts.push('Different original IDs collapse in ' + text.files[i])

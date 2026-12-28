@@ -54,7 +54,7 @@ try {
                     if ($excel.WorksheetFunction.Sum($sheet.Range('K2:K26')) -ne 440) { throw 'Incorrect group sum' }
                 }
                 if ($i -eq 2 -and $kind -in 'matched','allMain','audit') {
-                    $count = if ($kind -eq 'allMain') { 40 } else { 23 }
+                    $count = if ($kind -eq 'allMain') { 40 } else { 25 }
                     if ($sheet.UsedRange.Rows.Count -ne ($count + 1)) { throw 'Incorrect pair sheet size' }
                     $sheet.AutoFilter.Range.AutoFilter(3, 'Exact match') | Out-Null
                     if (!$sheet.Rows.Item(22).Hidden -or $sheet.Rows.Item(2).Hidden) { throw 'Filter failed' }

@@ -226,8 +226,8 @@ function render(next: Page, downloading = false) {
   else root.querySelector('h1')?.focus()
   if (page.error) error(page.error, page.error.side)
   else if (group) status.textContent = group.shown.shared + ' shared IDs.' + (group.column === undefined ? '' : ' ' + group.shown.withheld + ' totals withheld.')
-  else if (report) status.textContent = report.changes ? report.changes.recovered[0] + ' recoverable pairs. ' +
-    report.changes.atRisk[0] + ' pairs at risk.' : (report.current.exact[0] + report.current.cleaned[0]) + ' confirmed pairs.'
+  else if (report) status.textContent = report.changes ? report.changes.pairCounts.recovered + ' recoverable pairs. ' +
+    report.changes.pairCounts.atRisk + ' pairs at risk.' : report.current.pairs + ' confirmed pairs.'
   else status.textContent = view === 'keys' ? page.choices!.length + ' suggestions.' :
     sides.filter(s => previews[s]).map(s => fileName(s, files[s]) + ' · ' + previews[s]!.count + ' rows.').join(' ')
 }

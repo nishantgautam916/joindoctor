@@ -1,3 +1,4 @@
+import { directionFor, orient } from './engine/merge'
 import { goals, type Goal } from './goals'
 import { basename, presentation, type SourceInfo, type Sources } from './labels'
 import { AccountingError, assertAccounted, baseline, evaluate, requireValid } from './engine/match'
@@ -97,7 +98,7 @@ export class Session {
     assertAccounted(run.tables, draft.proposed)
     assertImpact(run.approved, draft)
     if (draft.switches.length) throw new InputError({ code: 'switch' })
-    if (changes(draft).atRisk[0] && !acknowledgeLoss) throw new InputError({ code: 'loss' })
+    if (changes(draft).pairCounts.atRisk && !acknowledgeLoss) throw new InputError({ code: 'loss' })
     this.history.push(run.approved.policy)
     run.approved = draft.proposed
   }
@@ -118,6 +119,7 @@ export class Session {
       const crossing = (this.goal === 'totals') !== (action.goal === 'totals')
       if (crossing && previous && action.restart !== true) throw stale()
       this.goal = action.goal
+      if (this.run && !crossing) this.run = orient(this.run,action.goal)
       if (crossing) {
         this.clear()
         if (this.ranking) {
@@ -201,7 +203,7 @@ export class Session {
       if (this.run && action.restart !== true) throw stale()
       this.clear()
       this.selection = chosen
-      const b = baseline(tables, columns)
+      const b = baseline(tables, columns, directionFor(this.goal))
       this.run = { tables, columns, ranking: this.ranking, baseline: b, approved: b }
       return this.show()
     }

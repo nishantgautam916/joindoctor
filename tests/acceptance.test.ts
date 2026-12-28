@@ -187,7 +187,7 @@ test('T07 · preserve a nonbaseline approval across a second apply and both undo
   const approved = await apply(one.preview!)
   const exportOne = await send({ kind: 'export', book: 'audit' })
   const two = await preview({ enabled: ['J02', 'J09'], placeholders: [] })
-  expect(two.changes).toEqual({ kept: [1, 1], atRisk: [0, 0], recovered: [2, 2], unresolved: [0, 0] })
+  expect(two.changes).toEqual({ pairCounts:{kept:1,atRisk:0,recovered:2,unresolved:0}, kept: [1, 1], atRisk: [0, 0], recovered: [2, 2], unresolved: [0, 0] })
   expect((await apply(two.preview!)).report?.current.cleaned).toEqual([3, 3])
   expect(await send({ kind: 'undo' })).toEqual(approved)
   expect(await send({ kind: 'export', book: 'audit' })).toEqual(exportOne)

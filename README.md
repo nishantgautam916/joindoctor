@@ -77,7 +77,7 @@ File data is processed in browser memory and included in the workbook only after
 
 ## Known limitations
 
-The tool cannot establish that two identical IDs refer to the same business entity, infer a missing record's cause, or recover digits already lost by an upstream export. Key suggestions can be wrong, so check known records against another field. Repeated and collision groups need a human decision. Unicode cleanup is deliberately narrow; lowercasing is not full Unicode case folding.
+The tool cannot establish that two identical IDs refer to the same business entity, infer a missing record's cause, or recover digits already lost by an upstream export. Key suggestions can be wrong, so check known records against another field. In the local v1.2 build, main rows can share a single lookup answer. Keep-lookup mirrors this, and full accepts either direction. Many-to-many and cleanup collisions still need a decision in merges. Unicode cleanup is deliberately narrow; lowercasing is not full Unicode case folding.
 
 The 8 GB laptop timing trial, full XLSX expansion/output stress at the maximum limits, native browser zoom, screen-reader behavior, Excel desktop behavior and participant study remain unverified. T10 and T11 remain unrun. The 50,000-row benchmark and memory measurement recorded in [evidence/04-test.md](evidence/04-test.md) are measurements, not those acceptance trials. Worker startup/transport recovery and two minor internal cleanup items remain in the review backlog.
 

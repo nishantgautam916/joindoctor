@@ -37,7 +37,7 @@ function expected([left, right]: Tables, policy: Policy): Pair[] {
     if (v === null) continue
     const like = (t: Table) => t.rows.filter(r => key(r.cells[0], policy) === v)
     const other = like(right)
-    if (like(left).length === 1 && other.length === 1) pairs.push([row.id, other[0].id])
+    if (like(left).every(r => r.cells[0].value === row.cells[0].value) && other.length === 1) pairs.push([row.id, other[0].id])
   }
   return pairs
 }
@@ -70,24 +70,23 @@ test('seed 314159 · 1,000 small jobs agree with slow enumeration, including rev
       const output = projectMerge({ tables: data, baseline: b, approved: p.proposed, columns }, format)
       expect(output.merged.filter(r => r.lookup).map(r => [r.main!.row.id, r.lookup!.row.id])).toEqual(expected(data, policy))
     }
-    const approved = new Map(b.rows.map(r => [r.projection.id, r.partner]))
-    const partners = new Map(p.proposed.rows.map(r => [r.projection.id, r.partner]))
+    const links = (pairs: Pair[], id: string) => pairs.flatMap(([l,r])=>l===id?[r]:r===id?[l]:[])
+    const before = expected(data,defaults), after = expected(data,policy)
     const ids = data.flatMap(t => t.rows.map(r => r.id))
-    expect([...partners.keys()], caseId).toEqual(ids)
+    expect(p.proposed.rows.map(r=>r.projection.id), caseId).toEqual(ids)
     expect([...p.changes.keys()], caseId).toEqual(ids)
     for (const row of p.proposed.rows) {
       const { id, original } = row.projection
       const v = key(original, policy)
-      const partner = partners.get(id)
-      const old = approved.get(id)
-      const change = old ? (partner === old ? 'kept' : 'atRisk')
-        : partner && !approved.get(partner) ? 'recovered' : 'unresolved'
+      const next = links(after,id), old = links(before,id)
+      expect(row.sharedWith ?? (row.partner ? [row.partner] : []),caseId).toEqual(next)
+      const same = old.join() === next.join()
+      const change = old.length ? (same ? 'kept' : 'atRisk')
+        : next.length && next.every(other=>!links(before,other).length) ? 'recovered' : 'unresolved'
       expect(p.changes.get(id), caseId).toBe(change)
-      if (partner) expect(partners.get(partner), caseId).toBe(id)
-      const peers = data.flatMap(t => t.rows.filter(r => key(r.cells[0], policy) === v))
-      const repeated = ['L', 'R'].some(s => peers.filter(r => r.id[0] === s).length > 1)
-      const outcome = v === null ? 'excluded' : repeated ? 'ambiguous'
-        : partner ? (partner === old ? 'exact' : 'cleaned') : id[0] === 'L' ? 'leftOnly' : 'rightOnly'
+      const repeated = data.some(t=>t.rows.filter(r=>key(r.cells[0],policy)===v).length>1)
+      const outcome = v === null ? 'excluded' : next.length ? (same ? 'exact' : 'cleaned')
+        : repeated ? 'ambiguous' : id[0] === 'L' ? 'leftOnly' : 'rightOnly'
       expect(row.outcome, caseId).toBe(outcome)
     }
     const noop = simulate(data, columns, b, p.proposed, policy)
@@ -97,7 +96,8 @@ test('seed 314159 · 1,000 small jobs agree with slow enumeration, including rev
     const backwards = data.map(t => ({ ...t, rows: [...t.rows].reverse() }))
     const permuted = run([backwards[0], backwards[1]])
     expect([...permuted.proposed.pairs].reverse()).toEqual(p.proposed.pairs)
-    const mirror = run(reverse).proposed.pairs.map(([a, b]) => ['L' + b.slice(1), 'R' + a.slice(1)])
+    const mirrored = baseline(reverse,columns,'lookup')
+    const mirror = simulate(reverse,columns,mirrored,mirrored,policy).proposed.pairs.map(([a, b]) => ['L' + b.slice(1), 'R' + a.slice(1)])
     expect(mirror.sort()).toEqual([...p.proposed.pairs].sort())
     expect(Object.fromEntries(permuted.changes)).toEqual(Object.fromEntries(p.changes))
     expect(JSON.stringify(data)).toBe(original)

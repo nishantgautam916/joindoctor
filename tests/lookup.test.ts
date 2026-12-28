@@ -30,9 +30,9 @@ test('all masks preserve main IDs, literal returns, blocked rows, misses and sel
       {fields:[2,0],missing:'=1'})).Sheets
     const result = rowsOf(output['Lookup result']).slice(1), rest = rowsOf(output['Not merged']).slice(1)
     const trim = !!(mask & 8), strip = !!(mask & 32)
-    const partners = [2,3,'','','','',trim ? 7 : '','',strip ? '' : 8,'']
+    const partners = [2,3,'',6,6,'',trim ? 7 : '','',strip ? '' : 8,'']
     expect(result.map(r => r.slice(0,2))).toEqual(partners.map((p,i) => [i+2,p]))
-    expect(result.map(r => r.slice(5))).toEqual([['A',''],['B','=6*7'],['',''],['',''],['',''],['',''],
+    expect(result.map(r => r.slice(5))).toEqual([['A',''],['B','=6*7'],['',''],['D','many'],['D','many'],['',''],
       trim ? ['A1','hit'] : ['=1','=1'],strip ? ['',''] : ['=1','=1'],strip ? ['',''] : ['7','zero'],['=1','=1']])
     expect(result.map(r => r[3])).toEqual(result.map(r => r[5] === '=1' ? 'Yes' : 'No'))
     expect(rest.map(r => [r[0],r[1]])).toEqual(data.flatMap((t,i) => t.rows.filter(r => i ? !partners.includes(r.record) :

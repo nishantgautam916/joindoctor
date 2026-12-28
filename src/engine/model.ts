@@ -33,13 +33,17 @@ export type Projection = {
 }
 export type Group = { key: Key, left: readonly RowId[], right: readonly RowId[], collision: boolean }
 export type Outcome = 'excluded' | 'ambiguous' | 'exact' | 'cleaned' | 'leftOnly' | 'rightOnly'
-export type ResultRow = { projection: Projection, outcome: Outcome, partner?: RowId }
+export type Direction = 'main' | 'lookup' | 'both'
+export type ResultRow = {
+  projection: Projection, outcome: Outcome, partner?: RowId,
+  sharedWith?: readonly RowId[], shared?: 'main' | 'lookup'
+}
 export type Snapshot = {
-  policy: Policy, rows: readonly ResultRow[], groups: readonly Group[], pairs: readonly Pair[]
+  direction: Direction, policy: Policy, rows: readonly ResultRow[], groups: readonly Group[], pairs: readonly Pair[]
 }
 export type Change = 'kept' | 'atRisk' | 'recovered' | 'unresolved'
 export type Impact = {
-  proposed: Snapshot, changes: ReadonlyMap<RowId, Change>, switches: readonly RowId[]
+  proposed: Snapshot, lostPairs: number, changes: ReadonlyMap<RowId, Change>, switches: readonly RowId[]
 }
 export type Score = {
   columns: Columns, singletons: readonly [number, number], shared: number, unique: number, hits: readonly [number, number], repeated: number,

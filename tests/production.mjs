@@ -202,7 +202,7 @@ async function exercise(send) {
     assert.equal(details.size, 80)
     await press('#continue')
     await ready('#merged')
-    const rest = 80 - count * 2
+    const rest = 81 - count * 2
     assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".preview-counts"), p => p.textContent)'),
       [count].map(n => 'Merged · ' + n + ' rows   |   Not merged · ' + rest + ' rows'))
     const first = auditFirst && await download('audit', count, sampleTabs, 'audit')
@@ -215,7 +215,7 @@ async function exercise(send) {
         const id = sampleFiles[i] + ' · record ' + row[0]
         const shown = details.get(id)
         assert.deepEqual(shown.fields, row.slice(14))
-        assert.equal(shown.partner, row[9] ? sampleFiles[1 - i] + ' · record ' + row[9] : '—')
+        assert.equal(shown.partner, typeof row[9] === 'string' && row[9] ? row[9] : row[9] ? sampleFiles[1 - i] + ' · record ' + row[9] : '—')
         assert.equal(shown.status, row[8])
         if (!row[9]) {
           assert.ok(shown.evidence.includes(row[10] + ' ' + row[11] + ' Affected file · ' + row[12]))
@@ -235,7 +235,7 @@ async function exercise(send) {
     assert.equal(rows(only['Not merged']).length, rest)
     assert.equal(rows(audit['Main · erp-export.csv']).length, 40)
     assert.equal(rows(audit['Lookup · app-export.csv']).length, 40)
-    assert.equal(rows(audit.Matched).some(r => r[0] === 22 && r[1] === 22), count === 23)
+    assert.equal(rows(audit.Matched).some(r => r[0] === 22 && r[1] === 22), count === 25)
     await press('#change-goal')
     await pickMerge('allMain')
     await ready('#continue')
@@ -295,22 +295,22 @@ async function exercise(send) {
   await ready('input[name=key]')
   assert.match(await evaluate('document.querySelector(".candidate strong").textContent'), /Order ID.*Reference/)
   await chooseKey()
-  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '22 confirmed pairs')
-  await checkSample(22)
+  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '24 confirmed pairs')
+  await checkSample(24)
   await press('#J02', true)
   await ready('#apply:enabled')
-  assert.equal(await evaluate('document.querySelector(".snapshot h3").textContent'), '23 proposed pairs')
+  assert.equal(await evaluate('document.querySelector(".snapshot h3").textContent'), '25 proposed pairs')
   const changes = await evaluate('document.querySelector(".changes").textContent')
   assert.match(changes, /Recovered · 1 pair/)
   assert.match(changes, /At risk · 0 pairs/)
   await press('#apply')
   await ready('#undo:enabled')
-  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '23 confirmed pairs')
-  await checkSample(23, true)
+  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '25 confirmed pairs')
+  await checkSample(25, true)
   await press('#undo')
   await ready('#undo:disabled')
-  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '22 confirmed pairs')
-  await checkSample(22)
+  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '24 confirmed pairs')
+  await checkSample(24)
   await waitFor(() => evaluate('window.activeDownloads() === 0'), 'download URL revocation')
   await press('#edit-tables')
   await ready('#rank:enabled')
@@ -376,7 +376,7 @@ async function exercise(send) {
   await ready('#apply:enabled')
   await press('#apply')
   await ready('#undo:enabled')
-  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '2 confirmed pairs')
+  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '4 confirmed pairs')
   await layout(640, 360, 2)
   await press('#reset')
   await pickMerge(); await ready('.sample')
@@ -519,7 +519,7 @@ async function exercise(send) {
   assert.equal(await evaluate('document.activeElement.matches("#rows h3")'), true, 'Focus on the previous page of preview evidence')
   console.log('Row-number distractor, keyboard override and preview pagination verified')
   for (const [a, b, expected] of [
-    ['ID\nA\nA', 'ID\nA', 'Shared IDs repeat. No one-to-one pairs were found.'],
+    ['ID\nA\nA', 'ID\nA', 'Shared IDs repeat. Check which file can supply one answer.'],
     ['ID\n A', 'ID\nA', 'Possible after Trim outer spaces'],
     ['ID,Key\nA,A', 'ID,Key\nA,A', 'These choices have equal evidence.'],
     ['ID\nX', 'ID\nY', 'No shared ID evidence. Choose both columns manually.']
@@ -584,7 +584,7 @@ async function exercise(send) {
     const book = ['full','allLookup'].includes(goal) ? 'merged' : goal
     await ready('#'+book)
     await layout(320,640)
-    const sheets = await download(book,goal === 'totals' || goal === 'counts' ? 25 : 22,sampleTabs,goal === 'audit' ? undefined : goal)
+    const sheets = await download(book,goal === 'totals' || goal === 'counts' ? 25 : goal === 'full' ? 26 : 24,sampleTabs,goal === 'audit' ? undefined : goal)
     if (goal === 'counts') {
       assert.equal(rows(sheets['By ID']).reduce((sum,r)=>sum+Number(r[5]),0),28)
       assert.equal(rows(sheets['Lookup rows']).filter(r=>r[5]==='Counted').length,28)
@@ -594,11 +594,11 @@ async function exercise(send) {
       assert.equal(rows(sheets['Main result']).length,40)
     } else if (book !== 'audit') {
       const result = rows(sheets[book === 'merged' ? 'Merged' : 'Lookup result'])
-      assert.equal(result.length,goal === 'full' ? 58 : 40)
+      assert.equal(result.length,goal === 'full' ? 56 : 40)
       assert.ok(await evaluate('document.querySelector(".preview-counts").textContent.includes("· '+result.length+' rows")'))
-      assert.equal(rows(sheets['Not merged']).length,36)
+      assert.equal(rows(sheets['Not merged']).length,goal === 'full' ? 30 : 33)
       if (goal === 'allLookup') assert.deepEqual(result.map(r=>r[1]),Array.from({length:40},(_,i)=>i+2))
-      if (goal === 'full') assert.ok(result.slice(22,40).every(r=>!r[1]) && result.slice(40).every(r=>!r[0]))
+      if (goal === 'full') assert.ok(result.slice(26,41).every(r=>!r[1]) && result.slice(41).every(r=>!r[0]))
       if (goal === 'lookup') assert.equal(result[29].at(-1),'')
     }
   }

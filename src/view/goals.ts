@@ -55,7 +55,7 @@ export function goalView(current: Goal | undefined, choose: (goal: Goal) => void
     }
     if (merging) joins.forEach(card)
     else { card('audit'); card('merge'); card('lookup'); card('totals') }
-    view.replaceChildren(intro, choices, el('p', 'guidance', 'You get checked values. No Excel formulas will run. A lookup skips repeated IDs. Totals can use them.'),
+    view.replaceChildren(intro, choices, el('p', 'guidance', 'You get checked values. No Excel formulas will run. Main rows can share one lookup row. Totals can use repeated lookup IDs.'),
       el('div', 'actions', merging && button('Back to goals', () => draw(false)), current && button('Keep current goal', keep)))
     view.querySelector('h1')?.focus()
   }

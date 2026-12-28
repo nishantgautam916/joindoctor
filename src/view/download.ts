@@ -5,19 +5,20 @@ import { changesName, slots } from '../labels'
 import { button, el, heading, type Dispatch } from './html'
 
 function totals({ current: c }: Report) {
-  const pairs = c.exact[0] + c.cleaned[0]
+  const pairs = c.pairs
+  const used = slots.map(i => c.exact[i]+c.cleaned[i])
   const outside = slots.map(i => c.excluded[i] + c.ambiguous[i] + c.leftOnly[i] + c.rightOnly[i])
-  return { pairs, outside, exceptions: outside[0] + outside[1] }
+  return { pairs, used, outside, exceptions: outside[0] + outside[1] }
 }
 
 export function reconciliation(data: Report) {
-  const { pairs, outside } = totals(data)
+  const { used, outside } = totals(data)
   return el('div', 'balance', ...slots.map(i => el('p', '', el('strong', '', data.text.full[i]),
-    ' · ' + (pairs + outside[i]) + ' rows = ' + pairs + ' paired + ' + outside[i] + ' outside the merge')))
+    ' · ' + (used[i] + outside[i]) + ' rows = ' + used[i] + ' used + ' + outside[i] + ' outside the merge')))
 }
 
 export function downloadView(data: Report, dispatch: Dispatch, back: () => void) {
-  const { pairs, outside, exceptions } = totals(data)
+  const { pairs, used, outside, exceptions } = totals(data)
   const goal = data.goal
   const merge = goal === 'audit' ? undefined : goal === 'lookup' ?
     button('Download lookup workbook', b => dispatch({kind:'export',book:'lookup'},b), 'primary') : button('Download merged workbook', b => dispatch({
@@ -45,6 +46,6 @@ export function downloadView(data: Report, dispatch: Dispatch, back: () => void)
       el('section', 'panel stack', el('h2', '', 'Audit report'),
         el('p', '', 'Includes all original columns. Filter Outcome on each source sheet for unmatched rows.'),
         el('p','muted','Matched · ' + pairs + ' rows. Findings · ' + data.findingRows + ' rows including continuations.'),
-        ...slots.map(i => el('p','muted',data.text.full[i] + ' · ' + (outside[i]+pairs) + ' rows')), audit)),
+        ...slots.map(i => el('p','muted',data.text.full[i] + ' · ' + (outside[i]+used[i]) + ' rows')), audit)),
     el('div', 'actions', previous))
 }

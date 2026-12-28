@@ -1,5 +1,5 @@
 import { goals } from '../goals'
-import { changesName, explain, findingName, observed, outcomeName, possible, reference,
+import { matchStatus, usage, changesName, explain, findingName, observed, outcomeName, possible, reference,
   ruleName, sideOf, slots, type Presentation } from '../labels'
 import { reconciliation } from './download'
 import { labels } from '../engine/detectors'
@@ -12,14 +12,14 @@ import type { Dispatch } from './html'
 
 const changes: Record<Change, string> = { recovered: 'Recovered', atRisk: 'At risk', unresolved: 'Unresolved · Needs a decision', kept: 'Kept' }
 const meaning: Record<Change, string> = {
-  recovered: 'Two previously unmatched rows would pair.',
+  recovered: 'Previously unmatched rows would gain partners.',
   atRisk: 'An approved pair would break.',
   unresolved: 'Other rows still need review. Rows at risk count separately.',
-  kept: 'Both rows would keep the same partner.'
+  kept: 'These rows would keep all their partners.'
 }
 const pairCount = (n: number, label = '') => n + ' ' + (label ? label + ' ' : '') + (n === 1 ? 'pair' : 'pairs')
 const both = (n: readonly number[], text: Presentation) => slots.map(i => n[i] + ' in ' + text.files[i]).join(' · ')
-const pairs = (c: Counts) => c.exact[0] + c.cleaned[0]
+const pairs = (c: Counts) => c.pairs
 const policyName = (p: Policy) => changesName(p) +
   (JSON.stringify(p.placeholders) === JSON.stringify(defaults.placeholders) ? '' : ' · Edited placeholders')
 
@@ -43,13 +43,13 @@ function evidence(d: Detail, text: Presentation): (string | Node)[] {
     }
     if (d.exception?.reason === 'miss') reason[0] = 'No eligible row in ' + reason[2] + ' would match this ID.'
   }
-  const outcome = d.proposed && p.outcome === 'cleaned' ? 'Would match after changes' : outcomeName(p.outcome, text.files)
+  const outcome = matchStatus(p,text.files,!!d.proposed)
   const detail = [d.proposed && 'Preview only', d.note, d.group, d.newExclusion && 'New exclusion',
     reason && reason[0] + ' ' + reason[1] + ' Affected file · ' + reason[2], trace].filter(Boolean).join('\n')
   return [el('details', '', el('summary', '', reference(d.row.id, text)), ...d.row.cells.map((v, i) =>
     el('p', '', text.headings[sideOf(d.row.id)][i] + ' · ' + raw(v)))), info,
-    a.projection.excluded ? 'Excluded' : a.projection.key ? typed(a.projection.key) : '—', a.partner ? reference(a.partner, text) : '—',
-    d.proposed && projected.excluded ? 'Excluded' : d.proposed && projected.key ? typed(projected.key) : '—', d.proposed?.partner ? reference(d.proposed.partner, text) : '—',
+    a.projection.excluded ? 'Excluded' : a.projection.key ? typed(a.projection.key) : '—', a.partner ? reference(a.partner, text) : usage(a) || '—',
+    d.proposed && projected.excluded ? 'Excluded' : d.proposed && projected.key ? typed(projected.key) : '—', d.proposed?.partner ? reference(d.proposed.partner, text) : d.proposed && usage(p) || '—',
     outcome + (d.change ? '\n' + changes[d.change] : ''), detail || '—']
 }
 
@@ -103,7 +103,7 @@ function snapshot(report: Report, dispatch: Dispatch) {
     const [l, r] = counts[outcome]
     const b = inspect(outcome, dispatch, outcomeName(outcome, text.files), l + r)
     b.id = 'filter-' + outcome
-    b.append(el('strong', '', outcome === 'exact' || outcome === 'cleaned' ? pairCount(l) :
+    b.append(el('strong', '',
       outcome === 'leftOnly' ? l + ' in ' + text.files[0] : outcome === 'rightOnly' ? r + ' in ' + text.files[1] : both([l, r], text)))
     totals.append(b)
   }
@@ -125,7 +125,7 @@ function finding(s: Summary, index: number, dispatch: Dispatch, draft: boolean, 
     el('p', 'muted', 'Distinct original IDs · ' + both(s.distinct, text) +
       (s.avoided !== undefined ? ' · ' + s.avoided + ' avoided exact pairs' : '')))
   if (s.totals) panel.append(el('p', '', el('strong', '', 'Across all rows with these settings'),
-    ' · ' + pairCount(s.totals.recovered[0], 'recovered') + ' · ' + pairCount(s.totals.atRisk[0]) +
+    ' · ' + pairCount(s.totals.pairCounts.recovered, 'recovered') + ' · ' + pairCount(s.totals.pairCounts.atRisk) +
     ' at risk · Needs a decision · ' + both(s.totals.unresolved, text)))
   panel.append(rows('Examples in source order', s.examples, text), el('div', 'actions',
     inspect(index, dispatch, 'Inspect all affected rows', s.examples.length),
@@ -183,7 +183,7 @@ export function editor(data: Pick<Report,'draft'|'approved'>, dispatch: Dispatch
 }
 
 function approval(data: Report, dispatch: Dispatch): HTMLElement {
-  const totals = data.changes!, risk = totals.atRisk[0], risks = data.risks!
+  const totals = data.changes!, risk = totals.pairCounts.atRisk, risks = data.risks!
   const ack = el('input')
   ack.id = 'ack'
   ack.type = 'checkbox'
@@ -195,7 +195,7 @@ function approval(data: Report, dispatch: Dispatch): HTMLElement {
   const order: Change[] = risk ? ['atRisk', 'recovered', 'unresolved', 'kept'] : ['recovered', 'atRisk', 'unresolved', 'kept']
   for (const value of order) {
     const [l, r] = totals[value]
-    const b = inspect(value, dispatch, changes[value] + (value === 'unresolved' ? '' : ' · ' + pairCount(l)),
+    const b = inspect(value, dispatch, changes[value] + (value === 'unresolved' ? '' : ' · ' + pairCount(totals.pairCounts[value])),
       l + r, value === 'atRisk' && risk ? 'risk' : '')
     b.append(el('strong', '', both([l, r], data.text)), el('span', '', meaning[value]))
     filters.append(b)
@@ -241,7 +241,7 @@ export function reportView(data: Report, dispatch: Dispatch, next: () => void): 
     el('p','lead',goals[data.goal].role),
     lookup && el('p','',lookup.paired + ' paired · ' + (lookup.withText+lookup.withoutText) + ' misses · ' +
       lookup.withText + ' with missing text · ' + lookup.blocked + ' blocked'),
-    lookup && inspect('ambiguous',dispatch,'Inspect repeated rows',data.current.ambiguous[0]+data.current.ambiguous[1]),
+    lookup && inspect('ambiguous',dispatch,'Inspect blocked IDs',data.current.ambiguous[0]+data.current.ambiguous[1]),
     table(sample.title + ' · ' + sample.count + ' rows · preview', sample.headers, sample.rows)),
     snapshot(data, dispatch), preview && approval(data, dispatch), details, findings)
   body.id = 'decisions'

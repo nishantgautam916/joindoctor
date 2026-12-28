@@ -187,7 +187,7 @@ export function keyView(page: Page, files: Files, dispatch: Dispatch): HTMLEleme
     return field
   })
   options.append(el('label','control','Text when no ID is found',missing),
-    el('small','','One literal line. Only used for an eligible ID with no eligible partner. Repeats, exclusions and genuine blank fields stay blank.'),order)
+    el('small','','One literal line. Only used for a single eligible main ID with no eligible partner. Blocked IDs and genuine blank fields stay blank.'),order)
   missing.oninput = () => validate()
   const selected = () => bring ? selection({fields:checks.flatMap((f,i) => f.checked ? [i] : []),missing:missing.value},checks.length) : undefined
   function validate() {
@@ -249,8 +249,8 @@ export function keyView(page: Page, files: Files, dispatch: Dispatch): HTMLEleme
     list.append(card)
   }
   if (!choices.length) list.append(el('p', 'warning', grouped ? 'No shared IDs yet. Choose both columns to review possible fixes.' : 'No shared ID evidence. Choose both columns manually.'))
-  else if (!grouped && !choices[0].score.unique) list.append(el('p', 'warning', 'Shared IDs repeat. No one-to-one pairs were found.'))
+  else if (!grouped && !choices[0].score.unique) list.append(el('p', 'warning', 'Shared IDs repeat. Check which file can supply one answer.'))
   return el('div', '', heading('Confirm matching columns', 'Which columns identify the same ' + (grouped ? 'group' : 'record') + ' in both files? Check a known record against another field. Even perfect overlap can be misleading.'),
     el('div', 'key-grid', list, el('div', 'panel stack', el('h2', '', 'Choose columns manually'), ...selects, bring && options, grouped && calculation, compareHeaders(page, labels),
-      el('p', 'muted', grouped ? 'Repeated IDs are allowed. Different IDs that collapse during cleanup are blocked.' : goals[page.goal!].role + ' A missing partner leaves a blank. Repeats, collisions and excluded IDs are held for review.'), confirm)))
+      el('p', 'muted', grouped ? 'Repeated IDs are allowed. Different IDs that collapse during cleanup are blocked.' : goals[page.goal!].role + ' A missing partner leaves a blank. Collisions and excluded IDs are held for review.'), confirm)))
 }
