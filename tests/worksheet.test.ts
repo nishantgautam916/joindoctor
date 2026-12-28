@@ -170,6 +170,41 @@ test('a spaced end tag must not turn a payment into a skipped blank', async () =
   expect(profile).toEqual({ number: 2, blank: 0, invalid: 0 })
 })
 
+function styledDate(path: string, from: string, to: string) {
+  const book = XLSX.utils.book_new()
+  const sheet = XLSX.utils.aoa_to_sheet([['ID'], [42]])
+  sheet.A2.z = 'm/d/yy'
+  XLSX.utils.book_append_sheet(book, sheet, 'Data')
+  const zip = XLSX.CFB.read(XLSX.write(book, { type: 'buffer' }), { type: 'buffer' })
+  const part = XLSX.CFB.find(zip, '/xl/' + path + '.xml')
+  const xml = Buffer.from(part.content).toString()
+  expect(xml).toContain(from)
+  part.content = Buffer.from(xml.replace(from, to))
+  part.size = part.content.length
+  return Uint8Array.from(XLSX.CFB.write(zip, { type: 'buffer', fileType: 'zip' })).buffer
+}
+
+test('an ordinary built-in date style stays readable and ineligible', async () => {
+  const bytes = styledDate('worksheets/sheet1', 's="1"', 's="1"')
+  const result = await openTable(bytes, 'xlsx', 'R')
+  expect(result).toMatchObject({ ok: true, data: { table: { rows: [{ cells: [{ kind: 'date' }] }] } } })
+})
+
+test.fails.each([
+  ['worksheets/sheet1', 's="1"', 's="01"'],
+  ['worksheets/sheet1', 's="1"', 's=\n"1"'],
+  ['worksheets/sheet1', 's="1"', 's="99"'],
+  ['styles', 'numFmtId="14"', 'numFmtId=\n"14"'],
+  ['styles', '<xf numFmtId="14"', '<xf\tnumFmtId="14"']
+])('a lost date style cannot create a pair or payment · %s %s to %j', async (path, from, to) => {
+  const bytes = styledDate(path, from, to)
+  const result = await openTable(bytes, 'xlsx', 'R')
+  if (!result.ok) return expect(result.error.code).toBe('fidelity')
+  const { pairs } = baseline([table('L', [42]), result.data.table], [0, 0])
+  const { profile } = await amountColumn(result.data.table, bytes, 0)
+  expect({ pairs, profile }).toEqual({ pairs: [], profile: { number: 0, blank: 0, invalid: 1 } })
+})
+
 test('numeric evidence follows the relocated relationship and rejects a fraction rounded during parsing', async () => {
   const bytes = relocateSheet(worksheet('<c r="A2"><v>2.5E-1</v></c>', '<c r="A3"><v>0.100000000000000001</v></c>'))
   const input = await openTable(bytes,'xlsx','R')
