@@ -169,6 +169,11 @@ async function exercise(send) {
     assert.equal(book.Sheets.Summary.B1.v, tabs === sampleTabs ? 'Sample data' : 'Private data')
     return book.Sheets
   }
+  const pickMerge = async (goal = 'matched') => {
+    await ready('#goal-merge')
+    await press('#goal-merge')
+    await press('#goal-' + goal)
+  }
   const checkSample = async (count, auditFirst = false) => {
     const details = new Map()
     for (const filter of ['exact', 'cleaned', 'excluded', 'ambiguous', 'leftOnly', 'rightOnly']) {
@@ -192,10 +197,9 @@ async function exercise(send) {
     assert.equal(details.size, 80)
     await press('#continue')
     await ready('#merged')
-    assert.equal(await evaluate('document.querySelector("#matched").checked'), true)
     const rest = 80 - count * 2
     assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".preview-counts"), p => p.textContent)'),
-      [count, 40].map(n => 'Merged · ' + n + ' rows   |   Not merged · ' + rest + ' rows'))
+      [count].map(n => 'Merged · ' + n + ' rows   |   Not merged · ' + rest + ' rows'))
     const first = auditFirst && await download('audit', count, sampleTabs, 'audit')
     const only = await download('merged', count, sampleTabs, auditFirst && 'matched')
     const audit = first || await download('audit', count)
@@ -227,8 +231,11 @@ async function exercise(send) {
     assert.equal(rows(audit['Main · erp-export.csv']).length, 40)
     assert.equal(rows(audit['Lookup · app-export.csv']).length, 40)
     assert.equal(rows(audit.Matched).some(r => r[0] === 22 && r[1] === 22), count === 23)
-    await press('#matched', true)
-    await key('ArrowDown', 'ArrowDown', 40)
+    await press('#change-goal')
+    await pickMerge('allMain')
+    await ready('#continue')
+    await press('#continue')
+    await ready('#merged')
     const all = await download('merged', count, sampleTabs, auditFirst && 'allMain')
     assert.deepEqual(rows(all.Merged).map(r => r[0]), Array.from({length: 40}, (_, i) => i+2))
     assert.deepEqual(rows(all.Merged).filter(r => r[1]), rows(audit.Matched))
@@ -240,6 +247,8 @@ async function exercise(send) {
     }
     assert.equal(rows(all.Merged).find(r => r[0] === 31)[2], 'This ID occurs more than once in app-export.csv (lookup file).')
     await press('#back')
+    await press('#change-goal')
+    await pickMerge()
     await ready('#J02')
   }
   const upload = async (side, name) => {
@@ -256,7 +265,7 @@ async function exercise(send) {
   // Live navigation can take longer than local UI updates, especially on an uncached reload.
   const navigationTimeoutMs = live ? 60000 : 10000
   await send('Page.navigate', { url })
-  await ready('.sample', navigationTimeoutMs)
+  await ready('#goal-merge', navigationTimeoutMs)
   assert.match(await evaluate('document.querySelector("meta[http-equiv=Content-Security-Policy]").content'), /connect-src 'none'/)
   const historyLength = await evaluate('history.length')
   await layout(1280, 720)
@@ -274,6 +283,7 @@ async function exercise(send) {
   monitoring = true
   await send('Network.setBlockedURLs', { urls: ['http://*', 'https://*'] })
   await send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 })
+  await pickMerge(); await ready('.sample')
   await press('.sample')
   await ready('input[name=key]')
   assert.match(await evaluate('document.querySelector(".candidate strong").textContent'), /Order ID.*Reference/)
@@ -305,7 +315,7 @@ async function exercise(send) {
   await ready('#rank:enabled')
   console.log('Sample keyboard workflow, both formats, audit, approval, Back and Undo verified')
   await press('#reset')
-  await ready('.sample')
+  await pickMerge(); await ready('.sample')
   await layout(640, 360, 2)
   for (const side of ['L', 'R']) {
     const book = XLSX.utils.book_new()
@@ -344,7 +354,7 @@ async function exercise(send) {
   assert.equal(projects.Merged.E2.f, undefined)
   assert.equal(report.Matched.G2.f, undefined)
   await press('#reset')
-  await ready('.sample')
+  await pickMerge(); await ready('.sample')
   console.log('Two single-sheet XLSX files, plain sheet names and both downloads verified')
   await upload('L', 'inventory-L.xlsx')
   await press('#menuL', true)
@@ -362,7 +372,7 @@ async function exercise(send) {
   assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '2 confirmed pairs')
   await layout(640, 360, 2)
   await press('#reset')
-  await ready('.sample')
+  await pickMerge(); await ready('.sample')
   console.log('Mixed XLSX/CSV keyboard workflow verified at 640 × 360 CSS pixels, scale factor 2')
   for (const side of ['L', 'R']) {
     await evaluate(`(() => {
@@ -382,13 +392,14 @@ async function exercise(send) {
   await waitFor(() => evaluate('!document.querySelector("#busy").hidden'), 'busy state')
   const start = performance.now()
   await press('#cancel')
-  await ready('.sample')
+  await ready('#goal-merge')
   const cancelMs = Math.round(performance.now() - start)
   assert.equal(await evaluate('document.querySelector("#context").textContent'), '')
+  await pickMerge(); await ready('.sample')
   await press('.sample')
   await ready('input[name=key]')
   await press('#reset')
-  await ready('.sample')
+  await pickMerge(); await ready('.sample')
   const putFile = (side, text) => evaluate(`(() => {
     const data = new DataTransfer()
     data.items.add(new File([${JSON.stringify(text)}], 'synthetic.csv'))
@@ -409,7 +420,7 @@ async function exercise(send) {
   await press('#audit')
   await waitFor(() => evaluate('!document.querySelector("#busy").hidden'), 'export in progress')
   await press('#cancel')
-  await ready('.sample')
+  await pickMerge(); await ready('.sample')
   assert.equal(completed, saved)
   assert.equal(await evaluate('window.activeDownloads()'), 0)
   console.log('Cancelled a pending audit export and returned to an empty session')
@@ -436,7 +447,7 @@ async function exercise(send) {
   await layout(640, 360, 2)
   console.log('Error recovery, inert headers and cells, and return focus verified')
   await press('#reset')
-  await ready('.sample')
+  await pickMerge(); await ready('.sample')
   await putFile('L', 'ID\n07\n7\n003\nX')
   await ready('#headerL')
   await putFile('R', 'ID\n7\n3\nX')
@@ -449,7 +460,7 @@ async function exercise(send) {
   await ready('#ack')
   assert.equal(await evaluate('document.querySelector("#apply").disabled && document.querySelector("#continue").disabled'), true)
   assert.match(await evaluate('document.querySelector(".changes").textContent'), /At risk.*Recovered.*Needs a decision.*Kept/)
-  assert.match(await evaluate('document.querySelector("#ack").parentElement.textContent'), /remove 1 confirmed pair from the merge/)
+  assert.match(await evaluate('document.querySelector("#ack").parentElement.textContent'), /remove 1 confirmed pair/)
   await press('.changes .risk')
   await ready('#rows button')
   assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("#rows td summary"), s => s.textContent)'), ['synthetic.csv (main file) · record 3', 'synthetic.csv (lookup file) · record 2'])
@@ -468,7 +479,7 @@ async function exercise(send) {
   assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '2 confirmed pairs')
   console.log('Whole-policy totals, loss review and acknowledgement verified')
   await press('#reset')
-  await ready('.sample')
+  await pickMerge(); await ready('.sample')
   const orders = Array.from({ length: 32 }, (_, i) => 'ORD-' + (i + 1))
   const csv = rows => 'Row,Order\n' + rows.map((id, i) => (i + 1) + ',' + id).join('\n')
   await putFile('L', csv(orders.map((id, i) => i < 2 ? id : id + ' ')))
@@ -507,7 +518,7 @@ async function exercise(send) {
     ['ID\nX', 'ID\nY', 'No shared ID evidence. Choose both columns manually.']
   ]) {
     await press('#reset')
-    await ready('.sample')
+    await pickMerge(); await ready('.sample')
     await putFile('L', a)
     await ready('#headerL')
     await putFile('R', b)
@@ -544,10 +555,10 @@ async function exercise(send) {
   await send('Network.setBlockedURLs', { urls: [] })
   await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 })
   await send('Page.reload', { ignoreCache: true })
-  await ready('.sample', navigationTimeoutMs)
+  await ready('#goal-merge', navigationTimeoutMs)
   assert.equal(await evaluate('Array.from(document.querySelectorAll("input[type=file]")).every(i => !i.files.length)'), true)
   assert.equal(await evaluate('document.querySelector("#context").textContent'), '')
-  console.log('Reload returned to empty file selection')
+  console.log('Reload returned to goal selection')
   if (process.env.JOINDOCTOR_EXCEL === '1') {
     execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-File', resolve('tests/verify-excel.ps1'), profile],
       { windowsHide: true, stdio: 'inherit', timeout: 60000 })

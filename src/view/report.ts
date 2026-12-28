@@ -1,3 +1,4 @@
+import { goals } from '../goals'
 import { changesName, explain, findingName, observed, outcomeName, possible, reference,
   ruleName, sideOf, slots, type Presentation } from '../labels'
 import { reconciliation } from './download'
@@ -24,6 +25,7 @@ const policyName = (p: Policy) => changesName(p) +
 
 export function filterName(filter: Filter, data: Report): string {
   if (typeof filter === 'number') return findingName(data.summaries[filter].code, data.text.files)
+  if (filter === 'all') return 'All rows'
   if (filter === 'switches') return 'Partner switches'
   return filter in changes ? changes[filter as Change] : outcomeName(filter as Outcome, data.text.files)
 }
@@ -108,6 +110,7 @@ function snapshot(report: Report, dispatch: Dispatch) {
   return el('section', 'snapshot', el('div', 'toolbar', el('h2', '', pairCount(pairs(current), 'confirmed')),
     el('span', 'muted', pairCount(pairs(baseline), 'original') + ' · Approved changes · ' + policyName(report.approved))),
     reconciliation(report),
+    inspect('all', dispatch, 'View all rows', 1),
     proposed && el('h3', '', pairCount(pairs(proposed), 'proposed')), totals,
     el('p', 'muted', 'Exact pairs were in the original match. Other pairs need a rule or placeholder change. ' +
       'For IDs with no counterpart, check export dates and filters.'))
@@ -157,6 +160,8 @@ function editor(data: Report, dispatch: Dispatch): HTMLElement {
   const notice = el('p', 'warning', 'List edited. Preview list changes to refresh these results.')
   notice.hidden = true
   tokens.oninput = () => {
+    if (!tokens.dataset.dirty) dispatch({kind:'dirty'})
+    tokens.dataset.dirty = 'true'
     const decisions = document.querySelector<HTMLElement>('#decisions')
     if (decisions) decisions.inert = true
     for (const b of document.querySelectorAll<HTMLButtonElement>('#apply, #continue, #undo')) b.disabled = true
@@ -203,7 +208,7 @@ function approval(data: Report, dispatch: Dispatch): HTMLElement {
       inspect('switches', dispatch, 'Inspect switched rows', data.switches)),
     filters,
     !!risk && !data.switches && el('label', 'warning rule', ack, 'I agree to remove ' + pairCount(risk, 'confirmed') +
-      ' from the merge. Their rows will appear in Not merged.'),
+      '.'),
     el('div', 'actions', apply))
 }
 
@@ -218,14 +223,17 @@ export function reportView(data: Report, dispatch: Dispatch, next: () => void): 
   const undo = button('Undo', () => dispatch({ kind: 'undo' }))
   undo.id = 'undo'
   undo.disabled = preview || !data.canUndo
-  const lead = el('div', 'toolbar', heading('Review problems and approve fixes',
+  const lead = el('div', 'toolbar', heading(goals[data.goal].review,
     'Matching ' + data.text.selected.join(' with ') + '. Fixes change how these two columns are compared. Your original files and the values copied into the merge stay unchanged.'),
     el('div', 'actions', undo, download))
   const findings = el('section', 'findings', el('h2', '', 'Findings'),
     el('p', 'muted', data.summaries.length ? 'A row can appear in several findings. Do not add the counts or possible gains.'
       : 'No findings for these columns and settings. Review any unmatched rows above.'),
     ...data.summaries.map((s, i) => finding(s, i, dispatch, preview, data.text)))
-  const body = el('div', 'results', snapshot(data, dispatch), preview && approval(data, dispatch), details, findings)
+  const sample = data.sample
+  const body = el('div', 'results', !preview && el('section', 'output',
+    el('p','lead',goals[data.goal].role), table(sample.title + ' · ' + sample.count + ' rows · first five shown', sample.headers, sample.rows)),
+    snapshot(data, dispatch), preview && approval(data, dispatch), details, findings)
   body.id = 'decisions'
   return el('div', '', lead, el('div', 'report-grid', el('aside', 'panel', editor(data, dispatch),
     button('Discard draft', () => dispatch({ kind: 'discard' }), 'plain')), body))

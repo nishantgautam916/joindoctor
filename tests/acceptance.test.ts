@@ -103,7 +103,8 @@ test('T05 · six potential pairs, five ambiguous rows and no multiplication', ()
 async function session(left: string, right: string) {
   const instance = new Session()
   let revision = 0
-  const send = async (action: Action) => (await instance.handle({ revision: ++revision, action })).data
+  await instance.handle({ state: 0, revision: ++revision, action: { kind: 'goal', goal: 'matched' } })
+  const send = async (action: Action) => (await instance.handle({ state: instance.state, revision: ++revision, action })).data
   for (const side of ['L', 'R'] as const) {
     const bytes = new TextEncoder().encode('ID\n' + (side === 'L' ? left : right)).buffer
     await send({ kind: 'open', side, source: { name: side === 'L' ? 'main.csv' : 'lookup.csv' }, format: 'csv', bytes })

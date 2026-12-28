@@ -73,10 +73,12 @@ test('seeded source orders, every fix mask and byte-identical Undo across all th
     const main = generate(1100 + mask, 0), lookup = generate(2100 + mask, 1)
     const session = new Session()
     let revision = 0
-    const send = async (action: Action) => (await session.handle({ revision: ++revision, action })).data
+  await session.handle({ state: 0, revision: ++revision, action: { kind: 'goal', goal: 'matched' } })
+    const send = async (action: Action) => (await session.handle({ state: session.state, revision: ++revision, action })).data
     const save = async () => {
       const files: Uint8Array[] = []
       for (const download of downloads) {
+        await send({kind:'goal', goal:download.book === 'audit' ? 'audit' : download.format})
         const bytes = await send({ kind: 'export', ...download })
         expect(bytes).toBeInstanceOf(Uint8Array)
         files.push(bytes as Uint8Array)

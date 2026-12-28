@@ -1,5 +1,7 @@
 import LocalWorker from './worker?worker&inline'
 import './style.css'
+import { goals, type Goal } from './goals'
+import { goalView, decide } from './view/goals'
 import { downloadView } from './view/download'
 import { basename, display, fileLabel } from './labels'
 import { rules, type Rule, type Side } from './engine/model'
@@ -12,6 +14,7 @@ import type { Files } from './view/input'
 import { reportView, showSlice } from './view/report'
 
 declare const __SAMPLES__: Record<Side, string>
+let state = 0
 let loadingSamples = false
 let attempted = ''
 let activeAction: Action | undefined
@@ -64,17 +67,24 @@ function pending(active: boolean, message: string) {
   root.inert = context.inert = active
   root.setAttribute('aria-busy', String(active))
   byId('busy').hidden = !active
+  if (active) byId('cancel').focus()
   status.textContent = message
   alert.replaceChildren()
 }
 
 function dispatch(action: Action, trigger?: HTMLElement) {
   if (busy) return
+  if (action.kind === 'dirty') {
+    try { worker.postMessage({ state, revision: ++revision, action }); state = revision }
+    catch { stopped() }
+    return
+  }
   activeAction = action
   opener = trigger
   focusId = document.activeElement?.id ?? ''
   pending(true, action.kind === 'simulate' ? 'Recomputing preview…' : action.kind === 'export' ? 'Building workbook…' : 'Checking locally…')
-  worker.postMessage({ revision: ++revision, action }, action.kind === 'open' ? [action.bytes] : [])
+  try { worker.postMessage({ state, revision: ++revision, action }, action.kind === 'open' ? [action.bytes] : []) }
+  catch { stopped() }
 }
 
 async function choose(side: Side, file: File) {
@@ -124,17 +134,52 @@ function loadSample(side: Side) {
   dispatch({ kind: 'open', side, format: 'csv', bytes, source: { name, sample: true } })
 }
 
-function render(next: Page, downloading = false) {
-  const previousView = page.view
-  page = next
-  const { view, previews, report } = page
-  const index = downloading ? 3 : report ? 2 : view === 'keys' ? 1 : 0
-  byId('steps').replaceChildren(...['Choose files', 'Confirm matching columns', 'Review problems and approve fixes', 'Download'].map((label, i) => {
+function navigate(action: Action) {
+  const proceed = () => dispatch(action)
+  if (page.report?.draft || byId('tokens')?.dataset.dirty) {
+    decide('Discard the proposed changes before leaving?', 'Discard draft', 'Keep editing', () => {
+      afterDiscard = proceed
+      dispatch({kind:'discard'})
+    })
+  } else proceed()
+}
+
+let afterDiscard: (() => void) | undefined
+
+function chooseGoal() {
+  const saved = [root, context, byId('steps'), alert].map(node => Array.from(node.childNodes))
+  const keep = () => {
+    ;[root, context, byId('steps'), alert].forEach((node,i) => node.replaceChildren(...saved[i]))
+    byId('change-goal')?.focus()
+  }
+  const choose = (goal: Goal) => {
+    keep()
+    navigate({kind:'goal', goal})
+  }
+  context.replaceChildren()
+  alert.replaceChildren()
+  steps(0)
+  root.replaceChildren(goalView(page.goal, choose, keep))
+  root.querySelector('h1')?.focus()
+}
+
+function steps(index: number) {
+  byId('steps').replaceChildren(...['Goal', 'Files and columns', 'Review', 'Download'].map((label, i) => {
     const step = el('span', i < index ? 'done' : '', el('b', '', i < index ? '✓' : String(i + 1)), label)
     if (index === i) step.setAttribute('aria-current', 'step')
     return step
   }))
-  context.replaceChildren()
+}
+
+function render(next: Page, downloading = false) {
+  const previousView = page.view
+  page = next
+  const { view, previews, report } = page
+  if (!page.goal) return chooseGoal()
+  steps(downloading ? 3 : report ? 2 : 1)
+  const change = button('Change goal', chooseGoal, 'plain')
+  change.id = 'change-goal'
+  context.replaceChildren(el('strong','',goals[page.goal].title), change)
   if (files.L?.sample && files.R?.sample) context.append(el('strong', 'sample-tag', 'Sample data'))
   if (view !== 'input') {
     sides.forEach((side, i) => {
@@ -144,10 +189,10 @@ function render(next: Page, downloading = false) {
         (p.selection.sheet ? 'row ' : 'record ') + p.selection.header +
         ' · ' + p.count + ' rows' + (key === undefined ? '' : ' · ' + column(p.columns[key], key))))
     })
-    const edit = button('Edit tables', () => dispatch({ kind: 'input' }), 'plain')
+    const edit = button('Edit tables', () => navigate({ kind: 'input' }), 'plain')
     edit.id = 'edit-tables'
     context.append(edit)
-    if (report) context.append(button('Change matching columns', () => dispatch({ kind: 'rank' }), 'plain'))
+    if (report) context.append(button('Change matching columns', () => navigate({ kind: 'rank' }), 'plain'))
     if (report) context.append(el('small', '', 'Changing tables or matching columns clears your approvals.'))
   }
   const content = view === 'input' ? inputView(page, files, dispatch, choose, () => loadSample('L'))
@@ -165,7 +210,9 @@ function render(next: Page, downloading = false) {
     sides.filter(s => previews[s]).map(s => fileName(s, files[s]) + ' · ' + previews[s]!.count + ' rows.').join(' ')
 }
 
-function receive({ data }: Reply) {
+function receive({ data, state: nextState }: Reply) {
+  state = nextState
+  if ('dirty' in data) return
   const action = activeAction
   activeAction = undefined
   pending(false, '')
@@ -178,6 +225,7 @@ function receive({ data }: Reply) {
     }
     catch { error({ code: 'output' }) }
   } else if ('failure' in data) {
+    if (data.failure.code === 'worker') return stopped()
     if (data.failure.code === 'check') root.inert = context.inert = true
     else if (action?.kind === 'simulate' || action?.kind === 'apply') {
       byId('decisions').inert = true
@@ -199,6 +247,14 @@ function receive({ data }: Reply) {
       return dispatch({ kind: 'rank' })
     }
     loadingSamples = false
+    if (action?.kind === 'discard' && afterDiscard) {
+      const go = afterDiscard
+      afterDiscard = undefined
+      page = data
+      return go()
+    }
+    for (const url of downloads) URL.revokeObjectURL(url)
+    downloads.clear()
     render(data)
     attempted = ''
   }
@@ -213,13 +269,20 @@ function clear() {
   attempted = ''
   activeAction = undefined
   page = { view: 'input', previews: {} }
-  revision = 0
+  state = revision = 0
+  afterDiscard = undefined
   opener = undefined
   focusId = ''
   root.replaceChildren()
   context.replaceChildren()
   byId('steps').replaceChildren()
   pending(true, 'Loading local tools…')
+}
+
+function stopped() {
+  clear()
+  pending(false, '')
+  error({ code: 'worker' })
 }
 
 function start() {
@@ -233,6 +296,7 @@ function start() {
     if ('ready' in event.data) { pending(false, ''); render(page) }
     else if (busy && activeAction && event.data.revision === revision) receive(event.data)
   }
+  worker.onmessageerror = () => { if (active === worker) stopped() }
   worker.onerror = e => {
     e.preventDefault()
     if (active !== worker) return

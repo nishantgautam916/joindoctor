@@ -1,4 +1,6 @@
 import { diagnose, newRepeat } from './engine/detectors'
+import type { Goal } from './goals'
+import { sample } from './io/export'
 import { classifier } from './engine/merge'
 import { factText, findingReason, type Presentation } from './labels'
 import { members } from './engine/match'
@@ -52,7 +54,7 @@ export function page(run: Run, text: Presentation, draft: Impact | undefined, su
   else if (draft && ['kept', 'atRisk', 'recovered', 'unresolved'].includes(filter)) {
     ids = [...draft.changes].filter(([, value]) => value === filter).map(([id]) => id)
   } else {
-    ids = (draft?.proposed ?? run.approved).rows.filter(r => r.outcome === filter).map(r => r.projection.id)
+    ids = (draft?.proposed ?? run.approved).rows.filter(r => filter === 'all' || r.outcome === filter).map(r => r.projection.id)
   }
   const get = reader(run, text)(impact, finding)
   return { filter, offset, count: ids.length, rows: ids.slice(offset, offset + 50).map(get) }
@@ -69,7 +71,7 @@ function risks(run: Run, impact: Impact) {
   return { newExclusions, newRepeats, collisions }
 }
 
-export function report(run: Run, text: Presentation, canUndo: boolean, draft?: Impact, preview?: number): Report {
+export function report(run: Run, text: Presentation, canUndo: boolean, goal: Goal, draft?: Impact, preview?: number): Report {
   const summaries: Summary[] = []
   const read = reader(run, text)
   visitFindings(run, ({ finding: f, proposal, totals }, impact) => {
@@ -77,7 +79,7 @@ export function report(run: Run, text: Presentation, canUndo: boolean, draft?: I
     summaries.push({ code: f.code, reason: findingReason(f.reason, text), action: f.action, affected: f.affected,
       distinct: f.distinct, avoided: f.avoided, examples, proposal, totals })
   }, draft)
-  const result: Report = { text, columns: run.columns, approved: run.approved.policy, canUndo, preview,
+  const result: Report = { goal, sample: sample(run, text, goal), findingRows: summaries.reduce((n,s) => n + Math.ceil((s.affected[0]+s.affected[1])/2000),0), text, columns: run.columns, approved: run.approved.policy, canUndo, preview,
     baseline: outcomes(run.baseline), current: outcomes(run.approved), switches: draft?.switches.length ?? 0, summaries }
   if (draft) {
     const totals = changes(draft)

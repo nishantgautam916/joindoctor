@@ -141,3 +141,13 @@ summary { color: var(--green); font-weight: 600 }
   #steps span { font-size: .8rem; gap: .25rem }
 }
 .sample { background: var(--mint); color: var(--green) }
+
+.goals { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem }
+.goal { display:flex; flex-direction:column; gap:.65rem; padding:1.25rem; border-radius:14px; text-align:start; font-weight:400 }
+.goal strong { font-size:1.1875rem }
+.goal small { color:var(--green); margin-top:auto; font-weight:600 }
+.goal[aria-pressed=true] { box-shadow:inset 0 0 0 2px var(--green) }
+@media(max-width:719px) { .goals { grid-template-columns:minmax(0,1fr) } }
+dialog.panel { max-width:min(28rem,90vw); margin:auto }
+dialog::backdrop { background:#142d3e66 }
+.output { min-width:0 }

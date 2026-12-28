@@ -1,0 +1,24 @@
+import type { MergeFormat } from './engine/merge'
+
+export type Goal = 'audit' | MergeFormat
+export const goals = {
+  audit: {
+    title: 'Find unmatched rows', hint: 'Exact match check · like MATCH',
+    use: 'See which rows in either file lack a confirmed match and why.',
+    role: 'Both files will be checked for rows without a confirmed partner.',
+    review: 'Review unmatched rows'
+  },
+  matched: {
+    title: 'Matched rows only', hint: 'Inner join · Power Query Merge',
+    use: 'Put confirmed pairs together and list the rest on a separate sheet with reasons.',
+    role: 'Only confirmed pairs go together, in main file order. Both files supply the exceptions.',
+    review: 'Review matched rows'
+  },
+  allMain: {
+    title: 'Keep every main-file row', hint: 'Left join · VLOOKUP / XLOOKUP',
+    use: 'Add all lookup columns and leave blanks where a match is missing or unsafe.',
+    role: 'The main file sets the row order. The lookup file adds all its columns.',
+    review: 'Review every main row'
+  }
+} satisfies Record<Goal, { title: string, hint: string, use: string, role: string, review: string }>
+export const joins: MergeFormat[] = ['matched', 'allMain']

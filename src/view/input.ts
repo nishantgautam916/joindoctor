@@ -1,3 +1,5 @@
+import { goals } from '../goals'
+import { decide } from './goals'
 import { display, fileLabel, ruleName, slots } from '../labels'
 import type { Side } from '../engine/model'
 import type { Format, TableSelection, ReadError } from '../io/types'
@@ -109,10 +111,28 @@ export function inputView(page: Page, files: Files, dispatch: Dispatch, choose: 
   const confirm = button('Confirm tables and find matching columns', () => dispatch({ kind: 'rank' }), 'primary')
   confirm.id = 'rank'
   confirm.disabled = !page.previews.L || !page.previews.R || sides.some(s => !!files[s]?.error || files[s]?.edited)
-  return el('div', '', heading('Choose files', 'Find matching columns, check problems and merge confirmed rows. Your files stay on this device.'),
-    el('p', 'guidance', 'The main file sets the row order. The lookup file adds columns. Neither original file will change.'),
+  return el('div', '', heading('Choose files', goals[page.goal!].role + ' Your originals stay unchanged.'),
     el('div', 'grid', ...sides.map(side => source(side, files, page, dispatch, choose))),
     el('div', 'toolbar', !files.L && !files.R ? button('Try with sample data', sample, 'sample') : el('span', 'muted', 'Your originals stay unchanged.'), confirm))
+}
+
+function compareHeaders(page: Page, labels: string[]) {
+  const positions = sides.map(s => {
+    const index = new Map<string,number[]>()
+    page.previews[s]!.columns.forEach((name,i) => {
+      if (!index.has(name)) index.set(name, [])
+      index.get(name)!.push(i+1)
+    })
+    return index
+  })
+  return el('details','',el('summary','','Compare column names'),
+    el('p','muted','Names only. Different headings can describe the same field.'),
+    ...positions.map((index,i) => table(labels[i], ['Heading','Positions','Comparison'],
+      [...index].map(([name,at]) => {
+        const other = positions[1-i].get(name)
+        return [name.trim() ? name : '(blank)', at.join(', '), !name.trim() ? 'Blank heading' : !other ? 'Only here' :
+          other.length !== at.length ? 'Different counts · ' + other.length + ' in ' + labels[1-i] : 'Shared']
+      }))))
 }
 
 export function keyView(page: Page, files: Files, dispatch: Dispatch): HTMLElement {
@@ -121,13 +141,17 @@ export function keyView(page: Page, files: Files, dispatch: Dispatch): HTMLEleme
   const counts = sides.map(s => page.previews[s]!.count)
   const units = sides.map(s => files[s]!.format === 'csv' ? 'record' : 'row')
   const names = sides.map(s => page.previews[s]!.columns.map(column))
-  const selects = names.map((values, i) => select('ID column in ' + labels[i], values, -1))
+  const selects = names.map((values, i) => select('ID column in ' + labels[i], values, page.previous?.[i] ?? -1))
   const fields = selects.map(s => s.querySelector('select')!)
-  const list = el('fieldset', 'choices', el('legend', '', 'Why this pair?'),
+  const list = el('fieldset', 'choices', el('legend', '', 'Why this choice?'),
     el('p', 'muted', 'We look first for shared IDs that occur exactly once in each file. If two choices have the same number of these IDs, we compare overlap, then repeated rows.'))
-  const confirm = button('Confirm matching columns', () => dispatch({ kind: 'confirm',
-    columns: [fields[0].selectedIndex, fields[1].selectedIndex] }), 'primary')
-  confirm.disabled = true
+  const confirm = button('Confirm matching columns', () => {
+    const columns = [fields[0].selectedIndex, fields[1].selectedIndex] as const
+    const commit = () => dispatch({kind:'confirm', columns, restart: true})
+    if (page.previous?.some((c,i) => c !== columns[i])) decide('This clears approved changes and Undo. Your files stay open.', 'Start new comparison', 'Go back', commit)
+    else commit()
+  }, 'primary')
+  confirm.disabled = fields.some(f => f.selectedIndex < 0)
   confirm.id = 'confirm'
   for (const field of fields) field.onchange = () => {
     for (const radio of list.querySelectorAll('input')) radio.checked = false
@@ -175,7 +199,7 @@ export function keyView(page: Page, files: Files, dispatch: Dispatch): HTMLEleme
   }
   if (!choices.length) list.append(el('p', 'warning', 'No shared ID evidence. Choose both columns manually.'))
   else if (!choices[0].score.unique) list.append(el('p', 'warning', 'Shared IDs repeat. No one-to-one pairs were found.'))
-  return el('div', '', heading('Confirm matching columns', 'Which columns identify the same record in both files? Check a known pair against another field before you confirm.'),
-    el('div', 'key-grid', list, el('div', 'panel stack', el('h2', '', 'Choose columns manually'), ...selects,
-      el('p', 'muted', 'Choose a suggestion or set both columns manually. Even perfect overlap can identify the wrong records.'), confirm)))
+  return el('div', '', heading('Confirm matching columns', 'Which columns identify the same record in both files? Check a known record against another field. Even perfect overlap can be misleading.'),
+    el('div', 'key-grid', list, el('div', 'panel stack', el('h2', '', 'Choose columns manually'), ...selects, compareHeaders(page, labels),
+      el('p', 'muted', goals[page.goal!].role + ' A missing partner leaves a blank. Repeats, collisions and excluded IDs are held for review.'), confirm)))
 }

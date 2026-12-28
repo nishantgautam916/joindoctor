@@ -8,7 +8,8 @@ import type { Action, Page, Slice } from '../src/protocol'
 async function start(left: string, right: string) {
   const session = new Session()
   let revision = 0
-  const send = async (action: Action) => (await session.handle({ revision: ++revision, action })).data
+  await session.handle({ state: 0, revision: ++revision, action: { kind: 'goal', goal: 'matched' } })
+  const send = async (action: Action) => (await session.handle({ state: session.state, revision: ++revision, action })).data
   const csv = (values: string) => new TextEncoder().encode('ID\n' + values).buffer
   await send({ kind: 'open', side: 'L', format: 'csv', bytes: csv(left), source: { name: 'main.csv' } })
   await send({ kind: 'open', side: 'R', format: 'csv', bytes: csv(right), source: { name: 'lookup.csv' } })
@@ -29,6 +30,7 @@ test('a failed accounting check blocks both downloads until the session is reset
 test('merged and audit downloads reject drafts, stale revisions and invalid requests without changing Undo', async () => {
   const { send } = await start('07\n7\n003\nX', '7\n3\nX')
   const request = { kind:'export', book:'merged', format:'allMain' } as const
+  await send({kind:'goal', goal:'allMain'})
   const base = await send(request)
   expect(base).toBeInstanceOf(Uint8Array)
   const preview = () => send({ kind:'simulate', policy: { ...defaults, enabled:['J07'] } }) as Promise<Page>
@@ -46,7 +48,7 @@ test('merged and audit downloads reject drafts, stale revisions and invalid requ
   await send({ kind:'undo' })
   expect(await send(request)).toEqual(base)
   const fresh = new Session()
-  expect((await fresh.handle({ revision:0, action:request })).data).toMatchObject({ failure:{code:'stale'} })
+  expect((await fresh.handle({ state: fresh.state, revision:0, action:request })).data).toMatchObject({ failure:{code:'stale'} })
 })
 
 test('an oversized audit field leaves the merge and approved state available', async () => {
@@ -147,4 +149,21 @@ test('a rejected replacement clears just that side and cannot reuse a stale conf
   expect(input.previews.R?.count).toBe(1)
   expect(await send({ kind: 'rank' })).toHaveProperty('failure')
   expect(await send({ kind: 'export', book: 'audit' })).toHaveProperty('failure')
+})
+
+test('goal changes preserve approved pairs but invalidate output, pages and dirty edits', async () => {
+  const { send } = await start('A ', 'A')
+  const draft = await send({kind:'simulate', policy:{...defaults, enabled:['J02']}}) as Page
+  expect(await send({kind:'goal',goal:'audit'})).toHaveProperty('failure')
+  await send({kind:'apply', preview:draft.report!.preview!, acknowledgeLoss:false})
+  expect(await send({kind:'goal',goal:'audit'})).toMatchObject({report:{canUndo:true,current:{cleaned:[1,1]}}})
+  expect(await send({kind:'export',book:'merged',format:'matched'})).toHaveProperty('failure')
+  await send({kind:'dirty'})
+  expect(await send({kind:'export',book:'audit'})).toHaveProperty('failure')
+  expect(await send({kind:'page',filter:'all',offset:0})).toHaveProperty('failure')
+  await send({kind:'discard'})
+  expect(await send({kind:'undo'})).toMatchObject({report:{current:{cleaned:[0,0]}}})
+  const s = new Session()
+  await s.handle({revision:1,state:0,action:{kind:'goal',goal:'matched'}})
+  expect((await s.handle({revision:2,state:0,action:{kind:'goal',goal:'audit'}})).data).toHaveProperty('failure')
 })

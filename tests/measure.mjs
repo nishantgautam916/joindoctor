@@ -16,8 +16,9 @@ try {
   const input = new TextEncoder().encode('ID\n' + ids.join('\n'))
   const session = new Session()
   let revision = 0
+  await session.handle({ state: 0, revision: ++revision, action: { kind: 'goal', goal: 'matched' } })
   const send = async action => {
-    const { data } = await session.handle({ action, revision: ++revision })
+    const { data } = await session.handle({ state: session.state, action, revision: ++revision })
     assert.ok(!data.failure && !data.error)
     return data
   }

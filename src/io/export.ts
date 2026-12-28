@@ -4,7 +4,8 @@ import { cellText, type Key, type RowId } from '../engine/model'
 import { outcomes, visitFindings, type Run } from '../engine/report'
 import { basename, explain, factText, findingName, findingReason, observed, outcomeName, policyText,
   possible, presentation, ruleName, sideOf, slots, tabName, type Presentation, type Sources } from '../labels'
-import type { Download } from '../protocol'
+import { goals, type Goal } from '../goals'
+import type { Download, Sample } from '../protocol'
 import { writeSheets, type Field, type Grid, type Sheet } from './output'
 
 const why = ['Why it was not merged', 'What to do next', 'Affected file']
@@ -22,6 +23,7 @@ function summary(run: Run, sources: Sources, text: Presentation, output: Project
   const heading = (...titles: string[]) => headings.add(grid.push(titles))
   grid.push([audit ? 'JoinDoctor · Audit report' : 'JoinDoctor · Merged workbook',
     sources.every(s => s.sample) ? 'Sample data' : 'Private data'])
+  grid.push(['Goal', goals[audit ? 'audit' : download.format].title])
   grid.push(['Approved pairs', approved.pairs.length])
   for (const i of slots) grid.push(['Outside the merge · ' + text.full[i], tables[i].rows.length - approved.pairs.length])
   grid.push(['Every source row accounted for'])
@@ -29,7 +31,7 @@ function summary(run: Run, sources: Sources, text: Presentation, output: Project
   grid.push(['Summary', 'Source files, settings, row counts and original column names.'])
   if (audit) {
     grid.push(['Matched', 'Confirmed pairs in main file order.'])
-    for (const i of slots) grid.push([tabs[i], 'Every row from ' + text.full[i] + ' with its comparison and outcome.'])
+    for (const i of slots) grid.push([tabs[i], 'Filter Outcome for unmatched rows. Every row from ' + text.full[i] + ' with its comparison and outcome.'])
     grid.push(['Findings', 'Observed problems and possible changes. See Reference code for each finding.'])
   } else {
     grid.push(['Merged', all ? 'Keep all main-file rows. Blank lookup fields mean no confirmed partner when Status gives a reason.'
@@ -160,6 +162,13 @@ function findings(run: Run, text: Presentation, notes: Map<RowId, string>) {
     'Avoided exact pairs', 'Rules and placeholders', 'Recovered pairs across all rows', 'At-risk pairs across all rows',
     ...slots.map(i => reference(text, i) + 's'), 'Reference code'],
   [40, 36, 60, 54, 18, 18, 20, 20, 16, 60, 18, 18, 40, 40, 16], grid.length, i => grid[i])
+}
+
+export function sample(run: Run, text: Presentation, goal: Goal): Sample {
+  const output = projectMerge(run, goal === 'audit' ? 'matched' : goal)
+  const sheet = goal === 'audit' ? exceptions(output, text) : paired(output, text, { book: 'merged', format: goal })
+  return { title: goal === 'audit' ? 'Rows without a partner' : sheet.name, count: sheet.length - 1,
+    headers: sheet.row(0).map(String), rows: Array.from({length: Math.min(5, sheet.length - 1)}, (_,i) => sheet.row(i+1).map(String)) }
 }
 
 export function workbook(run: Run, sources: Sources, download: Download): Uint8Array {

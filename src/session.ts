@@ -1,3 +1,4 @@
+import { goals, type Goal } from './goals'
 import { basename, presentation, type SourceInfo, type Sources } from './labels'
 import { AccountingError, assertAccounted, baseline, evaluate, requireValid } from './engine/match'
 import type { Impact, Policy, Ranking, Side, Tables } from './engine/model'
@@ -19,6 +20,11 @@ type Source = { info: SourceInfo, bytes: ArrayBuffer, format: Format, input?: In
 export class Session {
   private sources: Partial<Record<Side, Source>> = {}
   private revision = 0
+  private version = 0
+  get state() { return this.version }
+  private goal?: Goal
+  private selecting = false
+  private dirty = false
   private failedCheck = false
   private ranking?: Ranking
   private run?: Run
@@ -28,6 +34,7 @@ export class Session {
   private last?: Report
 
   private clear() {
+    this.selecting = this.dirty = false
     this.run = this.draft = this.preview = this.last = undefined
     this.history = []
   }
@@ -62,7 +69,7 @@ export class Session {
   }
 
   private show(): Page {
-    this.last = report(this.run!, presentation(this.names(), this.run!.tables, this.run!.columns), !!this.history.length, this.draft, this.preview)
+    this.last = report(this.run!, presentation(this.names(), this.run!.tables, this.run!.columns), !!this.history.length, this.goal!, this.draft, this.preview)
     return { view: this.draft ? 'preview' : 'report', previews: this.previews(), report: this.last }
   }
 
@@ -79,6 +86,20 @@ export class Session {
   }
 
   private async execute(action: Action): Promise<Reply['data']> {
+    const stale = () => new InputError({ code: 'stale' })
+    if ((this.preview || this.dirty) && !['simulate','apply','discard','page','dirty'].includes(action.kind)) throw stale()
+    if (this.dirty && (action.kind === 'apply' || action.kind === 'page')) throw stale()
+    if (action.kind === 'goal') {
+      if (!Object.hasOwn(goals, action.goal)) throw stale()
+      this.goal = action.goal
+      if (this.run) {
+        this.selecting = false
+        return this.show()
+      }
+      return this.ranking ? { view: 'keys', previews: this.previews(), choices: this.choices() }
+        : { view: 'input', previews: this.previews() }
+    }
+    if (!this.goal || ('side' in action && action.side !== 'L' && action.side !== 'R')) throw stale()
     if (action.kind === 'open' || action.kind === 'select' || action.kind === 'input' || action.kind === 'reject') {
       this.clear()
       this.ranking = undefined
@@ -93,56 +114,86 @@ export class Session {
       return this.load(action.side, action.kind === 'select' ? action.selection : undefined)
     }
     if (action.kind === 'rank') {
-      this.clear()
-      return { view: 'keys', previews: this.previews(), choices: this.choices() }
+      if (!this.sources.L?.input || !this.sources.R?.input) throw stale()
+      this.selecting = true
+      return { view: 'keys', previews: this.previews(), previous: this.run?.columns, choices: this.choices() }
     }
     if (action.kind === 'confirm') {
-      this.clear()
       const tables = this.tables(), columns = action.columns
-      requireValid(this.ranking && columns.every((c, i) => Number.isInteger(c) && c >= 0 && c < tables[i].names.length))
+      requireValid(this.ranking && Array.isArray(columns) && columns.length === 2 && columns.every((c, i) => Number.isInteger(c) && c >= 0 && c < tables[i].names.length))
+      if (!this.selecting) throw stale()
+      if (this.run && columns.every((c,i) => c === this.run!.columns[i])) {
+        this.selecting = false
+        return this.show()
+      }
+      if (this.run && action.restart !== true) throw stale()
+      this.clear()
       const b = baseline(tables, columns)
       this.run = { tables, columns, ranking: this.ranking, baseline: b, approved: b }
       return this.show()
     }
     const run = this.run
-    requireValid(run)
-    if (action.kind === 'page') return page(run, this.last!.text, this.draft, this.last!.summaries, action.filter, action.offset)
+    if (this.selecting || !run) throw stale()
+    if (action.kind === 'dirty') {
+      this.dirty = true
+      return { dirty: true }
+    }
+    if (action.kind === 'page') {
+      const { filter, offset } = action
+      if (!Number.isInteger(offset) || offset < 0 || offset % 50 ||
+        !(typeof filter === 'number' ? Number.isInteger(filter) && this.last!.summaries[filter] :
+          ['all','exact','cleaned','excluded','ambiguous','leftOnly','rightOnly'].includes(filter) ||
+          this.draft && ['switches','kept','atRisk','recovered','unresolved'].includes(filter))) throw stale()
+      const slice = page(run, this.last!.text, this.draft, this.last!.summaries, filter, offset)
+      if (offset && offset >= slice.count) throw stale()
+      return slice
+    }
     if (action.kind === 'export') {
       if (this.draft || this.preview) throw new InputError({ code: 'stale' })
-      if (action.book !== 'audit' && (action.book !== 'merged' || !['matched', 'allMain'].includes(action.format))) {
+      if (action.book !== 'audit' && (action.book !== 'merged' || this.goal === 'audit' || action.format !== this.goal)) {
         throw new InputError({ code: 'output' })
       }
       return workbook(run, this.names(), action)
     }
     if (action.kind === 'simulate') {
+      if (!Array.isArray(action.policy?.enabled) || action.policy.enabled.some(r => !rules.includes(r)) ||
+        new Set(action.policy.enabled).size !== action.policy.enabled.length ||
+        !Array.isArray(action.policy.placeholders) || action.policy.placeholders.some(v => typeof v !== 'string' || /[\r\n]/.test(v))) throw stale()
+      this.dirty = false
       this.draft = undefined
       this.preview = this.revision
       const enabled = rules.filter(r => action.policy.enabled.includes(r))
       this.draft = propose(run, { enabled, placeholders: action.policy.placeholders })
       return this.show()
     }
-    if (action.kind === 'apply') this.promote(action.preview, action.acknowledgeLoss)
+    if (action.kind === 'apply') this.promote(action.preview, action.acknowledgeLoss === true)
     else if (action.kind === 'undo') {
       requireValid(!this.draft && !this.preview && this.history.length)
       const previous = this.history[this.history.length - 1]
       run.approved = evaluate(run.tables, run.columns, run.baseline, previous)
       this.history.pop()
     } else requireValid(action.kind === 'discard')
+    this.dirty = false
     this.draft = this.preview = undefined
     return this.show()
   }
 
-  async handle({ revision, action }: RequestData): Promise<Reply> {
-    if (revision !== this.revision + 1) return { revision, data: { failure: { code: 'stale' } } }
+  async handle({ revision, action, state }: RequestData): Promise<Reply> {
+    const reply = (data: Reply['data']) => ({ revision, state: this.version, data })
+    if (revision !== this.revision + 1) return reply({ failure: { code: 'stale' } })
     this.revision = revision
-    if (this.failedCheck) return { revision, data: { failure: { code: 'check' } } }
+    if (this.failedCheck) return reply({ failure: { code: 'check' } })
+    if (state !== this.version) return reply({ failure: { code: 'stale' } })
     try {
-      return { revision, data: await this.execute(action) }
+      const data = await this.execute(action)
+      if ('view' in data) data.goal = this.goal
+      if ('view' in data || 'dirty' in data) this.version = revision
+      return reply(data)
     } catch (error) {
       if (error instanceof AccountingError) this.failedCheck = true
       const failure = error instanceof InputError ? error.detail :
         { code: action.kind === 'export' && !this.failedCheck ? 'output' : 'check' }
-      return { revision, data: { failure } }
+      return reply({ failure })
     }
   }
 }
