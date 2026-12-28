@@ -57,5 +57,6 @@ For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, 
 ## Definition of done
 
 - Record the stage result, checks, limitations and unrun work honestly.
+- Use repository-relative links in session summaries and evidence files. Never include the absolute home directory path or user folder name. Check links and scan for both before committing.
 - For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
 - Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
