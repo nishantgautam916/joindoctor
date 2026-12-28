@@ -16,6 +16,8 @@ import { reportView, showSlice } from './view/report'
 
 declare const __SAMPLES__: Record<Side, string>
 let state = 0
+let markingDirty = false
+let queued: (() => void) | undefined
 let loadingSamples = false
 let attempted = ''
 let activeAction: Action | undefined
@@ -75,8 +77,14 @@ function pending(active: boolean, message: string) {
 
 function dispatch(action: Action, trigger?: HTMLElement) {
   if (busy) return
+  // A list edit needs a worker acknowledgement without moving focus out of the textarea.
+  if (markingDirty) {
+    queued ??= () => dispatch(action,trigger)
+    return
+  }
   if (action.kind === 'dirty') {
-    try { worker.postMessage({ state, revision: ++revision, action }); state = revision }
+    markingDirty = true
+    try { worker.postMessage({ state, revision: ++revision, action }) }
     catch { stopped() }
     return
   }
@@ -148,9 +156,10 @@ function navigate(action: Action) {
 let afterDiscard: (() => void) | undefined
 
 function chooseGoal() {
-  const saved = [root, context, byId('steps'), alert].map(node => Array.from(node.childNodes))
+  const regions = [root, context, byId('steps'), byId('current-step'), alert]
+  const saved = regions.map(node => Array.from(node.childNodes))
   const keep = () => {
-    ;[root, context, byId('steps'), alert].forEach((node,i) => node.replaceChildren(...saved[i]))
+    regions.forEach((node,i) => node.replaceChildren(...saved[i]))
     byId('change-goal')?.focus()
   }
   const choose = (goal: Goal) => {
@@ -204,7 +213,7 @@ function render(next: Page, downloading = false) {
     if (group?.column !== undefined) context.append(button('Change amount column', () => navigate({ kind: 'rank' }), 'plain'))
     if (report || group) context.append(button('Change matching columns', () => navigate({ kind: 'rank' }), 'plain'))
     if (report && page.goal === 'lookup') context.append(button('Change columns to bring over', () => navigate({kind:'rank'}), 'plain'))
-    if (report) context.append(el('small', '', 'Changing tables or matching columns clears your approvals.'))
+    if (report || group) context.append(el('small', '', 'Changing tables or matching columns clears your approvals.'))
   }
   const content = view === 'input' ? inputView(page, files, dispatch, choose, () => loadSample('L'))
     : view === 'keys' ? keyView(page, files, dispatch)
@@ -213,7 +222,7 @@ function render(next: Page, downloading = false) {
         : reportView(report!, dispatch, () => render(page, true))
   root.replaceChildren(content)
   const restore = focusId && document.getElementById(focusId)
-  if (previousView === view && restore && rules.includes(focusId as Rule) && (report ?? group)?.draft) restore.focus()
+  if (previousView !== 'keys' && restore && rules.includes(focusId as Rule) && (report ?? group)?.draft) restore.focus()
   else root.querySelector('h1')?.focus()
   if (page.error) error(page.error, page.error.side)
   else if (group) status.textContent = group.shown.shared + ' shared IDs.' + (group.column === undefined ? '' : ' ' + group.shown.withheld + ' totals withheld.')
@@ -290,6 +299,8 @@ function clear() {
   attempted = ''
   activeAction = undefined
   page = { view: 'input', previews: {} }
+  markingDirty = false
+  queued = undefined
   state = revision = 0
   afterDiscard = undefined
   opener = undefined
@@ -316,6 +327,14 @@ function start() {
   worker.onmessage = (event: MessageEvent<Reply | { ready: true }>) => {
     if (active !== worker) return
     if ('ready' in event.data) { pending(false, ''); render(page) }
+    else if (markingDirty && event.data.revision === revision) {
+      if (!('dirty' in event.data.data)) return stopped()
+      state = event.data.state
+      markingDirty = false
+      const next = queued
+      queued = undefined
+      next?.()
+    }
     else if (busy && activeAction && event.data.revision === revision) receive(event.data)
   }
   worker.onmessageerror = () => { if (active === worker) stopped() }

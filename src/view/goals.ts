@@ -21,8 +21,8 @@ function diagram(key: Goal | 'merge') {
     part.textContent = text
     svg.append(part)
   }
-  const result = {audit:['B!','C!'],merge:['A8','B ',' C'],matched:['A8'],allMain:['A8','B '],
-    allLookup:['A8',' C'],full:['A8','B ',' C'],lookup:['AW'],totals:['A20']}[key]
+  const result = {audit:['B!','C!'],merge:['AA8','B  ',' C4'],matched:['AA8'],allMain:['AA8','B  '],
+    allLookup:['AA8',' C4'],full:['AA8','B  ',' C4'],lookup:['AW'],totals:['A20']}[key]
   const grid = (x:number,rows:string[],out=false) => {
     const y = (56-rows.length*16)/2, color = out ? '#006858' : '#064ED6'
     rows.forEach((row,i) => [...row].forEach((v,j) => {

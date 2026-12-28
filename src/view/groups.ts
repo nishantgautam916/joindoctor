@@ -56,9 +56,9 @@ export function groupView(data:GroupReport,dispatch:Dispatch,downloading:boolean
     'Matching '+t.selected.join(' with ')+(data.column === undefined ? ' · Count rows only' : ' · Amount column · '+t.headings[1][data.column]))
   const stats = el('section','snapshot',count ? figures([[s.shared,'Shared IDs'],[s.dispositions.Counted,'Rows counted'],[s.repeated,'Repeated main rows']]) : figures([[s.shared,'Shared IDs'],[s.dispositions.Added,'Lookup rows added'],[s.withheld,'Withheld totals']]),el('h2','',s.shared+' shared IDs'+(changes?' · Preview only':'')),
     el('p','muted',data.baseline.shared+' original · '+data.current.shared+' approved · '+policyText(data.approved)),
-    !count && el('p','lead',s.dispositions.Added+' rows added · '+s.dispositions['Blank amount']+' blank amounts · '+s.withheld+' totals withheld'),
+    !count && el('p','lead',s.dispositions['Blank amount']+' blank amounts · '+s.dispositions['Invalid amount']+' invalid amounts · '+s.dispositions['Held with group']+' rows held with their group'),
     !!s.withheld && el('p','warning','Some totals are missing. Check Lookup rows before using these results.'),
-    !count && !!s.shared && !s.usable && el('p','warning','No totals could be calculated. Change amount column to check another field.'),
+    !count && !!s.shared && !s.usable && el('p','warning','No totals could be calculated. Use Change amount column or choose Count rows only under Change calculation.'),
     el('p',s.repeated ? 'warning':'muted',s.repeated+' repeated main rows. Shared '+(count?'count':'total')+' · do not add these rows together. Use By ID once per shared ID.'),
     ...slots.map(i => {
       const c = s.counts[i]
@@ -71,7 +71,8 @@ export function groupView(data:GroupReport,dispatch:Dispatch,downloading:boolean
     save.id = count ? 'counts' : 'totals'
     const sizes = s.counts.map(c=>c.alone+c.excluded+c.shared+c.collision)
     return el('div','stack',intro,stats,el('p','lead','Main result · '+sizes[0]+' rows | By ID · '+s.shared+' rows | Lookup rows · '+sizes[1]+' rows'),
-      el('details','',el('summary','','Output columns'),...data.headers.map(h=>el('p','',h))),
+      el('details','',el('summary','','Output columns'),...data.sheets.map(s=>el('section','',
+        el('h3','',s.name),...s.headers.map(h=>el('p','',h))))),
       el('p','','This workbook contains file names and original data. Save it somewhere private.'),el('div','actions',save,button('Back to review',toggle)))
   }
   const next = button('Continue to download',toggle,'primary'), undo = button('Undo',()=>dispatch({kind:'undo'}))

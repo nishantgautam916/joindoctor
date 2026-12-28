@@ -27,8 +27,11 @@ export function groupPage(run: GroupRun,t: Presentation,draft: GroupImpact | und
   const destination = (r:RecordResult) => {
     const s = r.shared
     if (!s) return '—'
+    const opposite = r.row.id[0] === 'L' ? s.group.right : s.group.left
+    const examples = opposite.slice(0,5).map(id=>reference(id,t)).join(', ')
     return reference(s.group.left[0],t) + ' · ' + s.group.left.length + ' main / ' + s.group.right.length +
-      ' lookup · ' + s.status + (run.column === undefined ? '' : ' · '+(s.total ?? '—')) + (r.disposition ? ' · ' + r.disposition : '')
+      ' lookup · ' + s.status + (run.column === undefined ? '' : ' · '+(s.total ?? '—')) + (r.disposition ? ' · ' + r.disposition : '') +
+      '\nOpposite records · ' + examples + (opposite.length > 5 ? ' …' : '')
   }
   for (const [slot,records] of snapshot.rows.entries()) for (const [i,r] of records.entries()) {
     const id = r.row.id, old = run.approved.rows[slot][i]
@@ -36,8 +39,13 @@ export function groupPage(run: GroupRun,t: Presentation,draft: GroupImpact | und
       (filter === 'switches' && draft?.switches.has(id)) || draft?.changes.get(id) === filter)) continue
     if (count++ < offset || rows.length === 50) continue
     const p = r.projection
+    const reason = r.exception?.reason
+    const code = reason && ({blank:'J05',placeholder:'J06',exponent:'J17',collision:'J16'} as Record<string,string>)[reason]
+    const description = describe(r,t)
+    if (draft && reason === 'collision') description[1] = 'These changes would make different IDs look the same within a file.'
+    const evidence = description.filter(Boolean).join(' · ') + (code ? ' ('+code+')' : '')
     rows.push([reference(id,t),cellText(p.original),destination(old),...(draft ? [destination(r),draft.changes.get(id)!] : []),
-      p.excluded ? 'Excluded' : keyText(p.key),describe(r,t).filter(Boolean).join(' · '),
+      p.excluded ? 'Excluded' : keyText(p.key),evidence,
       p.steps.map(s=>ruleName(s.rule)+' '+keyText(s.before)+' → '+keyText(s.after)).join('\n'),
       r.row.cells.map(cellText).join(' · ')])
   }
@@ -55,6 +63,7 @@ export function groupReport(run:GroupRun,text:Presentation,canUndo:boolean,draft
     changes?.counts.unresolved.some(Boolean) ? 'unresolved' : 'kept'
   return {text,canUndo,columns:run.columns,column:run.column,approved:run.approved.policy,draft:draft?.proposed.policy,preview,
     baseline:metrics(run.baseline),current:metrics(run.approved),shown:metrics(snapshot),changes,
+    sheets:groupSheets(run,text,snapshot).map(s=>({name:s.name,headers:s.row(0).map(String)})),
     initial:draft && groupPage(run,text,draft,filter,0), headers:sheet.row(0).map(String),
     rows:Array.from({length:Math.min(5,sheet.length-1)},(_,i)=>sheet.row(i+1).map(String))}
 }

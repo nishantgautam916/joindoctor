@@ -56,7 +56,7 @@ function source(side: Side, files: Files, page: Page, dispatch: Dispatch, choose
   const menu = format === 'csv'
     ? select('Delimiter in ' + compact, ['Comma', 'Semicolon', 'Tab'], delimiters.indexOf(selection.delimiter ?? ','))
     : sheets.length > 1
-      ? select('Sheet inside this Excel file', sheets.map(display), Math.max(0, sheets.indexOf(selection.sheet ?? '')))
+      ? select('Sheet inside this Excel file · ' + compact, sheets.map(display), Math.max(0, sheets.indexOf(selection.sheet ?? '')))
       : el('div', 'control', 'Sheet inside this Excel file', el('strong', '', sheets.length ? display(sheets[0]) : 'Unavailable'))
   const field = menu.querySelector('select')
   if (field) {
@@ -67,7 +67,7 @@ function source(side: Side, files: Files, page: Page, dispatch: Dispatch, choose
   header.id = 'header' + side
   header.type = 'number'
   header.min = '1'
-  header.value = String(selection.header)
+  header.value = Number.isFinite(selection.header) ? String(selection.header) : ''
   header.required = true
   const read = () => ({ header: header.valueAsNumber, ...(format === 'csv'
     ? { delimiter: delimiters[field!.selectedIndex] } : { sheet: sheets[field?.selectedIndex ?? 0] }) })

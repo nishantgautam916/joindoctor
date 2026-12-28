@@ -167,3 +167,47 @@ test('goal changes preserve approved pairs but invalidate output, pages and dirt
   await s.handle({revision:1,state:0,action:{kind:'goal',goal:'matched'}})
   expect((await s.handle({revision:2,state:0,action:{kind:'goal',goal:'audit'}})).data).toHaveProperty('failure')
 })
+
+test('all goal transitions retain zero, one or both inputs and separate approval histories', async () => {
+  const goals = ['audit','matched','allMain','allLookup','full','lookup','totals'] as const
+  for (const goal of goals) for (const next of goals) {
+    const s = new Session()
+    let revision = 0
+    const send = async (action:Action) => (await s.handle({state:s.state,revision:++revision,action})).data
+    await send({kind:'goal',goal})
+    expect((await send({kind:'goal',goal:next}) as Page).previews.L).toBeUndefined()
+    const open = (side:'L'|'R')=>send({kind:'open',side,source:{name:'test.csv'},format:'csv',
+      bytes:new TextEncoder().encode('ID,Value\n'+(side==='L'?'A ':'A')+',12').buffer})
+    await open('L')
+    expect(await send({kind:'goal',goal})).toMatchObject({previews:{L:{count:1}}})
+    await open('R')
+    expect(await send({kind:'goal',goal:next})).toMatchObject({view:'input',previews:{L:{count:1},R:{count:1}}})
+    await send({kind:'goal',goal})
+    await send({kind:'rank'})
+    if (goal === 'totals') await send({kind:'profile',column:1})
+    await send({kind:'confirm',columns:[0,0],amount:goal === 'totals' ? 1 : undefined,
+      selection:goal === 'lookup' ? {fields:[1],missing:'x'} : undefined})
+    const draft = await send({kind:'simulate',policy:{...defaults,enabled:['J02']}}) as Page
+    const preview = (draft.group ?? draft.report)!.preview!
+    await send({kind:'apply',preview,acknowledgeLoss:false})
+    const state = s.state
+    const changed = await send({kind:'goal',goal:next,restart:true}) as Page
+    expect(changed.goal).toBe(next)
+    expect((await s.handle({state,revision:++revision,action:{kind:'export',book:'audit'}})).data).toHaveProperty('failure')
+    if ((goal==='totals') !== (next==='totals')) {
+      expect(changed).toMatchObject({view:'keys',previous:[0,0]})
+      expect(await send({kind:'export',book:'audit'})).toHaveProperty('failure')
+    } else if (next==='lookup') {
+      expect(changed.view).toBe('keys')
+      expect(await send({kind:'confirm',columns:[0,0],selection:{fields:[0],missing:''}})).toMatchObject({report:{canUndo:true}})
+    } else expect((changed.group ?? changed.report)?.canUndo).toBe(true)
+  }
+},30000)
+
+test('mismatched output options and malformed replacements cannot recover prior files', async () => {
+  const {send} = await start('a','a')
+  expect(await send({kind:'export',book:'audit',format:'full'} as Action)).toHaveProperty('failure')
+  expect(await send({kind:'export',book:'merged',format:'full'})).toHaveProperty('failure')
+  expect(await send({kind:'open',format:'csv',bytes:new ArrayBuffer(1),side:'R'} as Action)).toMatchObject({error:{side:'R'}})
+  expect(await send({kind:'rank'})).toHaveProperty('failure')
+})

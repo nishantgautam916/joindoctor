@@ -50,7 +50,9 @@ export function groupSheets(run: GroupRun, t: Presentation, snapshot = run.appro
     [22,32,32,22,52,52,52,20,...numeric(24),18,...numeric(18),...t.headings[0].map(()=>32)], main.length,i => {
       const r = main[i], s = r.shared
       const zero = r.bucket === 'alone' ? 0 : ''
-      const row = [record(r,0,i),source(r),approved(r),s?.ref ?? '',...describe(r,t).slice(0,3),
+      const [status,why,action,affected] = describe(r,t)
+      const reason = r.bucket === 'collision' ? why+' Affected file · '+affected : why
+      const row = [record(r,0,i),source(r),approved(r),s?.ref ?? '',status,reason,action,
         s?.group.left.length ?? '',...numeric(s?.total ?? zero),s?.group.right.length ?? zero,...numeric(s?.added ?? zero),...r.row.cells.map(cellText)]
       if (count) requireValid(row[3] === (s?.ref ?? '') && row[8] === (s?.group.right.length ?? zero) &&
         r.row.cells.every((c,j) => row[9+j] === cellText(c)))
@@ -104,7 +106,7 @@ function cover(run: GroupRun, sources: Sources, t: Presentation): Sheet {
   heading('Sheet','What it contains')
   grid.push(['Summary','Sources, approved policies and all original headings including omitted fields.'],
     ['Main result','One row per main record. Group refers to the first main source record on By ID.'],
-    ['By ID',count ? 'Rows matched counts each shared lookup record once.' : 'Each shared ID once, including withheld groups. Sum this column only after checking withheld totals.'],
+    ['By ID',count ? 'Use Rows matched to count each shared lookup record once.' : 'Each shared ID once, including withheld groups. Sum this column only after checking withheld totals.'],
     ['Lookup rows','Every lookup row once. Filter Disposition to inspect each contribution.'],
     ['Zeros and blanks',count ? 'No matching rows means zero. Excluded IDs and collisions stay blank.' : 'No matching rows means zero. Excluded and blocked IDs have blank results. A shared group can have no usable amounts.'],
     ['References','CSV logical records or Excel worksheet rows including headers and preamble.'],
@@ -119,7 +121,8 @@ function cover(run: GroupRun, sources: Sources, t: Presentation): Sheet {
   for (const [name,s] of [['Baseline',run.baseline],['Approved',approved]] as const) {
     sections.add(grid.push([name+' result']))
     grid.push([name+' policy',policyText(s.policy)],[name+' shared IDs',s.groups.length])
-    for (const key of ['excluded','collision','alone','shared'] as const) grid.push([key,...s.counts.map(c=>c[key])])
+    const buckets = {excluded:'Excluded IDs',collision:'Blocked by collision',alone:'No eligible counterpart',shared:'Shared rows'}
+    for (const key of ['excluded','collision','alone','shared'] as const) grid.push([buckets[key],...s.counts.map(c=>c[key])])
     grid.push(['Accounted rows',...s.counts.map(c=>c.shared+c.alone+c.excluded+c.collision)])
     for (const [label,n] of Object.entries(s.dispositions)) if ((label === 'Counted') === count) grid.push([label,'',n])
   }

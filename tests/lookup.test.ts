@@ -64,3 +64,21 @@ test('lookup field changes require confirmation, retain pair Undo and invalidate
   expect(await send({kind:'export',book:'lookup'})).toHaveProperty('failure')
   expect(await send({kind:'undo'})).toMatchObject({report:{canUndo:false}})
 })
+
+test('reversing the files reverses field ownership and amplified missing text respects the workbook budget', () => {
+  const data = tables([['a','original'],['b','main']], [['a','other'],['c','lookup']])
+  for (const reverse of [true,false]) {
+    const source = reverse ? tables([['a','other'],['c','lookup']],[['a','original'],['b','main']]) : data
+    const columns = [0,0] as const
+    const base = baseline(source,columns)
+    const run = {tables:source,columns,approved:base,baseline:base,ranking:suggest(source)}
+    const sheet = XLSX.read(lookupWorkbook(run,sources,{fields:[1],missing:'_x0041_'})).Sheets['Lookup result']
+    expect(rowsOf(sheet).slice(1).map(r=>r.slice(-2))).toEqual(reverse ?
+      [['other','original'],['lookup','_x0041_']] : [['original','other'],['main','_x0041_']])
+  }
+  const wide = tables(Array.from({length:1000},(_,i)=>'main'+i),['absent'])
+  const columns = [0,0] as const
+  const base = baseline(wide,columns)
+  expect(()=>lookupWorkbook({tables:wide,columns,baseline:base,approved:base,ranking:suggest(wide)},sources,
+    {fields:[0],missing:'x'.repeat(32767)})).toThrow('output')
+})

@@ -104,6 +104,12 @@ export class Session {
 
   private async execute(action: Action): Promise<Reply['data']> {
     const stale = () => new InputError({ code: 'stale' })
+    if (!action || typeof action !== 'object' || typeof action.kind !== 'string') throw stale()
+    if (action.kind === 'apply' && typeof action.acknowledgeLoss !== 'boolean') throw stale()
+    if (action.kind === 'export') {
+      const keys = action.book === 'merged' ? ['kind','book','format'] : ['kind','book']
+      if (Object.keys(action).some(k => !keys.includes(k))) throw stale()
+    }
     if ((this.preview || this.dirty) && !['simulate','apply','discard','page','groupPage','dirty'].includes(action.kind)) throw stale()
     if (this.dirty && (action.kind === 'apply' || action.kind === 'groupPage' || action.kind === 'page')) throw stale()
     if (action.kind === 'goal') {
@@ -141,9 +147,14 @@ export class Session {
         return { view: 'input', previews: this.previews(), error: { code: action.code, side: action.side } }
       }
       if (action.kind === 'input') return { view: 'input', previews: this.previews() }
-      if (action.kind === 'open') this.sources[action.side] = {
-        bytes: action.bytes, format: action.format, info: { ...action.source, name: basename(action.source.name) }
-      }
+      if (action.kind === 'open') {
+        delete this.sources[action.side]
+        if (!(action.bytes instanceof ArrayBuffer) || !action.source || typeof action.source.name !== 'string') {
+          return { view:'input',previews:this.previews(),error:{code:'invalid',side:action.side} }
+        }
+        this.sources[action.side] = { bytes: action.bytes, format: action.format,
+          info: { sample:action.source.sample === true, name: basename(action.source.name) } }
+      } else if (!this.sources[action.side] || !action.selection) throw stale()
       return this.load(action.side, action.kind === 'select' ? action.selection : undefined)
     }
     if (action.kind === 'rank') {
@@ -160,7 +171,7 @@ export class Session {
     }
     if (action.kind === 'confirm') {
       const tables = this.tables(), columns = action.columns
-      requireValid(this.ranking && Array.isArray(columns) && columns.length === 2 && columns.every((c, i) => Number.isInteger(c) && c >= 0 && c < tables[i].names.length))
+      requireValid(this.ranking && Array.isArray(columns) && columns.length === 2 && Array.from(columns).every((c, i) => Number.isInteger(c) && c >= 0 && c < tables[i].names.length))
       if (!this.selecting) throw stale()
       if (this.goal === 'totals') {
         const column = action.amount, checked = this.amount
@@ -202,9 +213,9 @@ export class Session {
       return { dirty: true }
     }
     if (action.kind === 'simulate') {
-      if (!Array.isArray(action.policy?.enabled) || action.policy.enabled.some(r => !rules.includes(r)) ||
+      if (!Array.isArray(action.policy?.enabled) || Array.from(action.policy.enabled).some(r => !rules.includes(r)) ||
         new Set(action.policy.enabled).size !== action.policy.enabled.length ||
-        !Array.isArray(action.policy.placeholders) || action.policy.placeholders.some(v => typeof v !== 'string' || /[\r\n]/.test(v))) throw stale()
+        !Array.isArray(action.policy.placeholders) || Array.from(action.policy.placeholders).some(v => typeof v !== 'string' || /[\r\n]/.test(v))) throw stale()
       this.dirty = false
       this.preview = this.revision
       const policy = { enabled:rules.filter(r => action.policy.enabled.includes(r)), placeholders:[...action.policy.placeholders] }
@@ -251,7 +262,7 @@ export class Session {
         if (this.goal !== 'lookup' || !this.selection) throw stale()
         return lookupWorkbook(run,this.names(),this.selection)
       }
-      if (action.book !== 'audit' && (action.book !== 'merged' || this.goal === 'audit' || action.format !== this.goal)) {
+      if (action.book !== 'audit' && (action.book !== 'merged' || this.goal === 'audit' || this.goal === 'lookup' || action.format !== this.goal)) {
         throw new InputError({ code: 'output' })
       }
       if (action.book === 'audit' || action.book === 'merged') return workbook(run, this.names(), action)
@@ -284,7 +295,7 @@ export class Session {
     } catch (error) {
       if (error instanceof AccountingError) this.failedCheck = true
       const failure = error instanceof InputError ? error.detail :
-        { code: action.kind === 'export' && !this.failedCheck ? 'output' : 'check' }
+        { code: action?.kind === 'export' && !this.failedCheck ? 'output' : 'check' }
       return reply({ failure })
     }
   }
