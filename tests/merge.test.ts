@@ -15,7 +15,7 @@ function run(data: Tables, policy: Policy = defaults) {
   return { tables: data, columns, baseline: base, approved: evaluate(data, columns, base, policy) }
 }
 
-test('both projections independently partition IDs for all 64 rule combinations and two lists', () => {
+test('all four projections independently partition IDs for all 64 rule combinations and two lists', () => {
   const data = tables([42, 'z\u200b', 'a\u00a0b', ' c', 'D', '007', '0', 'X', 'N', 'N', 'M', 'M', null],
     ['X', '0', '7', 'd', 'c', 'a b', 'z', '42', 'N', 'M', 'M', 'extra'])
   for (let mask = 0; mask < 64; mask++) for (const placeholders of [defaults.placeholders, []]) {
@@ -23,11 +23,16 @@ test('both projections independently partition IDs for all 64 rule combinations 
     const job = run(data, { enabled, placeholders })
     const expected = [2, 3, 4, 5, 6, 7, 8, 9].filter((n, i) =>
       n === 9 || (n === 8 ? !placeholders.length : mask & (1 << i)))
-    for (const format of ['matched', 'allMain'] as const) {
+    for (const format of ['matched', 'allMain', 'allLookup', 'full'] as const) {
       const { merged, exceptions } = projectMerge(job, format)
-      expect(merged.filter(r => r.lookup).map(r => [r.main.row.record, r.lookup!.row.record]))
-        .toEqual(expected.map(n => [n, 11 - n]))
-      expect(merged.map(r => r.main.row.record)).toEqual(format === 'matched' ? expected : data[0].rows.map(r => r.record))
+      const main = data[0].rows.map(r => r.record), lookup = data[1].rows.map(r => r.record)
+      const pairs = expected.map(n => [n, 11-n])
+      const order = format === 'matched' ? pairs :
+        format === 'allMain' ? main.map(n => [n, expected.includes(n) ? 11-n : undefined]) :
+        format === 'allLookup' ? lookup.map(n => [expected.includes(11-n) ? 11-n : undefined, n]) :
+        [...pairs, ...main.filter(n => !expected.includes(n)).map(n => [n,undefined]),
+          ...lookup.filter(n => !expected.includes(11-n)).map(n => [undefined,n])]
+      expect(merged.map(r => [r.main?.row.record,r.lookup?.row.record])).toEqual(order)
       expect(exceptions.map(e => e.row.id)).toEqual(data.flatMap((t, i) =>
         t.rows.filter(r => !expected.includes(i ? 11 - r.record : r.record)).map(r => r.id)))
     }
@@ -47,7 +52,7 @@ test('same-count loss replaces endpoints, and collision attribution follows the 
 
 test('unknown exclusions, forged sources, repeated, missing, reordered and switched endpoints fail closed', () => {
   const job = run(tables(['A','B','-','C'], ['B','A','Z']))
-  for (const format of ['matched', 'allMain'] as const) {
+  for (const format of ['matched', 'allMain', 'allLookup', 'full'] as const) {
     const broken = (edit: (p: Projection) => void) => {
       const p = projectMerge(job, format)
       edit(p)
@@ -56,7 +61,7 @@ test('unknown exclusions, forged sources, repeated, missing, reordered and switc
     broken(p => { p.merged.pop() })
     broken(p => { p.merged[0] = p.merged[1] })
     broken(p => { p.merged.reverse() })
-    broken(p => { p.merged[0].main = { ...p.merged[0].main, row: tables(['A'], []).at(0)!.rows[0] } })
+    broken(p => { p.merged[0].main = { ...p.merged[0].main!, row: tables(['A'], []).at(0)!.rows[0] } })
     broken(p => { [p.merged[0].lookup, p.merged[1].lookup] = [p.merged[1].lookup, p.merged[0].lookup] })
     broken(p => { p.exceptions[0] = p.exceptions[1] })
     broken(p => { p.exceptions[0].exception = { reason: 'boolean', affected: [0] } })
@@ -107,10 +112,19 @@ test('closed exception copy and affected file for each original record in both d
         return [files[slot], i + 2, ...copy]
       })
     })
-    for (const format of ['matched', 'allMain'] as const) {
+    for (const format of ['matched', 'allMain', 'allLookup', 'full'] as const) {
       const book = XLSX.read(workbook({ ...job, ranking: suggest(job.tables) }, { book: 'merged', format }))
       expect(rowsOf(book.Sheets['Not merged']).slice(1).map(r => [...r.slice(0, 2), ...r.slice(4, 7)]))
         .toEqual(exceptions)
+      if (format === 'allLookup' || format === 'full') {
+        const rows = rowsOf(book.Sheets.Merged).slice(1)
+        expect(rows.filter(r => !(r[0] && r[1])).map(r => [r[0] ? files[0] : files[1],r[0] || r[1],r[2]]))
+          .toEqual(exceptions.filter(r => format === 'full' || r[0] === files[1]).map(r => r.slice(0,3)))
+        for (const row of rows) {
+          if (!row[0]) expect(row.slice(3,3+job.tables[0].names.length).every(v => v === '')).toBe(true)
+          if (!row[1]) expect(row.slice(3+job.tables[0].names.length).every(v => v === '')).toBe(true)
+        }
+      }
       if (format === 'allMain') {
         expect(rowsOf(book.Sheets.Merged).slice(1, -1).map(r => r[2]))
           .toEqual(exceptions.filter(r => r[0] === files[0]).map(r => r[2]))

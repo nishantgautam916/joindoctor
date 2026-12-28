@@ -68,7 +68,7 @@ test('seed 314159 · 1,000 small jobs agree with slow enumeration, including rev
     const b = baseline(data, columns)
     for (const format of ['matched', 'allMain'] as const) {
       const output = projectMerge({ tables: data, baseline: b, approved: p.proposed, columns }, format)
-      expect(output.merged.filter(r => r.lookup).map(r => [r.main.row.id, r.lookup!.row.id])).toEqual(expected(data, policy))
+      expect(output.merged.filter(r => r.lookup).map(r => [r.main!.row.id, r.lookup!.row.id])).toEqual(expected(data, policy))
     }
     const approved = new Map(b.rows.map(r => [r.projection.id, r.partner]))
     const partners = new Map(p.proposed.rows.map(r => [r.projection.id, r.partner]))

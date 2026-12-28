@@ -2,13 +2,13 @@ import { members, requireValid, assertAccounted } from './match'
 import type { Group, ResultRow, Row, RowId, Snapshot, Tables } from './model'
 import type { Run } from './report'
 
-export type MergeFormat = 'matched' | 'allMain'
+export type MergeFormat = 'matched' | 'allMain' | 'allLookup' | 'full'
 export type Slot = 0 | 1
 export type Reason = 'formula' | 'error' | 'date' | 'boolean' | 'unsafe' | 'unsupported' |
   'blank' | 'placeholder' | 'exponent' | 'collision' | 'both' | 'repeat' | 'miss'
 export type Exception = { reason: Reason, affected: readonly Slot[] }
 export type Entry = { slot: Slot, row: Row, result: ResultRow, exception?: Exception }
-export type MergeRow = { main: Entry, lookup?: Entry }
+export type MergeRow = { main?: Entry, lookup?: Entry }
 export type Projection = { merged: MergeRow[], exceptions: Entry[], ledgers: [Entry[], Entry[]] }
 
 // Exact adapter over the engine's first recorded exclusion. Unknown states fail closed.
@@ -72,13 +72,19 @@ export function projectMerge(run: Approved, format: MergeFormat): Projection {
     slot, row, result: index.get(row.id)!, exception: classify(row.id)
   }))
   const ledgers: Projection['ledgers'] = [ledger(0), ledger(1)]
-  const lookup = new Map(ledgers[1].map(e => [e.row.id, e]))
-  const merged: MergeRow[] = []
-  for (const main of ledgers[0]) {
-    const partner = main.result.partner
-    if (partner || format === 'allMain') merged.push({ main, lookup: partner && lookup.get(partner) })
-  }
   const exceptions = ledgers.flatMap(rows => rows.filter(e => e.exception))
+  const merged: MergeRow[] = []
+  if (format === 'allLookup') {
+    const mains = new Map(ledgers[0].map(e => [e.row.id, e]))
+    for (const lookup of ledgers[1]) merged.push({ main: lookup.result.partner && mains.get(lookup.result.partner), lookup })
+  } else {
+    const lookup = new Map(ledgers[1].map(e => [e.row.id, e]))
+    for (const main of ledgers[0]) {
+      const partner = main.result.partner
+      if (partner || format === 'allMain') merged.push({ main, lookup: partner && lookup.get(partner) })
+    }
+    if (format === 'full') for (const e of exceptions) merged.push(e.slot ? { lookup: e } : { main: e })
+  }
   const output = { merged, exceptions, ledgers }
   assertProjection(run, format, output)
   return output
@@ -90,7 +96,7 @@ function inputSets(tables: Tables) {
 
 // Verify source object identity as well as IDs. A main-only copy never consumes a pair endpoint.
 export function assertProjection(run: Approved, format: MergeFormat, output: Projection): void {
-  requireValid(format === 'matched' || format === 'allMain')
+  requireValid(['matched','allMain','allLookup','full'].includes(format))
   const { tables, columns, approved, baseline } = run
   const exact = new Map(baseline.pairs)
   const remaining = inputSets(tables)
@@ -111,21 +117,30 @@ export function assertProjection(run: Approved, format: MergeFormat, output: Pro
     }
   }
   requireValid(exception === output.exceptions.length)
-  let pairs = 0, position = 0
-  for (const { main, lookup } of output.merged) {
-    const id = main.row.id
-    requireValid(ledger.get(id) === main && main.slot === 0)
-    if (format === 'allMain') requireValid(tables[0].rows[position++] === main.row)
-    if (!lookup) {
-      requireValid(format === 'allMain' && main.exception && !main.result.partner)
+  const approvedByMain = new Map(approved.pairs)
+  const retained = inputSets(tables)
+  const keep = [format === 'allMain' || format === 'full', format === 'allLookup' || format === 'full']
+  let pairs = 0, unpaired = 0
+  for (const [position, { main, lookup }] of output.merged.entries()) {
+    if (format === 'allMain') requireValid(main && tables[0].rows[position] === main.row)
+    if (format === 'allLookup') requireValid(lookup && tables[1].rows[position] === lookup.row)
+    for (const [slot, entry] of [main, lookup].entries()) if (entry) {
+      requireValid(entry.slot === slot && ledger.get(entry.row.id) === entry && retained[slot].delete(entry.row.id))
+    }
+    if (!main || !lookup) {
+      const single = main ?? lookup
+      requireValid(single && keep[single.slot] && single.exception && !single.result.partner)
+      if (format === 'full') requireValid(pairs === approved.pairs.length && single === output.exceptions[unpaired++])
       continue
     }
-    const other = lookup.row.id, pair = approved.pairs[pairs++]
-    requireValid(pair && pair[0] === id && pair[1] === other && ledger.get(other) === lookup &&
+    const id = main.row.id, other = lookup.row.id
+    if (format !== 'allLookup') requireValid(approved.pairs[pairs]?.[0] === id)
+    pairs++
+    requireValid(approvedByMain.get(id) === other && approvedByMain.delete(id) &&
       main.result.partner === other && lookup.result.partner === id &&
       main.result.outcome === (exact.get(id) === other ? 'exact' : 'cleaned') &&
       remaining[0].delete(id) && remaining[1].delete(other))
   }
-  requireValid(pairs === approved.pairs.length && remaining.every(set => !set.size) &&
-    (format !== 'allMain' || position === tables[0].rows.length))
+  requireValid(!approvedByMain.size && remaining.every(set => !set.size) &&
+    retained.every((set,i) => !keep[i] || !set.size))
 }

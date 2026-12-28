@@ -19,6 +19,18 @@ export const goals = {
     use: 'Add all lookup columns and leave blanks where a match is missing or unsafe.',
     role: 'The main file sets the row order. The lookup file adds all its columns.',
     review: 'Review every main row'
+  },
+  allLookup: {
+    title: 'Keep every lookup-file row', hint: 'Right join',
+    use: 'Keep lookup order. Fill main fields only for confirmed pairs and explain every blank partner.',
+    role: 'Every lookup row stays in lookup file order. Only confirmed partners supply main fields.',
+    review: 'Review every lookup row'
+  },
+  full: {
+    title: 'Keep everything from both files', hint: 'Full join',
+    use: 'Keep pairs once, then show all unpaired rows with blank partner fields and reasons.',
+    role: 'Confirmed pairs in main order, then unpaired main rows in main order, then unpaired lookup rows in lookup order.',
+    review: 'Review rows from both files'
   }
 } satisfies Record<Goal, { title: string, hint: string, use: string, role: string, review: string }>
-export const joins: MergeFormat[] = ['matched', 'allMain']
+export const joins: MergeFormat[] = ['matched', 'allMain', 'allLookup', 'full']

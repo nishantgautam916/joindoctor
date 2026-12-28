@@ -16,7 +16,7 @@ const keyText = (key?: Key) => key ? key[0] + ' ' + JSON.stringify(key[1]) : ''
 function summary(run: Run, sources: Sources, text: Presentation, output: Projection, download: Download,
   tabs: string[]): Sheet {
   const { tables, columns, baseline, approved } = run
-  const audit = download.book === 'audit', all = !audit && download.format === 'allMain'
+  const audit = download.book === 'audit', all = !audit && download.format !== 'matched'
   const headings = new Set<number>(), sections = new Set<number>()
   const grid: Grid = []
   const section = (s: string) => sections.add(grid.push([s]))
@@ -34,10 +34,10 @@ function summary(run: Run, sources: Sources, text: Presentation, output: Project
     for (const i of slots) grid.push([tabs[i], 'Filter Outcome for unmatched rows. Every row from ' + text.full[i] + ' with its comparison and outcome.'])
     grid.push(['Findings', 'Observed problems and possible changes. See Reference code for each finding.'])
   } else {
-    grid.push(['Merged', all ? 'Keep all main-file rows. Blank lookup fields mean no confirmed partner when Status gives a reason.'
+    grid.push(['Merged', all ? goals[download.format].role + ' Missing partner fields are blank. Status explains why.'
       : 'Matched rows only. Each row contains one confirmed pair.'],
     ['Not merged', 'Every unpaired record from either file, with a reason and a next action.' +
-      (all ? ' Unpaired main records also appear on Merged.' : '')],
+      (all ? ' Retained unpaired records also appear on Merged.' : '')],
     ['Merged rows', output.merged.length], ['Not merged rows', output.exceptions.length])
   }
   grid.push(['Reading the results', 'Each confirmed pair represents two source records. Changes affect comparisons only. Original fields stay intact.'],
@@ -87,7 +87,7 @@ function checkFields(row: Field[], offset: number, size: number, entry?: Entry) 
 }
 
 function paired(output: Projection, text: Presentation, download: Download) {
-  const all = download.book === 'merged' && download.format === 'allMain'
+  const all = download.book === 'merged' && download.format !== 'matched'
   const fields = text.headings.flat()
   const [l, r] = text.headings.map(h => h.length)
   const originals = (slot: Slot, e?: Entry) => e ? e.row.cells.map(cellText) : text.headings[slot].map(() => '')
@@ -95,10 +95,10 @@ function paired(output: Projection, text: Presentation, download: Download) {
     [reference(text, 0), reference(text, 1), all ? 'Status' : 'Match type', ...fields],
     [22, 22, all ? 52 : 32, ...width(fields)], output.merged.length, i => {
       const { main, lookup } = output.merged[i]
-      const status = lookup ? outcomeName(main.result.outcome, text.files) : explain(main.exception!, text.files)[0]
-      const row = [main.row.record, lookup?.row.record ?? '', status, ...originals(0, main), ...originals(1, lookup)]
-      requireValid('L:' + row[0] === main.row.id &&
-        (lookup ? 'R:' + row[1] === main.result.partner : all && row[1] === '' && !main.result.partner))
+      const status = main && lookup ? outcomeName(main.result.outcome, text.files) : explain((main ?? lookup)!.exception!, text.files)[0]
+      const row = [main?.row.record ?? '', lookup?.row.record ?? '', status, ...originals(0, main), ...originals(1, lookup)]
+      requireValid((main ? 'L:' + row[0] === main.row.id && main.result.partner === lookup?.row.id : all && row[0] === '') &&
+        (lookup ? 'R:' + row[1] === lookup.row.id && lookup.result.partner === main?.row.id : all && row[1] === ''))
       checkFields(row, 3, l, main)
       checkFields(row, 3 + l, r, lookup)
       return row
