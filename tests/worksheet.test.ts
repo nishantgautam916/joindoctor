@@ -148,7 +148,7 @@ test('reject inconsistent ZIP data descriptors without logging file-derived size
   } finally { log.mockRestore() }
 })
 
-test.fails.each([
+test.each([
   ['comment splits an integer ID', '<v>4<!-- note -->2</v>'],
   ['second stored value', '<v>4</v><v>2</v>'],
   ['commented-out cell', '<v>42</v>']
@@ -162,7 +162,7 @@ test.fails.each([
   } else expect(result.error.code).toBe('fidelity')
 })
 
-test.fails('a spaced end tag must not turn a payment into a skipped blank', async () => {
+test('a spaced end tag must not turn a payment into a skipped blank', async () => {
   const bytes = worksheet('<c r="A2"><v>42</v ></c>', '<c r="A3"><v>20</v></c>')
   const result = await openTable(bytes, 'xlsx', 'R')
   if (!result.ok) return expect(result.error.code).toBe('fidelity')

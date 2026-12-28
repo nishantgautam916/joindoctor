@@ -71,7 +71,15 @@ function verifyScalar(tag: string, body: string, checks: BookChecks): void {
     ensure(/<f(?:\s[^<>]*)?>[^<]+<\/f>/.test(body) &&
       !/<f\s[^>]*\b(?:t|ref)\s*=/.test(body), 'fidelity')
   }
-  const value = /<(?:\w+:)?v(?:\s[^>]*)?>([^<]*)</.exec(body)?.[1].trim()
+  // The reader takes the first value and parseFloat accepts a prefix. Require
+  // one complete scalar whenever a value element is present, including caches.
+  const starts = /<(?:\w+:)?v(?=[\s/>])/g
+  let value: string | undefined
+  if (starts.test(body)) {
+    const scalar = /<((?:\w+:)?v)(?:\s[^<>]*?)?(?:\/>|>([^<]*)<\/\1>)/.exec(body)
+    ensure(scalar && !starts.test(body), 'fidelity')
+    value = scalar[2]?.trim()
+  }
   if (type === 'n' && value) verifyNumber(value)
   if (type === 's' && value !== undefined) {
     ensure(/^\d+$/.test(value), 'fidelity')
@@ -87,7 +95,9 @@ function verifyText(xml: string): void {
   }
   // Rich runs are concatenated before unescaping. An escape split across
   // distinct text nodes must not be interpreted as one encoded character.
-  ensure(!xml.includes('<![CDATA['), 'fidelity')
+  // SheetJS scans tags as text. A comment can supply a phantom cell or
+  // split a number. Whitespace before a closing '>' can hide a real value.
+  ensure(!/<!|<\?(?!xml\s)|<\/[^<>\s]+\s+>/.test(xml), 'fidelity')
   if (/<(?:\w+:)?r[\s>]/.test(xml)) {
     for (const [item] of xml.matchAll(/<(?:\w+:)?(si|is)(?:\s[^>]*)?>[\s\S]*?<\/(?:\w+:)?\1>/g)) {
       if (!/<(?:\w+:)?r[\s>]/.test(item)) continue
