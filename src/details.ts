@@ -15,10 +15,18 @@ function reader(run: Run, text: Presentation) {
   const inputs = new Map(run.tables.flatMap(t => t.rows.map(r => [r.id, r] as const)))
   const current = byId(run.approved)
   const old = members(run.approved.groups)
+  // A single simulation can produce several findings. Share its indexes without retaining past probes.
+  function prepare(snapshot: Snapshot) {
+    const next = snapshot === run.approved ? current : byId(snapshot)
+    const index = snapshot === run.approved ? old : members(snapshot.groups)
+    return { next, index, classify: classifier(snapshot, next, index) }
+  }
+  const cache = new WeakMap<Snapshot, ReturnType<typeof prepare>>()
   return (impact?: Impact, finding?: Finding) => {
-    const classify = classifier(impact?.proposed ?? run.approved)
-    const next = impact ? byId(impact.proposed) : current
-    const index = impact ? members(impact.proposed.groups) : old
+    const snapshot = impact?.proposed ?? run.approved
+    const lookup = cache.get(snapshot) ?? prepare(snapshot)
+    cache.set(snapshot, lookup)
+    const { next, index, classify } = lookup
     return (id: RowId): Detail => {
       const row = inputs.get(id)!, a = current.get(id)!, p = next.get(id)!
       const g = index.get(id)

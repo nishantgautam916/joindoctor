@@ -19,6 +19,7 @@ type Source = { info: SourceInfo, bytes: ArrayBuffer, format: Format, input?: In
 export class Session {
   private sources: Partial<Record<Side, Source>> = {}
   private revision = 0
+  private failedCheck = false
   private ranking?: Ranking
   private run?: Run
   private draft?: Impact
@@ -134,10 +135,13 @@ export class Session {
   async handle({ revision, action }: RequestData): Promise<Reply> {
     if (revision !== this.revision + 1) return { revision, data: { failure: { code: 'stale' } } }
     this.revision = revision
+    if (this.failedCheck) return { revision, data: { failure: { code: 'check' } } }
     try {
       return { revision, data: await this.execute(action) }
     } catch (error) {
-      const failure = error instanceof InputError ? error.detail : { code: action.kind === 'export' && !(error instanceof AccountingError) ? 'output' : 'check' }
+      if (error instanceof AccountingError) this.failedCheck = true
+      const failure = error instanceof InputError ? error.detail :
+        { code: action.kind === 'export' && !this.failedCheck ? 'output' : 'check' }
       return { revision, data: { failure } }
     }
   }

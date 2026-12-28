@@ -33,9 +33,8 @@ export function collapsing(g: Group, original: (id: RowId) => ResultRow['project
   return affected
 }
 
-export function classifier(snapshot: Snapshot) {
-  const groups = members(snapshot.groups)
-  const rows = new Map(snapshot.rows.map(r => [r.projection.id, r]))
+export function classifier(snapshot: Snapshot, rows = new Map(snapshot.rows.map(r => [r.projection.id, r])),
+  groups = members(snapshot.groups)) {
   const reasons = new Map<Group, Exception>()
   for (const g of snapshot.groups) {
     const collapsed = collapsing(g, id => rows.get(id)!.projection.original)
@@ -67,8 +66,8 @@ export function projectMerge(run: Approved, format: MergeFormat): Projection {
   const { tables, approved, baseline } = run
   assertAccounted(tables, baseline)
   assertAccounted(tables, approved)
-  const classify = classifier(approved)
   const index = new Map(approved.rows.map(r => [r.projection.id, r]))
+  const classify = classifier(approved, index)
   const ledger = (slot: Slot) => tables[slot].rows.map((row): Entry => ({
     slot, row, result: index.get(row.id)!, exception: classify(row.id)
   }))
@@ -95,8 +94,8 @@ export function assertProjection(run: Approved, format: MergeFormat, output: Pro
   const { tables, columns, approved, baseline } = run
   const exact = new Map(baseline.pairs)
   const remaining = inputSets(tables)
-  const classify = classifier(approved)
   const index = new Map(approved.rows.map(r => [r.projection.id, r]))
+  const classify = classifier(approved, index)
   const ledger = new Map<RowId, Entry>()
   let exception = 0
   for (const slot of [0, 1] as const) {

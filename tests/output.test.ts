@@ -32,6 +32,13 @@ test('repack retains shared strings and local filter names, with valid formats a
   for (const bad of ['', style, style + style]) expect(() => stylePart(bad)).toThrow('output')
 })
 
+test('refuse excessive total text across sheets before creating a package', () => {
+  const field = 'z'.repeat(32000)
+  const large = { name: 'Data', widths:[32], length:1000, row:() => [field] }
+  const extra = { name: 'Extra', widths:[32], length:1, row:() => ['x'] }
+  expect(() => writeSheets([large, extra])).toThrow('output')
+})
+
 test('output preflight counts empty positions and rejects invalid tab names and aggregate overflow', () => {
   const sheet = { name: 'Data', widths: Array(48).fill(22), length: 50000 }
   preflight([sheet])

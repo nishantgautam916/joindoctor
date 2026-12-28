@@ -17,6 +17,15 @@ async function start(left: string, right: string) {
   return { send, first }
 }
 
+test('a failed accounting check blocks both downloads until the session is reset', async () => {
+  const { send } = await start('A', 'A')
+  // A confirmation outside the ranked ranges violates the worker's internal contract.
+  expect(await send({ kind:'confirm', columns:[0,99] })).toMatchObject({ failure:{ code:'check' } })
+  expect(await send({ kind:'rank' })).toMatchObject({ failure:{ code:'check' } })
+  expect(await send({ kind:'export', book:'audit' })).toMatchObject({ failure:{ code:'check' } })
+  expect(await send({ kind:'export', book:'merged', format:'allMain' })).toMatchObject({ failure:{ code:'check' } })
+})
+
 test('merged and audit downloads reject drafts, stale revisions and invalid requests without changing Undo', async () => {
   const { send } = await start('07\n7\n003\nX', '7\n3\nX')
   const request = { kind:'export', book:'merged', format:'allMain' } as const
