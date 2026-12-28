@@ -2,6 +2,7 @@
 // Pass --live to exercise the published Pages site instead of the local server.
 // Set JOINDOCTOR_SMALL=1 to reduce just the cancellation fixture.
 import process from 'node:process'
+import { Buffer } from 'node:buffer'
 import console from 'node:console'
 import { performance } from 'node:perf_hooks'
 import assert from 'node:assert/strict'
@@ -9,7 +10,7 @@ import { spawn, execFileSync } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtemp, readFile, readdir, rm, unlink, rename } from 'node:fs/promises'
 import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
+import { hostname, tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import * as XLSX from 'xlsx'
@@ -116,6 +117,29 @@ async function connect() {
   return send
 }
 
+function checkPackage(bytes, book) {
+  const zip = XLSX.CFB.read(bytes, {type:'buffer'})
+  const machine = hostname().toLowerCase()
+  const parts = zip.FileIndex.map(entry => Buffer.from(entry.content ?? []).toString('utf8'))
+  // Check uncompressed text, including properties and relationship targets.
+  for (const part of parts) {
+    assert.ok(!part.toLowerCase().includes(machine), 'Machine name in package')
+    assert.ok(!/(?:\b[a-z]:[\\/]|file:\/\/|\\\\[\w.-]+\\|\/(?:users|home|tmp|var)\/)/i.test(part), 'Absolute path in package')
+    assert.ok(!/TargetMode="External"|<f(?:\s|>)/.test(part), 'External target or formula')
+  }
+  const xml = path => parts[zip.FullPaths.indexOf('Root Entry/xl/'+path+'.xml')]
+  assert.match(xml('styles'), /<cellXfs count="11">/)
+  for (const [i,name] of book.SheetNames.entries()) {
+    const sheet = xml('worksheets/sheet'+(i+1))
+    const range = book.Sheets[name]['!ref']
+    assert.match(sheet, /<c s="[1-9]" r="A1"/)
+    if (i) assert.match(sheet, /<pane ySplit="1" topLeftCell="A2" [^>]*state="frozen"/)
+    else assert.ok(!sheet.includes('<pane '))
+    assert.deepEqual([...sheet.matchAll(/<autoFilter ref="([^"]+)"/g)].map(m=>m[1]),
+      i && XLSX.utils.decode_range(range).e.r ? [range] : [])
+  }
+}
+
 async function exercise(send) {
   const url = live ? 'https://nishantgautam916.github.io' + prefix : 'http://127.0.0.1:' + server.address().port + prefix
   console.log('Testing', url)
@@ -161,7 +185,11 @@ async function exercise(send) {
     await waitFor(() => completed === before + 1, 'Chrome to finish writing the workbook')
     const bytes = await readFile(path)
     const book = XLSX.read(bytes, { type: 'buffer' })
-    if (excelCopy && process.env.JOINDOCTOR_EXCEL === '1') await rename(path, join(profile, excelCopy + '.xlsx'))
+    checkPackage(bytes,book)
+    if (process.env.JOINDOCTOR_EXCEL === '1') {
+      const name = excelCopy || 'extra-' + completed
+      await rename(path, join(profile, name + '.xlsx'))
+    }
     else await unlink(path)
     if (kind === 'totals' || kind === 'counts') {
       assert.deepEqual(book.SheetNames,['Summary','Main result','By ID','Lookup rows'])
@@ -171,8 +199,20 @@ async function exercise(send) {
     assert.deepEqual(book.SheetNames, kind === 'lookup' ? ['Summary','Lookup result','Not merged'] : kind === 'merged' ? ['Summary', 'Merged', 'Not merged'] :
       ['Summary', 'Matched', ...tabs, 'Findings'])
     assert.equal(rows(book.Sheets.Summary).find(r => r[0] === 'Approved pairs')[1], count)
+    const summary = rows(book.Sheets.Summary)
+    const measure = label => summary.findLast(r=>r[0]===label).slice(1)
+    const balance = await evaluate('Array.from(document.querySelectorAll(".balance p"),p=>p.textContent)')
+    const names = measure('File label').slice(0,2)
+    assert.deepEqual(balance,names.map((name,i)=>name+' · '+measure('Input rows')[i]+' rows = '+
+      measure('Distinct rows used · '+name)[0]+' used + '+measure('Total outside merge')[i]+' outside the merge'))
     assert.equal(book.Sheets.Summary.B1.v, tabs === sampleTabs ? 'Sample data' : 'Private data')
     return book.Sheets
+  }
+  const tableText = selector => evaluate(`Array.from(document.querySelectorAll('${selector} tr'),tr=>
+    Array.from(tr.cells,cell=>cell.textContent))`)
+  const checkTable = (shown, sheet, limit) => {
+    const grid = XLSX.utils.sheet_to_json(sheet,{header:1,defval:''})
+    assert.deepEqual(shown,grid.slice(0,limit).map(row=>row.map(String)))
   }
   const pickMerge = async (goal = 'matched') => {
     await ready('#goal-merge')
@@ -200,6 +240,7 @@ async function exercise(send) {
       await press('#rows button')
     }
     assert.equal(details.size, 80)
+    const matchedPreview = await tableText('.output')
     await press('#continue')
     await ready('#merged')
     const rest = 81 - count * 2
@@ -208,6 +249,7 @@ async function exercise(send) {
     const first = auditFirst && await download('audit', count, sampleTabs, 'audit')
     const only = await download('merged', count, sampleTabs, auditFirst && 'matched')
     const audit = first || await download('audit', count)
+    checkTable(matchedPreview,only.Merged,6)
     for (const [i, tab] of sampleTabs.entries()) {
       const ledger = rows(audit[tab])
       assert.deepEqual(ledger.map(r => r[0]), Array.from({ length: 40 }, (_, j) => j + 2))
@@ -239,9 +281,11 @@ async function exercise(send) {
     await press('#change-goal')
     await pickMerge('allMain')
     await ready('#continue')
+    const mainPreview = await tableText('.output')
     await press('#continue')
     await ready('#merged')
     const all = await download('merged', count, sampleTabs, auditFirst && 'allMain')
+    checkTable(mainPreview,all.Merged,6)
     assert.deepEqual(rows(all.Merged).map(r => r[0]), Array.from({length: 40}, (_, i) => i+2))
     assert.deepEqual(rows(all.Merged).filter(r => r[1]), rows(audit.Matched))
     assert.deepEqual(rows(all['Not merged']), rows(only['Not merged']))
@@ -549,11 +593,11 @@ async function exercise(send) {
   await layout(640, 360, 2)
   console.log('Duplicate-only, tentative, tied and empty suggestions, manual selection and zero pairs verified')
   await send('Emulation.setEmulatedMedia',{features:[{name:'forced-colors',value:'active'},{name:'prefers-reduced-motion',value:'reduce'}]})
-  for (const goal of ['audit','allLookup','full','lookup','totals','counts']) {
+  for (const goal of ['audit','allMain','allLookup','full','lookup','totals','counts']) {
     await press('#reset')
     await ready('#goal-merge')
     await layout(320,640)
-    if (['allLookup','full'].includes(goal)) await pickMerge(goal)
+    if (['allMain','allLookup','full'].includes(goal)) await pickMerge(goal)
     else await press('#goal-'+(goal === 'counts' ? 'totals' : goal))
     await ready('.sample')
     await press('.sample')
@@ -580,11 +624,42 @@ async function exercise(send) {
     await press('#confirm')
     await ready('#continue')
     await layout(320,640)
+    const grouped = goal === 'counts' || goal === 'totals'
+    const preview = await tableText(grouped ? '.results > .scroll' : '.output')
+    const figures = await evaluate('Array.from(document.querySelectorAll(".figures strong"),s=>Number(s.textContent))')
+    const groupTables = []
+    if (grouped) {
+      for (const button of ['Inspect groups', 'Inspect amounts'].slice(0,goal==='counts' ? 1 : 2)) {
+        await press('.results > .actions button:nth-child('+(groupTables.length+1)+')')
+        await ready('#rows table')
+        assert.ok((await evaluate('document.querySelector("#rows h3").textContent')).startsWith(button))
+        groupTables.push(await tableText('#rows'))
+        await press('#rows .actions button:last-child')
+      }
+    }
     await press('#continue')
-    const book = ['full','allLookup'].includes(goal) ? 'merged' : goal
+    const book = ['full','allMain','allLookup'].includes(goal) ? 'merged' : goal
     await ready('#'+book)
     await layout(320,640)
-    const sheets = await download(book,goal === 'totals' || goal === 'counts' ? 25 : goal === 'full' ? 26 : 24,sampleTabs,goal === 'audit' ? undefined : goal)
+    const sheets = await download(book,goal === 'totals' || goal === 'counts' ? 25 : goal === 'full' ? 26 : 24,sampleTabs,goal === 'audit' || goal === 'allMain' ? undefined : goal)
+    if (grouped) {
+      checkTable(preview,sheets['Main result'],6)
+      checkTable(groupTables[0],sheets['By ID'])
+      if (goal === 'totals') checkTable(groupTables[1],sheets['Lookup rows'])
+      const summary = rows(sheets.Summary)
+      const metric = label => summary.findLast(r=>r[0]===label)
+      assert.deepEqual(figures,[metric('Shared IDs')[1],metric(goal==='counts'?'Counted':'Added')[2],
+        metric(goal==='counts'?'Repeated main rows':'Withheld groups')[1]])
+    } else if (goal === 'audit') {
+      const summary = rows(sheets.Summary)
+      const outside = summary.findLast(r=>r[0]==='Total outside merge')
+      assert.deepEqual(figures,[outside[1],outside[2],rows(sheets.Matched).length])
+    } else {
+      const sheet = sheets[book === 'merged' ? 'Merged' : 'Lookup result']
+      checkTable(preview,sheet,6)
+      assert.deepEqual(figures,[rows(sheet).length,rows(sheets.Summary).find(r=>r[0]==='Approved pairs')[1],
+        rows(sheets['Not merged']).length])
+    }
     if (goal === 'counts') {
       assert.equal(rows(sheets['By ID']).reduce((sum,r)=>sum+Number(r[5]),0),28)
       assert.equal(rows(sheets['Lookup rows']).filter(r=>r[5]==='Counted').length,28)
@@ -592,6 +667,7 @@ async function exercise(send) {
       assert.equal(rows(sheets['By ID']).reduce((sum,r)=>sum+Number(r[10]),0),440)
       assert.equal(rows(sheets['Lookup rows']).length,40)
       assert.equal(rows(sheets['Main result']).length,40)
+      assert.equal(rows(sheets['Main result']).reduce((sum,r)=>sum+Number(r[8]),0),528)
     } else if (book !== 'audit') {
       const result = rows(sheets[book === 'merged' ? 'Merged' : 'Lookup result'])
       assert.equal(result.length,goal === 'full' ? 56 : 40)
@@ -602,6 +678,43 @@ async function exercise(send) {
       if (goal === 'lookup') assert.equal(result[29].at(-1),'')
     }
   }
+  // Keep both sample tables through an approved pair change and two crossings.
+  await press('#change-goal')
+  await pickMerge('full')
+  await ready('dialog[open]')
+  await press('dialog button.primary')
+  await ready('#confirm:enabled')
+  await press('#confirm')
+  await ready('#undo:disabled')
+  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'),'26 confirmed pairs')
+  await press('#J02',true)
+  await ready('#apply:enabled')
+  await press('#apply')
+  await ready('#undo:enabled')
+  await press('#change-goal')
+  await press('#goal-lookup')
+  await ready('#confirm:disabled')
+  await press('.stack fieldset input[type=checkbox]',true)
+  await press('#confirm')
+  await ready('#undo:enabled')
+  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'),'25 confirmed pairs')
+  await press('#change-goal')
+  await press('#goal-totals')
+  await ready('dialog[open]')
+  await press('dialog button:not(.primary)')
+  await ready('#undo:enabled')
+  await press('#change-goal')
+  await press('#goal-totals')
+  await ready('dialog[open]')
+  await press('dialog button.primary')
+  await ready('#count-only')
+  await press('#sum',true)
+  await key('ArrowDown','ArrowDown',40)
+  await press('#confirm')
+  await ready('#undo:disabled')
+  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'),'25 shared IDs')
+  assert.ok(await evaluate('document.querySelector("#context").textContent.includes("Sample data")'))
+  console.log('Goal changes retained sample tables, preserved pair Undo and cleared history across groups')
   await press('#reset')
   await ready('#goal-totals')
   await press('#goal-totals')
@@ -625,9 +738,11 @@ async function exercise(send) {
   assert.deepEqual(await evaluate('Array.from(document.querySelector(".decision tbody tr").cells,c=>c.textContent).slice(1)'),['1,200','1200'])
   await press('#apply')
   await ready('#undo:enabled')
+  const formattedPreview = await tableText('.results > .scroll')
   await press('#continue')
   await ready('#totals')
   const amended = await download('totals',3,sampleTabs,'formatted')
+  checkTable(formattedPreview,amended['Main result'],6)
   assert.deepEqual(rows(amended['By ID']).map(r=>r.slice(10,13)),[[123400.6,'',0],['',6.75,1],[0,'',0]])
   console.log('Formatted amount preview, approval, partial totals and workbook verified')
   console.log('All sample goals, 320 CSS pixels, forced colours and reduced motion verified')
@@ -651,8 +766,10 @@ async function exercise(send) {
   assert.equal(await evaluate('document.querySelector("#context").textContent'), '')
   console.log('Reload returned to goal selection')
   if (process.env.JOINDOCTOR_EXCEL === '1') {
+    const workbooks = (await readdir(profile)).filter(name=>name.endsWith('.xlsx'))
+    assert.equal(workbooks.length,completed)
     execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-File', resolve('tests/verify-excel.ps1'), profile],
-      { windowsHide: true, stdio: 'inherit', timeout: 60000 })
+      { windowsHide: true, stdio: 'inherit', timeout: 120000 })
   }
 }
 

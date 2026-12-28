@@ -57,7 +57,7 @@ function check(saved: Saved[], main: Item[], lookup: Item[], mask: number) {
         [[i+2,j+2,label,String(item.key),item.payload,String(other.key),other.payload]] : [])
     })
     const used = [0,1].map(slot => new Set(pairs.map(pair=>pair[slot])))
-    const rest = [main,lookup].flatMap((items,slot) => items.flatMap((item,i) =>
+    const rest = [main,lookup].flatMap((items,slot) => items.flatMap((_,i) =>
       used[slot].has(i+2) ? [] : [[files[slot],i+2]]))
     expect(report.current.pairs,goal+' '+mask).toBe(pairs.length)
     expect(measure(sheets.Summary,'Approved pairs')[0]).toBe(pairs.length)
