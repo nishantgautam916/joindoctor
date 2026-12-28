@@ -2,7 +2,7 @@
 
 ## Purpose and source of truth
 
-JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval. For v1.1, follow `docs/09-v1.1-plan.md` for the merged workbook and audit report. Both use the same approved pairs.
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval. Follow `docs/13-v1.2-plan.md` for goal selection before files, selected-column lookups and per-ID totals. The amended `docs/09-v1.1-plan.md` still governs merges and the audit. Changing goals keeps loaded tables. Never reuse approvals across pair and group comparisons.
 
 Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
 
@@ -48,10 +48,11 @@ For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, 
 
 ## Row accounting and detector work
 
-- Match only eligible, unique reciprocal 1:1 groups. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
-- Snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
-- In the merged workbook, each approved pair contributes one row to Merged and consumes one source ID per file. Every remaining ID appears once in Not merged with one reason and action. Verify emitted partners and disjoint, complete ID sets per file before download. The audit retains each source row once on its own source sheet.
-- Compare partners by row IDs against the last approved snapshot; preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- Diagnosis, merges and selected-column lookups share only approved, eligible, unique reciprocal 1:1 pairs. Optional missing text applies only to an eligible singleton with no eligible partner. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Pair snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- Each approved pair consumes one source ID per file. Every remaining ID appears once in Not merged with one reason and action. All-main outputs also show each unpaired main ID once in the result, without a lookup reference. Verify emitted partners and disjoint, complete ID sets per file before download. The audit retains each source row once on its own source sheet.
+- For per-ID totals and counts, group eligible rows separately from pairs. Block within-file collisions. Count each lookup row once in its ledger and each shared group once in By ID. Repeated main rows may display the same result. Verify both files by source ID, contribution status and exact group membership. Never sum repeated displays or silently round or omit invalid amounts.
+- Compare partners or complete opposite-side group memberships by row IDs against the last approved snapshot. Preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
 - For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
 
 ## Definition of done
