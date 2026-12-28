@@ -1,3 +1,4 @@
+import type { Selection, lookupCounts } from './engine/lookup'
 import type { Goal } from './goals'
 import type { Change, Columns, Finding, Outcome, Policy, ResultRow, Row, Score, Side } from './engine/model'
 import type { Changes, Counts } from './engine/report'
@@ -13,8 +14,8 @@ export type Action =
   | { kind: 'reject', side: Side, code: 'size' | 'format' | 'invalid' }
   | { kind: 'open', side: Side, format: Format, bytes: ArrayBuffer, source: SourceInfo }
   | { kind: 'select', side: Side, selection: TableSelection }
-  | { kind: 'rank' } | { kind: 'input' } | { kind: 'undo' } | { kind: 'discard' } | ({ kind: 'export' } & Download)
-  | { kind: 'confirm', columns: Columns, restart?: boolean }
+  | { kind: 'rank' } | { kind: 'input' } | { kind: 'undo' } | { kind: 'discard' } | ({ kind: 'export' } & (Download | { book: 'lookup' }))
+  | { kind: 'confirm', columns: Columns, selection?: Selection, restart?: boolean }
   | { kind: 'simulate', policy: Policy }
   | { kind: 'apply', preview: number, acknowledgeLoss: boolean }
   | { kind: 'page', filter: Filter, offset: number }
@@ -28,7 +29,7 @@ export type Summary = Omit<Finding, 'rows' | 'notes' | 'probe'> & {
 }
 export type Choice = { score: Score, examples: [Row, Row][] }
 export type Slice = { filter: Filter, offset: number, count: number, rows: Detail[] }
-export type Sample = { title: string, headers: string[], rows: string[][], count: number }
+export type Sample = { lookup?: Selection & ReturnType<typeof lookupCounts>, title: string, headers: string[], rows: string[][], count: number }
 export type Report = {
   goal: Goal, sample: Sample, findingRows: number,
   text: Presentation, columns: Columns, approved: Policy, draft?: Policy, canUndo: boolean, preview?: number,
@@ -37,7 +38,7 @@ export type Report = {
   initial?: Slice
 }
 export type Page = {
-  goal?: Goal, previous?: Columns,
+  goal?: Goal, previous?: Columns, selection?: Selection,
   view: 'input' | 'keys' | 'report' | 'preview', previews: Partial<Record<Side, Preview>>,
   choices?: Choice[], report?: Report, error?: ReadError & { side?: Side }
 }

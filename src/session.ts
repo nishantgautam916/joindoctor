@@ -8,7 +8,8 @@ import { changes, propose } from './engine/report'
 import type { Run } from './engine/report'
 import { suggest } from './engine/suggest'
 import { page, report } from './details'
-import { workbook } from './io/export'
+import { selection, type Selection } from './engine/lookup'
+import { workbook, lookupWorkbook } from './io/export'
 import { openTable } from './io/read'
 import type { Input } from './io/read'
 import { InputError } from './io/types'
@@ -23,6 +24,7 @@ export class Session {
   private version = 0
   get state() { return this.version }
   private goal?: Goal
+  private selection?: Selection
   private selecting = false
   private dirty = false
   private failedCheck = false
@@ -34,6 +36,7 @@ export class Session {
   private last?: Report
 
   private clear() {
+    this.selection = undefined
     this.selecting = this.dirty = false
     this.run = this.draft = this.preview = this.last = undefined
     this.history = []
@@ -69,7 +72,7 @@ export class Session {
   }
 
   private show(): Page {
-    this.last = report(this.run!, presentation(this.names(), this.run!.tables, this.run!.columns), !!this.history.length, this.goal!, this.draft, this.preview)
+    this.last = report(this.run!, presentation(this.names(), this.run!.tables, this.run!.columns), !!this.history.length, this.goal!, this.draft, this.preview, this.selection)
     return { view: this.draft ? 'preview' : 'report', previews: this.previews(), report: this.last }
   }
 
@@ -92,6 +95,11 @@ export class Session {
     if (action.kind === 'goal') {
       if (!Object.hasOwn(goals, action.goal)) throw stale()
       this.goal = action.goal
+      if (this.goal !== 'lookup') this.selection = undefined
+      if (this.ranking && this.goal === 'lookup') {
+        this.selecting = true
+        return { view:'keys', previews:this.previews(), previous:this.run?.columns, choices:this.choices(), selection:this.selection }
+      }
       if (this.run) {
         this.selecting = false
         return this.show()
@@ -116,18 +124,22 @@ export class Session {
     if (action.kind === 'rank') {
       if (!this.sources.L?.input || !this.sources.R?.input) throw stale()
       this.selecting = true
-      return { view: 'keys', previews: this.previews(), previous: this.run?.columns, choices: this.choices() }
+      return { view: 'keys', previews: this.previews(), previous: this.run?.columns, selection: this.selection, choices: this.choices() }
     }
     if (action.kind === 'confirm') {
       const tables = this.tables(), columns = action.columns
       requireValid(this.ranking && Array.isArray(columns) && columns.length === 2 && columns.every((c, i) => Number.isInteger(c) && c >= 0 && c < tables[i].names.length))
       if (!this.selecting) throw stale()
+      const chosen = selection(action.selection,tables[1].names.length)
+      if (this.goal === 'lookup' ? !chosen : action.selection !== undefined) throw stale()
       if (this.run && columns.every((c,i) => c === this.run!.columns[i])) {
         this.selecting = false
+        this.selection = chosen
         return this.show()
       }
       if (this.run && action.restart !== true) throw stale()
       this.clear()
+      this.selection = chosen
       const b = baseline(tables, columns)
       this.run = { tables, columns, ranking: this.ranking, baseline: b, approved: b }
       return this.show()
@@ -150,6 +162,10 @@ export class Session {
     }
     if (action.kind === 'export') {
       if (this.draft || this.preview) throw new InputError({ code: 'stale' })
+      if (action.book === 'lookup') {
+        if (this.goal !== 'lookup' || !this.selection) throw stale()
+        return lookupWorkbook(run,this.names(),this.selection)
+      }
       if (action.book !== 'audit' && (action.book !== 'merged' || this.goal === 'audit' || action.format !== this.goal)) {
         throw new InputError({ code: 'output' })
       }

@@ -19,11 +19,12 @@ export function reconciliation(data: Report) {
 export function downloadView(data: Report, dispatch: Dispatch, back: () => void) {
   const { pairs, outside, exceptions } = totals(data)
   const goal = data.goal
-  const merge = goal === 'audit' ? undefined : button('Download merged workbook', b => dispatch({
+  const merge = goal === 'audit' ? undefined : goal === 'lookup' ?
+    button('Download lookup workbook', b => dispatch({kind:'export',book:'lookup'},b), 'primary') : button('Download merged workbook', b => dispatch({
     kind: 'export', book: 'merged', format: goal
   }, b), 'primary')
   const audit = button('Download audit report', b => dispatch({ kind: 'export', book: 'audit' }, b), merge ? '' : 'primary')
-  if (merge) merge.id = 'merged'
+  if (merge) merge.id = goal === 'lookup' ? 'lookup' : 'merged'
   audit.id = 'audit'
   const previous = button('Back to review', back, 'plain')
   previous.id = 'back'
@@ -37,7 +38,9 @@ export function downloadView(data: Report, dispatch: Dispatch, back: () => void)
     el('div', 'key-grid',
       merge && el('section', 'panel stack', el('h2', '', goals[goal].title),
         el('p', '', goals[goal].role + ' Unpaired rows are listed with reasons on Not merged. Missing partner fields stay blank.'),
-        el('p','preview-counts','Merged · ' + data.sample.count + ' rows   |   Not merged · ' + exceptions + ' rows'),
+        data.sample.lookup && el('p','', 'Text when no ID is found · ' + JSON.stringify(data.sample.lookup.missing) +
+          ' · Used on ' + data.sample.lookup.withText + ' eligible misses only. Blocked IDs and blank source values remain blank.'),
+        el('p','preview-counts',data.sample.title + ' · ' + data.sample.count + ' rows   |   Not merged · ' + exceptions + ' rows'),
         el('details','',el('summary','','Output columns'), ...data.sample.headers.map(h => el('p','',h))), merge),
       el('section', 'panel stack', el('h2', '', 'Audit report'),
         el('p', '', 'Includes all original columns. Filter Outcome on each source sheet for unmatched rows.'),

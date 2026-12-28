@@ -1,4 +1,5 @@
 import { diagnose, newRepeat } from './engine/detectors'
+import type { Selection } from './engine/lookup'
 import type { Goal } from './goals'
 import { sample } from './io/export'
 import { classifier } from './engine/merge'
@@ -71,7 +72,7 @@ function risks(run: Run, impact: Impact) {
   return { newExclusions, newRepeats, collisions }
 }
 
-export function report(run: Run, text: Presentation, canUndo: boolean, goal: Goal, draft?: Impact, preview?: number): Report {
+export function report(run: Run, text: Presentation, canUndo: boolean, goal: Goal, draft?: Impact, preview?: number, selection?: Selection): Report {
   const summaries: Summary[] = []
   const read = reader(run, text)
   visitFindings(run, ({ finding: f, proposal, totals }, impact) => {
@@ -79,7 +80,7 @@ export function report(run: Run, text: Presentation, canUndo: boolean, goal: Goa
     summaries.push({ code: f.code, reason: findingReason(f.reason, text), action: f.action, affected: f.affected,
       distinct: f.distinct, avoided: f.avoided, examples, proposal, totals })
   }, draft)
-  const result: Report = { goal, sample: sample(run, text, goal), findingRows: summaries.reduce((n,s) => n + Math.ceil((s.affected[0]+s.affected[1])/2000),0), text, columns: run.columns, approved: run.approved.policy, canUndo, preview,
+  const result: Report = { goal, sample: sample(run, text, goal, selection), findingRows: summaries.reduce((n,s) => n + Math.ceil((s.affected[0]+s.affected[1])/2000),0), text, columns: run.columns, approved: run.approved.policy, canUndo, preview,
     baseline: outcomes(run.baseline), current: outcomes(run.approved), switches: draft?.switches.length ?? 0, summaries }
   if (draft) {
     const totals = changes(draft)

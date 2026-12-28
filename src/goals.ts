@@ -1,7 +1,13 @@
 import type { MergeFormat } from './engine/merge'
 
-export type Goal = 'audit' | MergeFormat
+export type Goal = 'audit' | 'lookup' | MergeFormat
 export const goals = {
+  lookup: {
+    title: 'Bring over columns', hint: 'VLOOKUP / XLOOKUP · optional if_not_found',
+    use: 'Add just the fields you need, such as price and region, to each main row.',
+    role: 'Choose the file to keep, then the file with the fields you need. Both IDs must occur once. We never pick the first row.',
+    review: 'Review added columns'
+  },
   audit: {
     title: 'Find unmatched rows', hint: 'Exact match check · like MATCH',
     use: 'See which rows in either file lack a confirmed match and why.',

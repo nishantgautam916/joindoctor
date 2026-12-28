@@ -231,8 +231,13 @@ export function reportView(data: Report, dispatch: Dispatch, next: () => void): 
       : 'No findings for these columns and settings. Review any unmatched rows above.'),
     ...data.summaries.map((s, i) => finding(s, i, dispatch, preview, data.text)))
   const sample = data.sample
+  const lookup = sample.lookup
   const body = el('div', 'results', !preview && el('section', 'output',
-    el('p','lead',goals[data.goal].role), table(sample.title + ' · ' + sample.count + ' rows · first five shown', sample.headers, sample.rows)),
+    el('p','lead',goals[data.goal].role),
+    lookup && el('p','',lookup.paired + ' paired · ' + (lookup.withText+lookup.withoutText) + ' misses · ' +
+      lookup.withText + ' with missing text · ' + lookup.blocked + ' blocked'),
+    lookup && inspect('ambiguous',dispatch,'Inspect repeated rows',data.current.ambiguous[0]+data.current.ambiguous[1]),
+    table(sample.title + ' · ' + sample.count + ' rows · first five shown', sample.headers, sample.rows)),
     snapshot(data, dispatch), preview && approval(data, dispatch), details, findings)
   body.id = 'decisions'
   return el('div', '', lead, el('div', 'report-grid', el('aside', 'panel', editor(data, dispatch),

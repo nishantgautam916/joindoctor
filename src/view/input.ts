@@ -1,3 +1,4 @@
+import { selection } from '../engine/lookup'
 import { goals } from '../goals'
 import { decide } from './goals'
 import { display, fileLabel, ruleName, slots } from '../labels'
@@ -145,17 +146,41 @@ export function keyView(page: Page, files: Files, dispatch: Dispatch): HTMLEleme
   const fields = selects.map(s => s.querySelector('select')!)
   const list = el('fieldset', 'choices', el('legend', '', 'Why this choice?'),
     el('p', 'muted', 'We look first for shared IDs that occur exactly once in each file. If two choices have the same number of these IDs, we compare overlap, then repeated rows.'))
+  const bring = page.goal === 'lookup'
+  const options = el('fieldset','stack',el('legend','','Columns to bring over from ' + labels[1]))
+  const missing = el('textarea')
+  missing.rows = 1
+  missing.value = page.selection?.missing ?? ''
+  const order = el('p','muted')
+  const checks = names[1].map((name,i) => {
+    const field = el('input')
+    field.type = 'checkbox'
+    field.checked = !!page.selection?.fields.includes(i)
+    field.onchange = () => validate()
+    options.append(el('label','rule',field,name))
+    return field
+  })
+  options.append(el('label','control','Text when no ID is found',missing),
+    el('small','','One literal line. Only used for an eligible ID with no eligible partner. Repeats, exclusions and genuine blank fields stay blank.'),order)
+  missing.oninput = () => validate()
+  const selected = () => bring ? selection({fields:checks.flatMap((f,i) => f.checked ? [i] : []),missing:missing.value},checks.length) : undefined
+  function validate() {
+    const chosen = selected()
+    confirm.disabled = fields.some(f => f.selectedIndex < 0) || (bring && !chosen)
+    order.textContent = chosen ? 'After all main columns · ' + chosen.fields.map(i => names[1][i]).join(' · ') :
+      'Choose at least one column and keep missing text to one line of up to 32,767 characters after Excel escaping.'
+  }
   const confirm = button('Confirm matching columns', () => {
     const columns = [fields[0].selectedIndex, fields[1].selectedIndex] as const
-    const commit = () => dispatch({kind:'confirm', columns, restart: true})
+    const commit = () => dispatch({kind:'confirm', columns, selection:selected(), restart: true})
     if (page.previous?.some((c,i) => c !== columns[i])) decide('This clears approved changes and Undo. Your files stay open.', 'Start new comparison', 'Go back', commit)
     else commit()
   }, 'primary')
-  confirm.disabled = fields.some(f => f.selectedIndex < 0)
+  validate()
   confirm.id = 'confirm'
   for (const field of fields) field.onchange = () => {
     for (const radio of list.querySelectorAll('input')) radio.checked = false
-    confirm.disabled = fields.some(f => f.selectedIndex < 0)
+    validate()
   }
   const minimum = (s: typeof choices[number]['score']) => Math.min(s.hits[0] * counts[1], s.hits[1] * counts[0])
   for (const [index, { score: s, examples }] of choices.entries()) {
@@ -165,7 +190,7 @@ export function keyView(page: Page, files: Files, dispatch: Dispatch): HTMLEleme
     radio.type = 'radio'
     radio.onchange = () => {
       fields.forEach((field, i) => field.selectedIndex = s.columns[i])
-      confirm.disabled = false
+      validate()
     }
     radio.id = 'suggestion-' + index
     const title = slots.map(i => labels[i] + ' · ' + names[i][s.columns[i]]).join(' ↔ ')
@@ -200,6 +225,6 @@ export function keyView(page: Page, files: Files, dispatch: Dispatch): HTMLEleme
   if (!choices.length) list.append(el('p', 'warning', 'No shared ID evidence. Choose both columns manually.'))
   else if (!choices[0].score.unique) list.append(el('p', 'warning', 'Shared IDs repeat. No one-to-one pairs were found.'))
   return el('div', '', heading('Confirm matching columns', 'Which columns identify the same record in both files? Check a known record against another field. Even perfect overlap can be misleading.'),
-    el('div', 'key-grid', list, el('div', 'panel stack', el('h2', '', 'Choose columns manually'), ...selects, compareHeaders(page, labels),
+    el('div', 'key-grid', list, el('div', 'panel stack', el('h2', '', 'Choose columns manually'), ...selects, bring && options, compareHeaders(page, labels),
       el('p', 'muted', goals[page.goal!].role + ' A missing partner leaves a blank. Repeats, collisions and excluded IDs are held for review.'), confirm)))
 }

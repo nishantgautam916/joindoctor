@@ -115,13 +115,13 @@ async function choose(side: Side, file: File) {
   }
 }
 
-export function download(bytes: Uint8Array, book: 'merged' | 'audit'): void {
+export function download(bytes: Uint8Array, book: 'merged' | 'audit' | 'lookup'): void {
   const type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   const url = URL.createObjectURL(new Blob([bytes.slice()], { type }))
   downloads.add(url)
   const link = el('a')
   link.href = url
-  link.download = book === 'audit' ? 'JoinDoctor-audit.xlsx' : 'JoinDoctor-merged.xlsx'
+  link.download = 'JoinDoctor-' + book + '.xlsx'
   try { link.click() }
   finally { setTimeout(() => { URL.revokeObjectURL(url); downloads.delete(url) }, 1500) }
 }
@@ -193,6 +193,7 @@ function render(next: Page, downloading = false) {
     edit.id = 'edit-tables'
     context.append(edit)
     if (report) context.append(button('Change matching columns', () => navigate({ kind: 'rank' }), 'plain'))
+    if (report && page.goal === 'lookup') context.append(button('Change columns to bring over', () => navigate({kind:'rank'}), 'plain'))
     if (report) context.append(el('small', '', 'Changing tables or matching columns clears your approvals.'))
   }
   const content = view === 'input' ? inputView(page, files, dispatch, choose, () => loadSample('L'))
@@ -220,7 +221,7 @@ function receive({ data, state: nextState }: Reply) {
     try {
       if (action?.kind !== 'export') throw new Error()
       download(data, action.book)
-      status.textContent = action.book === 'audit' ? 'Audit report prepared for download.' : 'Merged workbook prepared for download.'
+      status.textContent = ({audit:'Audit report',merged:'Merged workbook',lookup:'Lookup workbook'})[action.book] + ' prepared for download.'
       opener?.focus()
     }
     catch { error({ code: 'output' }) }

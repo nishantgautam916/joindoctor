@@ -1,3 +1,4 @@
+import { lookupCounts, lookupStatus, lookupValues, selection, type Selection } from '../engine/lookup'
 import { requireValid } from '../engine/match'
 import { projectMerge, type Entry, type Projection, type Slot } from '../engine/merge'
 import { cellText, type Key, type RowId } from '../engine/model'
@@ -14,16 +15,16 @@ const width = (fields: string[]) => fields.map(() => 32)
 const keyText = (key?: Key) => key ? key[0] + ' ' + JSON.stringify(key[1]) : ''
 
 function summary(run: Run, sources: Sources, text: Presentation, output: Projection, download: Download,
-  tabs: string[]): Sheet {
+  tabs: string[], options?: Selection): Sheet {
   const { tables, columns, baseline, approved } = run
   const audit = download.book === 'audit', all = !audit && download.format !== 'matched'
   const headings = new Set<number>(), sections = new Set<number>()
   const grid: Grid = []
   const section = (s: string) => sections.add(grid.push([s]))
   const heading = (...titles: string[]) => headings.add(grid.push(titles))
-  grid.push([audit ? 'JoinDoctor · Audit report' : 'JoinDoctor · Merged workbook',
+  grid.push([options ? 'JoinDoctor · Lookup workbook' : audit ? 'JoinDoctor · Audit report' : 'JoinDoctor · Merged workbook',
     sources.every(s => s.sample) ? 'Sample data' : 'Private data'])
-  grid.push(['Goal', goals[audit ? 'audit' : download.format].title])
+  grid.push(['Goal', goals[options ? 'lookup' : audit ? 'audit' : download.format].title])
   grid.push(['Approved pairs', approved.pairs.length])
   for (const i of slots) grid.push(['Outside the merge · ' + text.full[i], tables[i].rows.length - approved.pairs.length])
   grid.push(['Every source row accounted for'])
@@ -33,6 +34,15 @@ function summary(run: Run, sources: Sources, text: Presentation, output: Project
     grid.push(['Matched', 'Confirmed pairs in main file order.'])
     for (const i of slots) grid.push([tabs[i], 'Filter Outcome for unmatched rows. Every row from ' + text.full[i] + ' with its comparison and outcome.'])
     grid.push(['Findings', 'Observed problems and possible changes. See Reference code for each finding.'])
+  } else if (options) {
+    const c = lookupCounts(output,options)
+    grid.push(['Lookup result','Every main row in source order, plus selected fields from confirmed partners.'],
+      ['Not merged','Every unpaired row with reasons. Only selected lookup fields are shown.'],
+      ['Lookup result rows',output.merged.length],['Not merged rows',output.exceptions.length],
+      ['Selected lookup positions',options.fields.map(c => c+1).join(', ')],
+      ['Text when no ID is found',options.missing],['Missing text scope','Only eligible singletons with no eligible partner. Never replaces a blank returned field.'],
+      ['Missing with text',c.withText],['Missing without text',c.withoutText],['Blocked main rows',c.blocked],
+      ['Column map scope','Includes original headings for omitted fields.'])
   } else {
     grid.push(['Merged', all ? goals[download.format].role + ' Missing partner fields are blank. Status explains why.'
       : 'Matched rows only. Each row contains one confirmed pair.'],
@@ -105,17 +115,35 @@ function paired(output: Projection, text: Presentation, download: Download) {
     })
 }
 
-function exceptions(output: Projection, text: Presentation) {
-  const fields = text.headings.flat()
+function lookupSheet(output: Projection, text: Presentation, options: Selection) {
+  const headers = [...text.headings[0], ...options.fields.map(c => text.headings[1][c])]
+  return table('Lookup result',[reference(text,0),reference(text,1),'Status','Missing text used',...headers],
+    [22,22,52,22,...width(headers)],output.merged.length,i => {
+      const item = output.merged[i], main = item.main!, lookup = item.lookup
+      const used = lookupStatus(item,options) === 'withText'
+      const status = lookup ? outcomeName(main.result.outcome,text.files) : explain(main.exception!,text.files)[0]
+      const row = [main.row.record,lookup?.row.record ?? '',status,used ? 'Yes' : 'No',
+        ...main.row.cells.map(cellText),...lookupValues(options,lookup,used)]
+      requireValid(row[0] === output.ledgers[0][i].row.record && (lookup ? 'R:'+row[1] === main.result.partner : row[1] === ''))
+      checkFields(row,4,text.headings[0].length,main)
+      options.fields.forEach((c,j) => requireValid(row[4+text.headings[0].length+j] ===
+        (lookup ? cellText(lookup.row.cells[c]) : main.exception?.reason === 'miss' ? options.missing : '')))
+      return row
+    })
+}
+
+function exceptions(output: Projection, text: Presentation, options?: Selection) {
+  const fields = options ? [...text.headings[0], ...options.fields.map(c => text.headings[1][c])] : text.headings.flat()
   return table('Not merged', ['Source file', 'Source record or row', 'Matching column', 'Original ID', ...why, ...fields],
     [40, 22, 40, 32, 52, 56, 40, ...width(fields)], output.exceptions.length, i => {
       const e = output.exceptions[i], slot = e.slot
       const row = [text.full[slot], e.row.record, text.selected[slot], cellText(e.result.projection.original),
         ...explain(e.exception!, text.files), ...slots.flatMap(j =>
-          j === slot ? e.row.cells.map(cellText) : text.headings[j].map(() => ''))]
+          j && options ? lookupValues(options,slot ? e : undefined) : j === slot ? e.row.cells.map(cellText) : text.headings[j].map(() => ''))]
       requireValid(row[0] === text.full[slot] && row[1] === e.row.record && !e.result.partner)
       checkFields(row, 7, text.headings[0].length, slot === 0 ? e : undefined)
-      checkFields(row, 7 + text.headings[0].length, text.headings[1].length, slot === 1 ? e : undefined)
+      if (options) options.fields.forEach((c,j) => requireValid(row[7+text.headings[0].length+j] === (slot ? cellText(e.row.cells[c]) : '')))
+      else checkFields(row, 7 + text.headings[0].length, text.headings[1].length, slot === 1 ? e : undefined)
       return row
     })
 }
@@ -164,11 +192,20 @@ function findings(run: Run, text: Presentation, notes: Map<RowId, string>) {
   [40, 36, 60, 54, 18, 18, 20, 20, 16, 60, 18, 18, 40, 40, 16], grid.length, i => grid[i])
 }
 
-export function sample(run: Run, text: Presentation, goal: Goal): Sample {
-  const output = projectMerge(run, goal === 'audit' ? 'matched' : goal)
-  const sheet = goal === 'audit' ? exceptions(output, text) : paired(output, text, { book: 'merged', format: goal })
-  return { title: goal === 'audit' ? 'Rows without a partner' : sheet.name, count: sheet.length - 1,
+export function sample(run: Run, text: Presentation, goal: Goal, options?: Selection): Sample {
+  const output = projectMerge(run, goal === 'lookup' ? 'allMain' : goal === 'audit' ? 'matched' : goal)
+  const sheet = goal === 'lookup' ? lookupSheet(output,text,options!) : goal === 'audit' ? exceptions(output, text) : paired(output, text, { book: 'merged', format: goal })
+  return { lookup: options && { ...options, ...lookupCounts(output,options) }, title: goal === 'audit' ? 'Rows without a partner' : sheet.name, count: sheet.length - 1,
     headers: sheet.row(0).map(String), rows: Array.from({length: Math.min(5, sheet.length - 1)}, (_,i) => sheet.row(i+1).map(String)) }
+}
+
+export function lookupWorkbook(run: Run, sources: Sources, value: Selection) {
+  const options = selection(value, run.tables[1].names.length)
+  requireValid(options)
+  const output = projectMerge(run,'allMain')
+  const text = presentation(sources,run.tables,run.columns)
+  return writeSheets([summary(run,sources,text,output,{book:'merged',format:'allMain'},[],options),
+    lookupSheet(output,text,options),exceptions(output,text,options)])
 }
 
 export function workbook(run: Run, sources: Sources, download: Download): Uint8Array {

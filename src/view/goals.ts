@@ -26,7 +26,7 @@ export function goalView(current: Goal | undefined, choose: (goal: Goal) => void
       choices.append(b)
     }
     if (merging) joins.forEach(card)
-    else { card('audit'); card('merge') }
+    else { card('audit'); card('merge'); card('lookup') }
     view.replaceChildren(intro, choices, el('p', 'guidance', 'You get checked values. No Excel formulas will run. A lookup skips repeated IDs.'),
       el('div', 'actions', merging && button('Back to goals', () => draw(false)), current && button('Keep current goal', keep)))
     view.querySelector('h1')?.focus()
