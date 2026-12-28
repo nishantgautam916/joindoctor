@@ -48,8 +48,8 @@ const requests = [], failures = [], pending = new Map()
 let localBlobs = 0
 let browser, socket, next = 0, monitoring = false
 
-async function waitFor(check, description) {
-  const until = Date.now() + 10000
+async function waitFor(check, description, timeoutMs = 10000) {
+  const until = Date.now() + timeoutMs
   while (Date.now() < until) {
     const result = await check()
     if (result) return result
@@ -122,9 +122,9 @@ async function exercise(send) {
     assert.ok(!exceptionDetails, 'Page expression failed')
     return result.value
   }
-  const ready = selector => waitFor(() => evaluate(
+  const ready = (selector, timeoutMs) => waitFor(() => evaluate(
     'document.querySelector("#app[aria-busy=false]") && !!document.querySelector(' + JSON.stringify(selector) + ')'
-  ), selector)
+  ), selector, timeoutMs)
   const key = async (key, code, virtualKey, modifiers = 0) => {
     for (const type of ['keyDown', 'keyUp']) {
       const text = key === 'Enter' ? '\r' : key === ' ' ? ' ' : ''
@@ -165,8 +165,10 @@ async function exercise(send) {
     assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true)
     assert.equal(await evaluate('devicePixelRatio'), deviceScaleFactor)
   }
+  // Live navigation can take longer than local UI updates, especially on an uncached reload.
+  const navigationTimeoutMs = live ? 60000 : 10000
   await send('Page.navigate', { url })
-  await ready('.sample')
+  await ready('.sample', navigationTimeoutMs)
   assert.match(await evaluate('document.querySelector("meta[http-equiv=Content-Security-Policy]").content'), /connect-src 'none'/)
   const historyLength = await evaluate('history.length')
   await layout(1280, 720)
@@ -347,7 +349,7 @@ async function exercise(send) {
   await send('Network.setBlockedURLs', { urls: [] })
   await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 })
   await send('Page.reload', { ignoreCache: true })
-  await ready('.sample')
+  await ready('.sample', navigationTimeoutMs)
   assert.equal(await evaluate('Array.from(document.querySelectorAll("input[type=file]")).every(i => !i.files.length)'), true)
   assert.equal(await evaluate('document.querySelector("#context").textContent'), '')
   console.log('Reload returned to empty file selection')

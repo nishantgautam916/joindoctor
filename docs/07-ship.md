@@ -39,9 +39,10 @@ The release target is `https://nishantgautam916.github.io/joindoctor/`. The [wor
 
 See the [Stage 7 evidence](../evidence/07-ship.md) for the clean checkout, file comparison and Chrome checks. The local server uses the same project path. Pages availability, runner access to npm and the SheetJS tarball, environment permissions, HTTPS, caching and asset serving depend on the real host.
 
-## Not yet verified: live URL
+## Live verification on 28 December 2026
 
-- URL to test — `https://nishantgautam916.github.io/joindoctor/`
-- Date, deployed commit and Actions run — pending
-- Initial load, offline smoke test, workbook read-back and request counts — pending
-- Previous verified revision or first-release unpublish procedure — pending
+The author made the repository public and selected GitHub Actions as the Pages source. Two earlier runs failed only at publication because Pages was disabled. The manual [Deploy JoinDoctor run 52247364223](https://github.com/nishantgautam916/joindoctor/actions/runs/52247364223) succeeded on `main` at `c957e60`.
+
+[JoinDoctor](https://nishantgautam916.github.io/joindoctor/) returned HTTP 200 over HTTPS for the page, script and stylesheet. All three matched the local build by SHA-256. Fresh Chrome displayed **Try with sample data**. The live test passed with zero network requests after readiness during the offline exercise, six local Blob events and zero logged failures. The sample went from 22 approved pairs to 23 after J02 and back to 22 after Undo. The workbook read-back and reload checks passed. See the [release evidence](../evidence/07-ship.md#live-verification-on-28-december-2026) for the timing retries and assertions.
+
+This was the first successful deployment. There was no previous revision to restore, so rollback follows the unpublish procedure above. Use `c957e60` as the verified revision for future releases.

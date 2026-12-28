@@ -8,7 +8,7 @@ Its key feature is a before-approval preview of which rows a fix recovers and wh
 
 ## Try it
 
-Live site: _added at release_
+[Open JoinDoctor](https://nishantgautam916.github.io/joindoctor/)
 
 Choose **Try with sample data** to load the two invented exports included with the app. The walkthrough with the sample's actual counts is in [docs/06-walkthrough.md](docs/06-walkthrough.md).
 
@@ -79,11 +79,11 @@ File data is processed in browser memory and included in the workbook only after
 
 The tool cannot establish that two identical IDs refer to the same business entity, infer a missing record's cause, or recover digits already lost by an upstream export. Key suggestions can be wrong, so check known records against another field. Repeated and collision groups need a human decision. Unicode cleanup is deliberately narrow; lowercasing is not full Unicode case folding.
 
-Stage 5 did not verify an 8 GB laptop timing trial, full XLSX expansion/output stress at the maximum limits, native browser zoom, screen-reader behavior, Excel desktop behavior, a participant study or deployment. T10 and T11 remain unrun. The 50,000-row benchmark and memory measurement recorded in [evidence/04-test.md](evidence/04-test.md) are measurements, not those acceptance trials. Worker startup/transport recovery and two minor internal cleanup items remain in the review backlog. No live URL has been published yet.
+The 8 GB laptop timing trial, full XLSX expansion/output stress at the maximum limits, native browser zoom, screen-reader behavior, Excel desktop behavior and participant study remain unverified. T10 and T11 remain unrun. The 50,000-row benchmark and memory measurement recorded in [evidence/04-test.md](evidence/04-test.md) are measurements, not those acceptance trials. Worker startup/transport recovery and two minor internal cleanup items remain in the review backlog.
 
 ## How it was built
 
-The project was produced in eight planned stages. Prompts link to the stage briefs; output links point to the main document or evidence record. Stage 8 is planned.
+The project was produced in eight planned stages. Prompts link to the stage briefs; output links point to the main document or evidence record.
 
 | Stage | Prompt | Output | Model / effort | Reason from the plan |
 | --- | --- | --- | --- | --- |
@@ -93,8 +93,8 @@ The project was produced in eight planned stages. Prompts link to the stage brie
 | 4 · Test | [04-test](prompts/04-test.md) | [04-test](evidence/04-test.md) | gpt-6.2-sol / high | Broad fixture generation and browser checks benefit from fast iteration against explicit expectations. |
 | 5 · Review | [05-review](prompts/05-review.md) | [05-review](docs/05-review.md) | gpt-6.3-astra / xhigh | Silent false matches and data leakage require challenging the assumptions behind passing tests. |
 | 6 · Document | [06-document](prompts/06-document.md) | [this README](README.md), [walkthrough](docs/06-walkthrough.md), [evidence index](evidence/README.md) | gpt-6-luna / low | This is a short translation of tested behaviour into instructions. |
-| 7 · Ship | [07-ship](prompts/07-ship.md) | [07-ship](docs/07-ship.md), [ship evidence](evidence/07-ship.md) | gpt-6.2-sol / medium | Hosting configuration and production verification need some troubleshooting. |
-| 8 · Automate | [08-automate](prompts/08-automate.md) | [automation definition](docs/08-automation.md), [Codex evidence pack](evidence/CODEX_EVIDENCE_PACK.md) | gpt-6-luna / medium | The workflow encodes commands already proven in stages 4 and 7. |
+| 7 · Ship | [07-ship](prompts/07-ship.md), [live verification](prompts/07b-live-verification.md) | [07-ship](docs/07-ship.md), [ship evidence](evidence/07-ship.md) | gpt-6.2-sol / medium | Hosting configuration and production verification need some troubleshooting. |
+| 8 · Automate | [08-automate](prompts/08-automate.md), [privacy](prompts/08b-evidence-redaction.md), [commit references](prompts/08c-hash-references.md), [review fix](prompts/08d-codex-pr-review-fix.md) | [automation and review](docs/08-automation.md), [Codex evidence pack](evidence/CODEX_EVIDENCE_PACK.md) | gpt-6-luna / medium, gpt-6.2-sol / medium and low | The workflow encodes commands already proven in stages 4 and 7. |
 
 
 ## Licence

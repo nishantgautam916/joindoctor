@@ -33,6 +33,24 @@ Both runs passed. After the sample button was ready, the test blocked HTTP and H
 - Mixed XLSX and CSV input, error recovery, inert markup, loss acknowledgement, keyboard override, pagination, reset, cancellation and restart passed. Storage remained empty. Reload after restoring the network returned to empty file selection.
 - The key assertion exposed two errors in the walkthrough. I corrected the column order and the field count to four per table. A direct Session run confirmed the suggestion, baseline and both preview totals.
 
-## Deployment status
+## Deployment rehearsal
 
-A local YAML structure check verified the triggers, main guard, permissions, full action commit pins, command order, artifact path and deploy dependency. GitHub Actions execution, the Linux runner, Pages hosting and the new `--live` mode remain unverified. The [release checklist](../docs/07-ship.md) records the remaining checks and rollback procedure. The 50,000-row cancellation case and performance benchmarks were outside this rehearsal.
+A local YAML structure check verified the triggers, main guard, permissions, full action commit pins, command order, artifact path and deploy dependency. The rehearsal covered local checks only. The 50,000-row cancellation case and performance benchmarks were outside this rehearsal.
+
+## Live verification on 28 December 2026
+
+The author reported that the repository became public and Pages used GitHub Actions. Two runs failed only at the publish step before Pages was enabled. The manual [Deploy JoinDoctor run 52247364223](https://github.com/nishantgautam916/joindoctor/actions/runs/52247364223) succeeded on `main` at `c957e608669ebccf69aaf1c760191f7ea72d41af`. This first release had no predecessor. The [rollback procedure](../docs/07-ship.md#rollback) starts with unpublishing the site. The verified revision for later rollbacks is `c957e60`.
+
+I fetched the [live page](https://nishantgautam916.github.io/joindoctor/) and its two linked assets over HTTPS. All returned HTTP 200. After `npm ci` installed 139 packages, `npm run build` passed both TypeScript checks and Vite with the same chunk-size warning as the rehearsal. The live SHA-256 hashes matched both the local build and the table above.
+
+| Path under /joindoctor/ | Content type | Bytes |
+| --- | --- | ---: |
+| Page | text/html | 2,069 |
+| assets/index-eU7mOxx_.js | application/javascript | 564,621 |
+| assets/index-RXhf1K5w.css | text/css | 7,579 |
+
+Fresh Chrome 159.0.8154.113 displayed **Try with sample data**. The original 10-second wait expired on initial load in three attempts and on uncached reload in another. An in-memory run with a 60-second wait passed. I extended only the two live navigation waits to 60 seconds in `tests/production.mjs` and reran `node tests/production.mjs --live` with `JOINDOCTOR_SMALL=1`. It exited 0.
+
+- After readiness the test blocked HTTP and HTTPS and emulated offline conditions. Keyboard selection confirmed Order ID and Reference for the two 40-row samples. J02 proposed 23 pairs from 22, with one recovered and zero at risk. Apply reached 23 and Undo restored 22.
+- The downloaded workbook contained Summary, Matched, Left, Right and Findings. Summary B9 was 22 and B7 began with `Rules none`. Matched had 22 pairs through row 23. Left and Right reached row 41.
+- Reset, cancellation with 3,000 rows per side, restart, keyboard navigation and browser storage checks passed. The offline interval recorded **0 network requests, 6 local Blob events and 0 logged failures**. After network access resumed, reload returned to empty file selection.
