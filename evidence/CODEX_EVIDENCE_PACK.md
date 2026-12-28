@@ -1,6 +1,6 @@
 # Codex evidence pack
 
-Generated 2026-12-28T06:42:13.891Z.
+Generated 2026-12-28T07:34:14.934Z.
 
 Rollout records that could not be parsed are counted per session. Command output bodies are omitted. Unknown command statuses mean the rollout did not expose a matching completion record in an interpretable form. Active turn time sums recorded completed and aborted turns across sessions, including approval reviews.
 
@@ -6521,10 +6521,10 @@ The user interrupted the previous turn on purpose. Any running unified exec proc
 ## 8 · follow-up · 01a2bb5b-4358-78b1-98dd-7ec273bae45c
 
 - Start: 2026-12-28T06:34:10.253Z
-- End: 2026-12-28T06:42:11.426Z
+- End: 2026-12-28T06:43:24.404Z
 - Model / effort: gpt-6.2-sol / medium
-- Turns / tokens: 1 / 1243366
-- Capabilities: non-interactive exec, session resume
+- Turns / tokens: 1 / 1626280
+- Capabilities: non-interactive exec, session resume, git commits, completed turn
 - Uninterpreted rollout records: 0
 
 **User prompts**
@@ -6625,6 +6625,14 @@ If an approval review times out, wait and retry the same command rather than end
 
 **Final assistant responses**
 
+```
+Committed the PR #1 fix as `ea9138d` on `stage-5-review`. The commit is local.
+
+**159 tests passed**, along with lint and the type-checked production build. The regenerated evidence pack is **420,783 bytes** across 46 sessions.
+
+Of the 120 commands in `1afe5bc`, **88 statuses changed** from `0`. Three changed to `1` and 85 to `unknown`. The summary now shows recorded effort and sums active turn time, excluding idle gaps between turns.
+```
+
 **Commands**
 
 - npm test — exit 0
@@ -6634,9 +6642,9 @@ If an approval review times out, wait and retry the same command rather than end
 ## 8 · follow-up · approval review · 01a2bb5b-4358-78b1-98dd-7ec273bae45c
 
 - Start: 2026-12-28T06:34:10.589Z
-- End: 2026-12-28T06:42:11.480Z
+- End: 2026-12-28T06:42:59.610Z
 - Model / effort: codex-auto-review / low
-- Turns / tokens: 32 / 1072498
+- Turns / tokens: 37 / 1358214
 - Capabilities: completed turn
 - Uninterpreted rollout records: 0
 
@@ -6846,6 +6854,325 @@ For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, 
 {"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Regenerating the final local evidence pack is explicitly requested and is a bounded artifact update with no external transfer."}
 ```
 
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only final verification checks status changes, pack size, redaction, and missing statuses as explicitly requested, with no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Staging these explicitly named files is a bounded, reversible Git-index update required for the user-requested commit."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only staged-diff summary is an authorized pre-commit scope check with no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The user explicitly requested this exact commit on the feature branch; it records only the reviewed, staged finite file set and is reversible via Git."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This final read-only status check confirms the requested commit and working-tree state without side effects."}
+```
+
+**Commands**
+
+
+## unmatched · 01a2bb8a-3e3c-7452-85b9-eacb64e67156
+
+- Start: 2026-12-28T07:25:29.137Z
+- End: 2026-12-28T07:34:10.554Z
+- Model / effort: gpt-6.2-sol / medium
+- Turns / tokens: 1 / 983904
+- Capabilities: non-interactive exec, session resume, git commits
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval, then exports an audit workbook with every source row accounted for.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Export: five sheets (`Summary`, `Matched`, `Left`, `Right`, `Findings`); Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Oversized output is refused before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Match only eligible, unique reciprocal 1:1 groups. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- Compare partners by row IDs against the last approved snapshot; preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-28</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+```
+# Stage 7 completion: live verification, and final evidence  (model: gpt-6.2-sol, effort: medium — same as stage 7)
+
+You are on branch `main`, which now contains the merged pull request #1 (merge commit `c957e60`). Read `docs/07-ship.md`, section "Not yet verified: live URL", and `docs/08-automation.md`. Your first commit must include this prompt file and the untracked `evidence/sessions/08d-codex-pr-review-fix.last-message.md`. You cannot push; the author pushes.
+
+Facts as of 28 December 2026:
+- The repository `nishantgautam916/joindoctor` was made public today. GitHub Pages source is "GitHub Actions". The "Deploy JoinDoctor" workflow was run manually on `main` at commit `c957e60` and succeeded (run 52247364223). Two earlier runs failed only at the publish step because Pages was not yet enabled; record that honestly.
+- The site is live at https://nishantgautam916.github.io/joindoctor/
+- The author created the weekly scheduled task in the Codex app: name "JoinDoctor weekly maintenance check", trigger Schedule, repeat Weekly, on Monday, 11:00 AM India Time, with the exact prompt from `docs/08-automation.md`. First scheduled run: Monday 4 January 2027.
+- Pull request #1 was reviewed twice by Codex on GitHub: at `1afe5bc` (one P2 finding) and at `ea9138d` after the fix ("Didn't find any major issues"), then merged with a merge commit.
+
+Do this:
+1. Run the live checks from the release checklist against the live URL: page, script and stylesheet load over HTTPS; then `npm run build` and `node tests/production.mjs --live` (sample loads, key pair confirmed, a fix approved and undone, workbook downloaded and read back, zero network requests after readiness). If the sandbox blocks network access, say exactly what was blocked; do not mark anything verified that you did not observe.
+2. Complete `docs/07-ship.md`: fill the live-URL section with what you verified and the evidence, the deployed commit, the workflow run, and the rollback revision. Update `evidence/07-ship.md` likewise.
+3. In `README.md`, replace the live-site placeholder with the live URL and make sure the stage table rows for 7 and 8 are complete.
+4. In `docs/08-automation.md`, record the scheduled task as created (settings above) and the second Codex review result and merge.
+5. Regenerate the evidence pack with `npm run evidence`. Confirm the privacy self-check passes and the pack is under 8 MB.
+6. Run lint and tests one at a time. Commit as `stage(7): verify live site and record release`, and if separate, `stage(8): record scheduled task, PR review outcome and final evidence pack`.
+
+If an approval review times out, wait and retry the same command rather than ending the turn. Reply with each live check and its result, the evidence pack size and session count, and the test count.
+
+```
+
+**Final assistant responses**
+
+**Commands**
+
+
+## approval review · 01a2bb8a-3e3c-7452-85b9-eacb64e67156
+
+- Start: 2026-12-28T07:25:29.436Z
+- End: 2026-12-28T07:34:10.636Z
+- Model / effort: codex-auto-review / low
+- Turns / tokens: 24 / 547144
+- Capabilities: completed turn
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval, then exports an audit workbook with every source row accounted for.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Export: five sheets (`Summary`, `Matched`, `Left`, `Right`, `Findings`); Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Oversized output is refused before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Match only eligible, unique reciprocal 1:1 groups. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- Compare partners by row IDs against the last approved snapshot; preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-28</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+**Final assistant responses**
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"risk_level":"medium","user_authorization":"medium","outcome":"allow","rationale":"This narrowly changes the local production test’s live-navigation timeout, preserving offline timeouts, to complete the explicitly requested live verification; it is reversible and has no destructive or data-exfiltration effect."}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This writes the explicitly requested release evidence, live-site links, and verification results to the named documentation files; the scope is bounded and reversible."}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This updates the explicitly requested automation documentation with the scheduled task and PR review/merge details, without external side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This regenerates the explicitly requested local evidence pack using its privacy check; the bounded output is a project artifact and no external data is sent."}
+```
+
 **Commands**
 
 
@@ -6859,11 +7186,24 @@ For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, 
 | 4 · TEST | gpt-6.2-sol | high | 2 | 119 | 18561525 | 24 min | 8 |
 | 5 · REVIEW | gpt-6.3-astra | xhigh | 4 | 136 | 25208303 | 35 min | 11 |
 | 6 · DOCUMENT | gpt-6-luna | low | 2 | 41 | 5685579 | 10 min | 2 |
-| 7 · SHIP | gpt-6.2-sol | medium | 2 | 64 | 6167331 | 16 min | 3 |
-| 8 · AUTOMATE | gpt-6-luna | medium | 4 | 82 | 9732175 | 24 min | 4 |
-| 8 · follow-up | gpt-6.2-sol | medium, low | 26 | 131 | 9862287 | 137 min | 4 |
+| 7 · SHIP | gpt-6.2-sol | medium | 2 | 64 | 6167331 | 16 min | 4 |
+| 8 · AUTOMATE | gpt-6-luna | medium | 4 | 82 | 9732175 | 24 min | 5 |
+| 8 · follow-up | gpt-6.2-sol | medium, low | 26 | 136 | 10530917 | 147 min | 5 |
+| unmatched | gpt-6.2-sol | medium | 1 | 1 | 983904 | unknown | 1 |
+| approval review | codex-auto-review | low | 1 | 24 | 547144 | 1 min | 1 |
 
 **Commits by stage**
+
+**Stage 7**
+
+- d3f7132 stage(7): verify live site and record release
+- 8514fb1 stage(7): record matching clean builds and offline Pages rehearsal
+- 4f9177d stage(7): stabilize build inputs and verify sample preview counts
+- 40716f1 stage(7): prepare checked Pages deployment and release checklist
+
+**Other**
+
+- c957e60 Merge pull request #1 from nishantgautam916/stage-5-review
 
 **Stage 1**
 
@@ -6919,14 +7259,9 @@ For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, 
 - e300d7b stage(6): clarify documented stage history
 - 3b01654 stage(6): document JoinDoctor workflow and limits
 
-**Stage 7**
-
-- 8514fb1 stage(7): record matching clean builds and offline Pages rehearsal
-- 4f9177d stage(7): stabilize build inputs and verify sample preview counts
-- 40716f1 stage(7): prepare checked Pages deployment and release checklist
-
 **Stage 8**
 
+- ea9138d stage(8): take nested exit status in evidence pack (Codex PR review finding)
 - 1afe5bc stage(8): correct commit references after history rewrite and tidy evidence pack outline
 - 5ffe199 stage(8): redact user folder name in every encoding and drop tool output bodies
 - 184eac1 stage(8): refresh evidence pack
