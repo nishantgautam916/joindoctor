@@ -5,6 +5,9 @@ import { assertProjection, projectMerge, type Projection } from '../src/engine/m
 import { suggest } from '../src/engine/suggest'
 import { explain, fileLabel, tabName, columnName } from '../src/labels'
 import { tables } from './fixtures/tables'
+import { reason, files } from './fixtures/reasons'
+import { workbook, rowsOf, ledgers } from './fixtures/workbooks'
+import * as XLSX from 'xlsx'
 
 function run(data: Tables, policy: Policy = defaults) {
   const columns = [0, 0] as const
@@ -79,6 +82,41 @@ test('first exclusion, collision, repeat and singleton precedence with reasons a
     expect(why.endsWith('.') && action.endsWith('.') && files.includes('file)')).toBe(true)
   }
   expect(explain(p.ledgers[0][17].exception!, names)[0]).toBe('This ID occurs more than once in b.csv (lookup file).')
+})
+
+test('closed exception copy and affected file for each original record in both directions', () => {
+  const left = [
+    { kind: 'error', value: '#N/A', formula: 'NA()' }, { kind: 'number', value: null, formula: '1+1' },
+    { kind: 'error', value: '#N/A' }, { kind: 'date', value: 45000 }, { kind: 'boolean', value: false },
+    1e15, { kind: 'unsupported', value: null }, '\u200b', '#N/A', '1e2', '00',
+    'A', 'A', 'B', 'B', '07', '7', 'C ', 'Z', '08', '8', { kind: 'number', value: 123, display: '1.23E2' }
+  ] as const
+  const right = ['B', 'B', '7', '7', 'C', 'Z', 'Z', '008', '8', 123]
+  for (const reverse of [false, true]) {
+    const job = run(reverse ? tables(right, [...left]) : tables([...left], right), { ...defaults, enabled: ['J07'] })
+    const expected = ['ffxtvnubpepllddccmrCC', 'ddccmrrCC']
+    if (reverse) expected.reverse()
+    const audit = XLSX.read(workbook({ ...job, ranking: suggest(job.tables) })).Sheets
+    const ledger = ledgers(audit)
+    const exceptions = expected.flatMap((codes, slot) => {
+      const rows = rowsOf(slot ? ledger.lookup : ledger.main).slice(1)
+      expect(rows.at(-1)!.slice(8, 13)).toEqual(['Exact match', expected[1 - slot].length + 2, '', '', ''])
+      return [...codes].map((code, i) => {
+        const copy = reason(code, slot, reverse)
+        expect(rows[i].slice(10, 13)).toEqual(copy)
+        return [files[slot], i + 2, ...copy]
+      })
+    })
+    for (const format of ['matched', 'allMain'] as const) {
+      const book = XLSX.read(workbook({ ...job, ranking: suggest(job.tables) }, { book: 'merged', format }))
+      expect(rowsOf(book.Sheets['Not merged']).slice(1).map(r => [...r.slice(0, 2), ...r.slice(4, 7)]))
+        .toEqual(exceptions)
+      if (format === 'allMain') {
+        expect(rowsOf(book.Sheets.Merged).slice(1, -1).map(r => r[2]))
+          .toEqual(exceptions.filter(r => r[0] === files[0]).map(r => r[2]))
+      }
+    }
+  }
 })
 
 test('display and tab labels keep roles, safe boundaries, extension and column position', () => {

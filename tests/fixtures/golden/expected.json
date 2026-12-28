@@ -18,5 +18,3 @@
   "inventory": {"enabled":["J03","J12"],"left":"CXCAA","right":"CCXAR","pairs":"2:3 3:4 4:2","exceptions":"ll:lm"},
   "billing": {"enabled":["J07"],"left":"XCEAA","right":"XCEAAR","pairs":"2:2 3:3","exceptions":"pdd:pddm"}
 }
-
-

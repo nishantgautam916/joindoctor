@@ -159,5 +159,3 @@ test.each(Object.keys(expected))('%s · file pair, reverse inputs and five-sheet
     { ...left, side: 'R', rows: left.rows.map(r => ({ ...r, id: `R:${r.record}` as const })) }
   ], true, [b.originals, a.originals])
 })
-
-
