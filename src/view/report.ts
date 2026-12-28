@@ -7,10 +7,10 @@ import { defaults, rules } from '../engine/model'
 import type { Change, Outcome, Policy } from '../engine/model'
 import type { Counts } from '../engine/report'
 import type { Detail, Filter, Report, Slice, Summary } from '../protocol'
-import { button, el, heading, raw, table, typed, visible } from './html'
+import { button, el, figures, heading, raw, table, typed, visible } from './html'
 import type { Dispatch } from './html'
 
-const changes: Record<Change, string> = { recovered: 'Recovered', atRisk: 'At risk', unresolved: 'Needs a decision', kept: 'Kept' }
+const changes: Record<Change, string> = { recovered: 'Recovered', atRisk: 'At risk', unresolved: 'Unresolved · Needs a decision', kept: 'Kept' }
 const meaning: Record<Change, string> = {
   recovered: 'Two previously unmatched rows would pair.',
   atRisk: 'An approved pair would break.',
@@ -232,14 +232,19 @@ export function reportView(data: Report, dispatch: Dispatch, next: () => void): 
     ...data.summaries.map((s, i) => finding(s, i, dispatch, preview, data.text)))
   const sample = data.sample
   const lookup = sample.lookup
+  const count = pairs(data.current)
+  const outside = slots.map(i=>data.current.excluded[i]+data.current.ambiguous[i]+data.current.leftOnly[i]+data.current.rightOnly[i])
+  const strip = data.goal === 'audit' ?
+    figures([[outside[0], 'Unmatched · '+data.text.files[0]],[outside[1], 'Unmatched · '+data.text.files[1]],[count,'Confirmed pairs']]) :
+    figures([[sample.count, sample.title+' rows'],[count,'Confirmed pairs'],[outside[0]+outside[1],'Not merged rows']])
   const body = el('div', 'results', !preview && el('section', 'output',
     el('p','lead',goals[data.goal].role),
     lookup && el('p','',lookup.paired + ' paired · ' + (lookup.withText+lookup.withoutText) + ' misses · ' +
       lookup.withText + ' with missing text · ' + lookup.blocked + ' blocked'),
     lookup && inspect('ambiguous',dispatch,'Inspect repeated rows',data.current.ambiguous[0]+data.current.ambiguous[1]),
-    table(sample.title + ' · ' + sample.count + ' rows · first five shown', sample.headers, sample.rows)),
+    table(sample.title + ' · ' + sample.count + ' rows · preview', sample.headers, sample.rows)),
     snapshot(data, dispatch), preview && approval(data, dispatch), details, findings)
   body.id = 'decisions'
-  return el('div', '', lead, el('div', 'report-grid', el('aside', 'panel', editor(data, dispatch),
+  return el('div', '', lead, !preview && strip, el('div', 'report-grid', el('aside', 'panel', editor(data, dispatch),
     button('Discard draft', () => dispatch({ kind: 'discard' }), 'plain')), body))
 }

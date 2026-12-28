@@ -1,4 +1,4 @@
-# Optional desktop check for the three synthetic Chrome downloads in the temporary profile.
+# Optional desktop check for the synthetic Chrome downloads in the temporary profile.
 param([Parameter(Mandatory = $true)][string]$Profile)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -24,7 +24,7 @@ try {
     $excel.DisplayAlerts = $false
     $excel.EnableEvents = $false
     $excel.AutomationSecurity = 3
-    foreach ($kind in 'matched', 'allMain', 'audit') {
+    foreach ($kind in 'matched', 'allMain', 'audit', 'allLookup', 'full', 'lookup', 'totals') {
         $path = Join-Path $Profile ($kind + '.xlsx')
         Check-Xml $path
         $book = $excel.Workbooks.Open($path, 0, $true)
@@ -33,7 +33,7 @@ try {
                 throw 'Unexpected workbook state'
             }
             if ($book.ActiveSheet.Range('A1').Font.Size -ne 16) { throw 'Missing cover style' }
-            $expected = if ($kind -eq 'audit') { 5 } else { 3 }
+            $expected = if ($kind -eq 'audit') { 5 } elseif ($kind -eq 'totals') { 4 } else { 3 }
             if ($book.Worksheets.Count -ne $expected) { throw 'Unexpected tab count' }
             for ($i = 2; $i -le $expected; $i++) {
                 $sheet = $book.Worksheets.Item($i)
@@ -41,13 +41,16 @@ try {
                 $window = $excel.ActiveWindow
                 $header = $sheet.Range('A1')
                 if (!$window.FreezePanes -or $window.SplitRow -ne 1 -or !$header.Font.Bold -or
-                    !$header.WrapText -or $header.Font.Size -ne 11 -or $header.Interior.Color -ne 5661448) {
+                    !$header.WrapText -or $header.Font.Size -ne 11 -or $header.Interior.Color -ne 5793792) {
                     throw 'Invalid data sheet styling or frozen row'
                 }
                 if (!$sheet.AutoFilterMode -or $sheet.AutoFilter.Range.Address() -ne $sheet.UsedRange.Address()) {
                     throw 'Filter range does not cover the table'
                 }
-                if ($i -eq 2) {
+                if ($kind -eq 'totals' -and $i -eq 3) {
+                    if ($excel.WorksheetFunction.Sum($sheet.Range('K2:K26')) -ne 440) { throw 'Incorrect group sum' }
+                }
+                if ($i -eq 2 -and $kind -in 'matched','allMain','audit') {
                     $count = if ($kind -eq 'allMain') { 40 } else { 23 }
                     if ($sheet.UsedRange.Rows.Count -ne ($count + 1)) { throw 'Incorrect pair sheet size' }
                     $sheet.AutoFilter.Range.AutoFilter(3, 'Exact match') | Out-Null

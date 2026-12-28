@@ -1,6 +1,6 @@
 import type { GroupFilter, GroupPage, GroupReport } from '../groupDetails'
 import { policyText, slots } from '../labels'
-import { button, el, heading, table, type Dispatch } from './html'
+import { button, el, figures, heading, table, type Dispatch } from './html'
 import { editor } from './report'
 
 const filters: Record<GroupFilter,string> = {
@@ -53,7 +53,7 @@ export function groupView(data:GroupReport,dispatch:Dispatch,downloading:boolean
   const {shown:s,text:t,changes} = data
   const intro = heading(downloading ? 'Download your results' : 'Review totals by ID',
     'Matching '+t.selected.join(' with ')+' · Amount column · '+t.headings[1][data.column])
-  const stats = el('section','snapshot',el('h2','',s.shared+' shared IDs'+(changes?' · Preview only':'')),
+  const stats = el('section','snapshot',figures([[s.shared,'Shared IDs'],[s.dispositions.Added,'Lookup rows added'],[s.withheld,'Withheld totals']]),el('h2','',s.shared+' shared IDs'+(changes?' · Preview only':'')),
     el('p','muted',data.baseline.shared+' original · '+data.current.shared+' approved · '+policyText(data.approved)),
     el('p','lead',s.dispositions.Added+' rows added · '+s.dispositions['Blank amount']+' blank amounts · '+s.withheld+' totals withheld'),
     !!s.withheld && el('p','warning','Some totals are missing. Check Lookup rows before using these results.'),

@@ -46,7 +46,7 @@ const messages: Record<string, string> = {
   loss: 'Acknowledge the number of lost pairs first.',
   stale: 'This preview has changed. Discard it and preview again.',
   switch: 'A partner would change. Inspect switched rows and revise the proposal.',
-  output: "We couldn't create this workbook intact. Check the output limits or try the other download. Your approved result is still available.",
+  output: "We couldn't create this workbook intact. Check the output limits. Your approved result is still available.",
   check: 'The reconciliation check failed. Reset and verify the inputs.',
   worker: 'The local worker stopped. Reset to start again.'
 }
@@ -170,8 +170,11 @@ function chooseGoal() {
 
 function steps(index: number) {
   byId('steps').replaceChildren(...['Goal', 'Files and columns', 'Review', 'Download'].map((label, i) => {
-    const step = el('span', i < index ? 'done' : '', el('b', '', i < index ? '✓' : String(i + 1)), label)
-    if (index === i) step.setAttribute('aria-current', 'step')
+    const step = el('li', i < index ? 'done' : '', el('b', '', i < index ? '✓' : String(i + 1)), label)
+    if (index === i) {
+      step.setAttribute('aria-current', 'step')
+      byId('current-step').textContent = 'Step ' + (i+1) + ' of 4 · ' + label
+    }
     return step
   }))
 }
@@ -293,6 +296,7 @@ function clear() {
   root.replaceChildren()
   context.replaceChildren()
   byId('steps').replaceChildren()
+  byId('current-step').textContent = ''
   pending(true, 'Loading local tools…')
 }
 

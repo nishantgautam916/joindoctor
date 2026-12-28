@@ -12,6 +12,30 @@ const server = await createServer({ server: { middlewareMode: true, hmr: false, 
 try {
   const { Session } = await server.ssrLoadModule('/src/session.ts')
   const { readTable } = await server.ssrLoadModule('/src/io/read.ts')
+  const { calculateGroups, compareGroups } = await server.ssrLoadModule('/src/engine/groups.ts')
+  const { amount } = await server.ssrLoadModule('/src/engine/amount.ts')
+  const { defaults } = await server.ssrLoadModule('/src/engine/model.ts')
+  const decimalStart = performance.now()
+  for (let i=0; i<50000; i++) assert.equal(amount({kind:'text',value:'-0.000125'}).value,-125n)
+  const decimalMs = Math.round(performance.now()-decimalStart)
+  function groupCase(single) {
+    const tables = ['L','R'].map(side => ({side,names:['ID','Value'],header:1,
+      rows:Array.from({length:50000},(_,i)=>({id:side+':'+(i+2),record:i+2,
+        cells:[{kind:'text',value:single ? 'repeat' : 'KEY'+i},{kind:'text',value:'0.25'}]}))}))
+    const input = {tables,columns:[0,0],column:1,tokens:new Map()}
+    const start = performance.now()
+    const groups = calculateGroups(input,defaults)
+    const computed = performance.now()
+    assert.equal(groups.groups.length,single ? 1 : 50000)
+    assert.equal(groups.dispositions.Added,50000)
+    assert.equal(groups.groups[0].total,single ? 12500 : 0.25)
+    const impact = compareGroups(groups,calculateGroups(input,{...defaults,enabled:['J09']}))
+    assert.deepEqual(impact.counts.kept,[50000,50000])
+    console.log({decimalMs,groups:groups.groups.length,calculationMs:Math.round(computed-start),
+      previewMs:Math.round(performance.now()-computed),processPeakRssKiB:process.resourceUsage().maxRSS})
+  }
+  groupCase(true)
+  groupCase(false)
   const ids = Array.from({ length: 50000 }, (_, i) => 'ID-' + (i + 1))
   const input = new TextEncoder().encode('ID\n' + ids.join('\n'))
   const session = new Session()

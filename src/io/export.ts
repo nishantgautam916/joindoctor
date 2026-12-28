@@ -19,6 +19,7 @@ function summary(run: Run, sources: Sources, text: Presentation, output: Project
   const { tables, columns, baseline, approved } = run
   const audit = download.book === 'audit', all = !audit && download.format !== 'matched'
   const headings = new Set<number>(), sections = new Set<number>()
+  const warnings = new Set<number>()
   const grid: Grid = []
   const section = (s: string) => sections.add(grid.push([s]))
   const heading = (...titles: string[]) => headings.add(grid.push(titles))
@@ -54,6 +55,7 @@ function summary(run: Run, sources: Sources, text: Presentation, output: Project
     ['Record numbers', 'CSV numbers count logical records. Excel numbers count worksheet rows. Both include the header and any skipped records.'],
     ['Values', 'Source numbers are text. Dates can appear as stored numbers. Formula text is literal.'],
     ['Privacy', 'This workbook contains file names and original data. Save it somewhere private.'])
+  warnings.add(grid.length)
   if (audit) grid.push([observed, 'The approved comparison shows this issue. It may still need a decision.'],
     [possible, 'A proposal is a suggestion. Gains and losses cover all rows under that policy.'],
     ['Counting findings', 'Rows and policies can overlap. Do not add finding counts or possible gains.'])
@@ -82,7 +84,7 @@ function summary(run: Run, sources: Sources, text: Presentation, output: Project
   heading('File', 'Position', 'Original heading', 'Matching column?')
   for (const i of slots) tables[i].names.forEach((name, j) =>
     grid.push([text.files[i], j + 1, name, j === columns[i] ? 'Yes' : 'No']))
-  return { name: 'Summary', widths: [48, 60, 48, 22], cover: { headings, sections }, length: grid.length, row: i => grid[i] }
+  return { name: 'Summary', widths: [48, 60, 48, 22], cover: { headings, sections, warnings }, length: grid.length, row: i => grid[i] }
 }
 
 export function table(name: string, headers: string[], widths: number[], count: number, make: (i: number) => Field[]): Sheet {

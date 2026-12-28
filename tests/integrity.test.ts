@@ -16,10 +16,10 @@ function checkPackage(bytes: Uint8Array) {
     if (part.name.endsWith('.rels')) expect(Buffer.from(part.content).toString()).not.toContain('TargetMode="External"')
   }
   const styles = xml('styles')
-  expect(styles).toContain('<cellXfs count="5">')
+  expect(styles).toContain('<cellXfs count="9">')
   expect(styles).toContain('rgb="FFFFFFFF"')
-  expect(styles).toContain('rgb="FF086356"')
-  expect(styles.match(/wrapText="1"/g)).toHaveLength(4)
+  expect(styles).toContain('rgb="FF006858"')
+  expect(styles.match(/wrapText="1"/g)).toHaveLength(8)
   const filters: string[] = []
   for (const [i, name] of book.SheetNames.entries()) {
     const sheet = book.Sheets[name]
@@ -41,7 +41,10 @@ function checkPackage(bytes: Uint8Array) {
     for (const row of content.matchAll(/<row r="(\d+)">([^]*?)<\/row>/g)) {
       const cells = [...row[2].matchAll(/<c s="(\d+)"/g)]
       expect(cells).toHaveLength(e.c + 1)
-      expect(cells.every(c => c[1] === (row[1] === '1' ? '2' : '1'))).toBe(true)
+      expect(cells.every((c,j) => {
+        const cell = sheet[XLSX.utils.encode_col(j)+row[1]]
+        return c[1] === (row[1] === '1' ? '2' : cell.t === 'n' ? Number.isInteger(cell.v) ? '7' : '8' : '1')
+      })).toBe(true)
     }
     if (!e.r) {
       expect(content).not.toContain('<autoFilter')

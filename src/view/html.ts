@@ -15,6 +15,10 @@ export function button(label: string, click: (button: HTMLButtonElement) => void
   b.onclick = () => click(b)
   return b
 }
+export function figures(items: [number,string][]) {
+  return el('div','figures',...items.map(([n,label])=>el('div','',el('strong','',String(n)),el('span','',label))))
+}
+
 export function heading(title: string, hint: string): HTMLElement {
   const h = el('h1', '', title)
   h.tabIndex = -1

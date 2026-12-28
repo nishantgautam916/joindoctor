@@ -156,14 +156,19 @@ async function exercise(send) {
     await ready(selector)
     assert.equal(await evaluate('document.activeElement.id'), kind, 'Return focus after saving')
     assert.equal(await evaluate('document.querySelector("#status").textContent'),
-      kind === 'merged' ? 'Merged workbook prepared for download.' : 'Audit report prepared for download.')
+      ({merged:'Merged workbook',audit:'Audit report',totals:'Totals workbook',lookup:'Lookup workbook'})[kind] + ' prepared for download.')
     const path = join(profile, 'JoinDoctor-' + kind + '.xlsx')
     await waitFor(() => completed === before + 1, 'Chrome to finish writing the workbook')
     const bytes = await readFile(path)
     const book = XLSX.read(bytes, { type: 'buffer' })
     if (excelCopy && process.env.JOINDOCTOR_EXCEL === '1') await rename(path, join(profile, excelCopy + '.xlsx'))
     else await unlink(path)
-    assert.deepEqual(book.SheetNames, kind === 'merged' ? ['Summary', 'Merged', 'Not merged'] :
+    if (kind === 'totals') {
+      assert.deepEqual(book.SheetNames,['Summary','Main result','By ID','Lookup rows'])
+      assert.equal(rows(book.Sheets['By ID']).length,count)
+      return book.Sheets
+    }
+    assert.deepEqual(book.SheetNames, kind === 'lookup' ? ['Summary','Lookup result','Not merged'] : kind === 'merged' ? ['Summary', 'Merged', 'Not merged'] :
       ['Summary', 'Matched', ...tabs, 'Findings'])
     assert.equal(rows(book.Sheets.Summary).find(r => r[0] === 'Approved pairs')[1], count)
     assert.equal(book.Sheets.Summary.B1.v, tabs === sampleTabs ? 'Sample data' : 'Private data')
@@ -269,6 +274,8 @@ async function exercise(send) {
   assert.match(await evaluate('document.querySelector("meta[http-equiv=Content-Security-Policy]").content'), /connect-src 'none'/)
   const historyLength = await evaluate('history.length')
   await layout(1280, 720)
+  assert.equal(await evaluate('document.querySelectorAll(".goal svg").length'),4)
+  assert.ok(await evaluate('document.querySelector(".goals").getBoundingClientRect().bottom <= innerHeight'))
   await evaluate(`(() => {
     const create = URL.createObjectURL.bind(URL), revoke = URL.revokeObjectURL.bind(URL)
     const active = new Set()
@@ -541,6 +548,54 @@ async function exercise(send) {
   assert.ok(await evaluate('document.querySelector(".downloads").textContent.includes("No pairs were confirmed.")'))
   await layout(640, 360, 2)
   console.log('Duplicate-only, tentative, tied and empty suggestions, manual selection and zero pairs verified')
+  await send('Emulation.setEmulatedMedia',{features:[{name:'forced-colors',value:'active'},{name:'prefers-reduced-motion',value:'reduce'}]})
+  for (const goal of ['audit','allLookup','full','lookup','totals']) {
+    await press('#reset')
+    await ready('#goal-merge')
+    await layout(320,640)
+    if (['allLookup','full'].includes(goal)) await pickMerge(goal)
+    else await press('#goal-'+goal)
+    await ready('.sample')
+    await press('.sample')
+    await ready('#suggestion-0')
+    await layout(320,640)
+    assert.match(await evaluate('document.querySelector(".candidate strong").textContent'), /Order ID.*Reference/)
+    await press('#suggestion-0',true)
+    if (goal === 'lookup') await press('.stack fieldset input[type=checkbox]',true)
+    if (goal === 'totals') {
+      await press('#amount',true)
+      await key('Home','Home',36)
+      await key('ArrowDown','ArrowDown',40)
+      await key('ArrowDown','ArrowDown',40)
+      await key('Enter','Enter',13)
+      await ready('#confirm:enabled')
+      assert.match(await evaluate('document.querySelector("#profile").textContent'),/40 numeric/)
+    }
+    await ready('#confirm:enabled')
+    await press('#confirm')
+    await ready('#continue')
+    await layout(320,640)
+    await press('#continue')
+    const book = ['full','allLookup'].includes(goal) ? 'merged' : goal
+    await ready('#'+book)
+    await layout(320,640)
+    const sheets = await download(book,goal === 'totals' ? 25 : 22,sampleTabs,goal === 'audit' ? undefined : goal)
+    if (goal === 'totals') {
+      assert.equal(rows(sheets['By ID']).reduce((sum,r)=>sum+Number(r[10]),0),440)
+      assert.equal(rows(sheets['Lookup rows']).length,40)
+      assert.equal(rows(sheets['Main result']).length,40)
+    } else if (book !== 'audit') {
+      const result = rows(sheets[book === 'merged' ? 'Merged' : 'Lookup result'])
+      assert.equal(result.length,goal === 'full' ? 58 : 40)
+      assert.ok(await evaluate('document.querySelector(".preview-counts").textContent.includes("· '+result.length+' rows")'))
+      assert.equal(rows(sheets['Not merged']).length,36)
+      if (goal === 'allLookup') assert.deepEqual(result.map(r=>r[1]),Array.from({length:40},(_,i)=>i+2))
+      if (goal === 'full') assert.ok(result.slice(22,40).every(r=>!r[1]) && result.slice(40).every(r=>!r[0]))
+      if (goal === 'lookup') assert.equal(result[29].at(-1),'')
+    }
+  }
+  console.log('All sample goals, 320 CSS pixels, forced colours and reduced motion verified')
+  await waitFor(() => evaluate('window.activeDownloads() === 0'), 'download URL revocation')
   assert.equal(await evaluate('location.href'), url)
   assert.equal(await evaluate('history.length'), historyLength)
   assert.equal(await evaluate('history.state'), null)

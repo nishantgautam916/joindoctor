@@ -88,7 +88,8 @@ function cover(run: GroupRun, sources: Sources, t: Presentation): Sheet {
   const grid: Grid = [['JoinDoctor · Add up values per ID',sources.every(x => x.sample) ? 'Sample data' : 'Private data'],
     ['Shared IDs',c.shared],['Repeated main rows',c.repeated],['Use By ID',repeatedWarning],
     ['Withheld groups',c.withheld],['Blank amounts',c.dispositions['Blank amount']]]
-  if (c.withheld) grid.push(['Check totals',heldWarning])
+  const warnings = new Set<number>([4]), losses = new Set<number>()
+  if (c.withheld) losses.add(grid.push(['Check totals',heldWarning]))
   grid.push(['Every source row accounted for'])
   const headings = new Set<number>(), sections = new Set<number>()
   const heading = (...row: string[]) => headings.add(grid.push(row))
@@ -117,7 +118,7 @@ function cover(run: GroupRun, sources: Sources, t: Presentation): Sheet {
   heading('File','Position','Original heading','Field role')
   for (const slot of slots) tables[slot].names.forEach((name,j) => grid.push([t.files[slot],j+1,name,
     run.columns[slot] === j ? 'Matching ID' : !slot ? 'Main field' : run.column === j ? 'Amount' : 'Omitted']))
-  return {name:'Summary',widths:[48,60,48,26],length:grid.length,cover:{headings,sections},row:i=>grid[i]}
+  return {name:'Summary',widths:[48,60,48,26],length:grid.length,cover:{headings,sections,warnings,losses},row:i=>grid[i]}
 }
 
 export function groupWorkbook(run: GroupRun, sources: Sources) {
