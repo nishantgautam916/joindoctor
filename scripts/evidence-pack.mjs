@@ -45,16 +45,39 @@ function commandLines(name, input) {
   return [...String(input).matchAll(calls)].map((match) => match[2]).filter((line) => !line.includes('$' + '{'));
 }
 
-function exitStatus(output) {
-  const value = Array.isArray(output) ? output[0]?.text : output;
-  if (typeof value === 'object') return Number.isInteger(value?.exit_code) ? String(value.exit_code) : 'unknown';
-  if (typeof value === 'string' && value.trimStart().startsWith('{')) {
-    try { return exitStatus(JSON.parse(value)); } catch { return 'unknown'; }
+function exitStatus(value) {
+  if (typeof value === 'object') {
+    return Number.isInteger(value?.exit_code) ? String(value.exit_code) : 'unknown';
   }
-  const header = String(value ?? '').split(/\r?\n(?:Output:|Final output:)/i, 1)[0];
-  const status = header.match(/^(?:Process exited with code |exit_code[=: ]+)(-?\d+)\s*$/im);
-  if (status) return status[1];
-  return /^Script (?:completed|succeeded)\b/.test(header) ? '0' : 'unknown';
+  const header = String(value ?? '').split(/(?:^|\r?\n)(?:Output:|Final output:)/i, 1)[0];
+  const status = header.match(/^(?:Process exited with code |exit_code[=: ]+)(-?\d+)\s*$/i);
+  return status?.[1] ?? 'unknown';
+}
+
+function commandStatuses(output) {
+  const text = Array.isArray(output) && output.every(block => typeof block?.text === 'string')
+    ? output.map(block => block.text).join('\n') : output;
+  const body = typeof text === 'string'
+    ? text.replace(/^Script (?:completed|succeeded)\b[^\n]*\r?\n(?:Wall time [^\n]*\r?\n)?(?:Output:\r?\n)?/, '').trim()
+    : text;
+
+  // The wrapper can print one JSON result, an array, or separate results on successive lines.
+  let results;
+  try {
+    const parsed = typeof body === 'string' ? JSON.parse(body) : body;
+    results = Array.isArray(parsed) ? parsed : [parsed];
+  } catch {
+    results = [];
+    for (const line of body.split(/\r?\n/)) {
+      if (!line.trimStart().startsWith('{')) continue;
+      try {
+        const result = JSON.parse(line);
+        if ('exit_code' in result || 'session_id' in result || 'output' in result) results.push(result);
+      } catch { continue; }
+    }
+    if (!results.length) results.push(body);
+  }
+  return results.map(result => exitStatus(result?.status === 'fulfilled' ? result.value : result));
 }
 
 export function parseRollout(text, repoPath = repo) {
@@ -69,9 +92,9 @@ export function parseRollout(text, repoPath = repo) {
       const record = JSON.parse(line);
       const payload = record.payload;
       if (['function_call_output', 'custom_tool_call_output'].includes(payload?.type)) {
-        record.payload = { type: payload.type, call_id: payload.call_id, status: exitStatus(payload.output) };
+        record.payload = { type: payload.type, call_id: payload.call_id, statuses: commandStatuses(payload.output) };
       } else if (record.type === 'event_msg' && payload?.type !== 'token_count') {
-        record.payload = { type: payload?.type };
+        record.payload = { type: payload?.type, duration_ms: payload?.duration_ms };
       }
       records.push(record);
     } catch { malformed++; }
@@ -92,7 +115,11 @@ export function parseRollout(text, repoPath = repo) {
   let turnCount = 0;
   let stage = '';
   let model = meta.model || '';
-  let effort = '';
+  const efforts = new Set();
+  let fallbackEffort = meta.effort || meta.reasoning_effort || '';
+  let activeMs = 0;
+  let timedTurns = 0;
+  let turnStart;
   let started = meta.timestamp || records[0]?.timestamp || '';
   let ended = records.at(-1)?.timestamp || started;
   let tokenTotal = 0;
@@ -102,7 +129,23 @@ export function parseRollout(text, repoPath = repo) {
   for (const r of records) {
     ended = r.timestamp || ended;
     const p = r.payload || {};
-    if (r.type === 'turn_context') { model = p.model || model; effort = p.reasoning_effort || effort; turnCount++; }
+    if (r.type === 'turn_context') {
+      model = p.model || model;
+      const effort = p.effort || p.reasoning_effort;
+      if (effort) efforts.add(effort);
+      turnCount++;
+    }
+    if (r.type === 'event_msg' && ['task_started', 'turn_started'].includes(p.type)) {
+      turnStart = Date.parse(r.timestamp);
+    }
+    if (r.type === 'event_msg' && ['task_complete', 'turn_complete', 'turn_aborted'].includes(p.type)) {
+      const duration = p.duration_ms ?? (Date.parse(r.timestamp) - turnStart);
+      if (Number.isFinite(duration) && duration >= 0) {
+        activeMs += duration;
+        timedTurns++;
+      }
+      turnStart = undefined;
+    }
     if (p.type === 'message') {
       const body = (p.content || []).map((c) => c.text || '').join('\n');
       // Approval requests embed entire tool transcripts as synthetic user messages.
@@ -111,7 +154,7 @@ export function parseRollout(text, repoPath = repo) {
       if (p.role === 'assistant' && (p.phase === 'final' || p.phase === 'final_answer')) finals.push(safe(body));
       if (p.role === 'user') {
         const setting = body.match(/Stage\s+\d+\s+of\s+8[^\n]*?model:\s*([^,\s)]+)[,;]\s*effort:\s*([^,\s)]+)/i);
-        if (setting) { model = setting[1]; effort = setting[2]; }
+        if (setting) { model = setting[1]; fallbackEffort ||= setting[2]; }
       }
     }
     if (p.type === 'token_count') {
@@ -135,9 +178,10 @@ export function parseRollout(text, repoPath = repo) {
       if (/git\s+commit/.test(inputText)) capabilities.add('git commits');
     }
     if (r.type === 'response_item' && ['function_call_output', 'custom_tool_call_output'].includes(p.type)) {
-      for (const command of callCommands.get(p.call_id) || []) {
-        commands.push({ command: safe(command), status: p.status });
-      }
+      const lines = callCommands.get(p.call_id) || [];
+      // An incomplete batch cannot establish which command produced a given result.
+      const statuses = p.statuses.length === lines.length ? p.statuses : [];
+      lines.forEach((command, i) => commands.push({ command: safe(command), status: statuses[i] ?? 'unknown' }));
       callCommands.delete(p.call_id);
     }
     if (p.type === 'task_complete' || p.type === 'turn_complete') capabilities.add('completed turn');
@@ -146,7 +190,7 @@ export function parseRollout(text, repoPath = repo) {
   if (/auto_review/.test(rawMeta)) capabilities.add('automatic approval review');
   if (meta.permission_profile?.file_system) capabilities.add('sandboxed command execution');
   if (commands.some((c) => /git\s+commit/.test(c.command))) capabilities.add('git commits');
-  return { stage: stage || 'unmatched', id: meta.session_id || get('session_id') || path.basename(repoPath), started, ended, model: safe(model), effort: safe(effort), prompts, finals, commands, capabilities: [...capabilities], turns: turnCount || prompts.length, tokens: tokenTotal, malformed };
+  return { stage: stage || 'unmatched', id: meta.session_id || get('session_id') || path.basename(repoPath), started, ended, activeMs: timedTurns ? activeMs : null, model: safe(model), effort: safe([...efforts].join(', ') || fallbackEffort), prompts, finals, commands, capabilities: [...capabilities], turns: turnCount || prompts.length, tokens: tokenTotal, malformed };
 }
 
 function walk(dir) {
@@ -164,7 +208,7 @@ function quoteBody(body) {
 }
 
 export function buildPack(sessions, commits = '') {
-  const lines = ['# Codex evidence pack', '', `Generated ${new Date().toISOString()}.`, '', 'Rollout records that could not be parsed are counted per session. Command output bodies are omitted. Unknown command statuses mean the rollout did not expose a matching completion record in an interpretable form.', ''];
+  const lines = ['# Codex evidence pack', '', `Generated ${new Date().toISOString()}.`, '', 'Rollout records that could not be parsed are counted per session. Command output bodies are omitted. Unknown command statuses mean the rollout did not expose a matching completion record in an interpretable form. Active turn time sums recorded completed and aborted turns across sessions, including approval reviews.', ''];
   sessions = sessions.map(s => ({ ...s })).sort((a, b) => a.started.localeCompare(b.started));
   const parents = sessions.filter(s => s.model !== 'codex-auto-review' && s.stage !== 'unmatched');
   for (const s of sessions) {
@@ -185,7 +229,7 @@ export function buildPack(sessions, commits = '') {
     }
     lines.push('');
   }
-  lines.push('## Summary', '', '| Stage | Model | Effort | Sessions | Turns | Tokens | Duration | Commits |', '|---|---|---:|---:|---:|---:|---:|---|');
+  lines.push('## Summary', '', '| Stage | Model | Effort | Sessions | Turns | Tokens | Active turn time | Commits |', '|---|---|---:|---:|---:|---:|---:|---|');
   const grouped = new Map();
   for (const line of String(commits || '').split(/\r?\n/).filter(Boolean)) {
     const stage = line.match(/stage\((\d+)\)/i)?.[1] || 'other';
@@ -201,11 +245,13 @@ export function buildPack(sessions, commits = '') {
   for (const [stage, items] of byStage) {
     const totalTurns = items.reduce((n, x) => n + x.turns, 0);
     const totalTokens = items.reduce((n, x) => n + x.tokens, 0);
-    const starts = items.map((x) => Date.parse(x.started)).filter(Number.isFinite);
-    const ends = items.map((x) => Date.parse(x.ended)).filter(Number.isFinite);
-    const span = starts.length && ends.length ? `${Math.round((Math.max(...ends) - Math.min(...starts)) / 60000)} min` : 'unknown';
+    const timed = items.filter(item => Number.isFinite(item.activeMs));
+    const activeMs = timed.reduce((sum, item) => sum + item.activeMs, 0);
+    const span = timed.length ? Math.round(activeMs / 60000) + ' min' : 'unknown';
+    const efforts = new Set(items.filter(item => item.model !== 'codex-auto-review')
+      .flatMap(item => (item.effort || '').split(', ')).filter(Boolean));
     const stageNo = stage.match(/^\d+/)?.[0] || 'other';
-    lines.push(`| ${stage} | ${items[0].model || 'unknown'} | ${items[0].effort || 'unknown'} | ${items.length} | ${totalTurns} | ${totalTokens} | ${span} | ${(grouped.get(stageNo) || []).length} |`);
+    lines.push(`| ${stage} | ${items[0].model || 'unknown'} | ${[...efforts].join(', ') || items[0].effort || 'unknown'} | ${items.length} | ${totalTurns} | ${totalTokens} | ${span} | ${(grouped.get(stageNo) || []).length} |`);
   }
   lines.push('', '**Commits by stage**', '');
   for (const [stage, items] of [...grouped].sort(([a], [b]) => Number(a) - Number(b))) lines.push(`**${stage === 'other' ? 'Other' : `Stage ${stage}`}**`, '', ...items.map((x) => `- ${x}`), '');

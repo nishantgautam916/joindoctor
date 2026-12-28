@@ -2,6 +2,56 @@ import { describe, it, expect } from 'vitest';
 import { parseRollout, buildPack, redactPack } from '../scripts/evidence-pack.mjs';
 
 describe('evidence rollout parser', () => {
+  it.each([
+    ['{"exit_code":1,"output":"failed"}', '1'],
+    ['{"output":"finished"}', 'unknown'],
+    ['Output:\nProcess exited with code 0', 'unknown'],
+    ['{"exit_code":1,"output":"Process exited with code 0"}', '1'],
+  ])('uses the nested shell status for %s', (output, status) => {
+    const records = [
+      { type: 'session_meta', payload: { cwd: 'C:/repo' } },
+      { type: 'response_item', payload: { type: 'custom_tool_call', name: 'exec', call_id: 'a',
+        input: 'text(await tools.exec_command({cmd:"npm test"}))' } },
+      { type: 'response_item', payload: { type: 'custom_tool_call_output', call_id: 'a',
+        output: 'Script completed\nOutput:\n' + output } },
+    ];
+    const session = parseRollout(records.map(record => JSON.stringify(record)).join('\n'), 'C:/repo');
+    expect(session.commands).toEqual([{ command: 'npm test', status }]);
+  });
+
+  it.each([
+    ['{"exit_code":0,"output":"exit_code: 1"}\n{"exit_code":2}', ['0', '2']],
+    ['{"exit_code":0}', ['unknown', 'unknown']],
+  ])('requires a matching result for each command in a batch', (results, expected) => {
+    const records = [
+      { type: 'session_meta', payload: { cwd: 'C:/repo' } },
+      { type: 'response_item', payload: { type: 'function_call', name: 'exec', call_id: 'batch',
+        arguments: 'tools.exec_command({cmd:"npm run lint"}); tools.exec_command({cmd:"npm test"})' } },
+      { type: 'response_item', payload: { type: 'function_call_output', call_id: 'batch',
+        output: [{ type: 'text', text: 'Script completed\nWall time 2 seconds\nOutput:\n' + results }] } },
+    ];
+    const session = parseRollout(records.map(record => JSON.stringify(record)).join('\n'), 'C:/repo');
+    expect(session.commands.map(command => command.status)).toEqual(expected);
+  });
+
+  it('uses recorded effort and sums active turns across a long pause', () => {
+    const records = [
+      { type: 'session_meta', payload: { cwd: 'C:/repo', timestamp: '2026-01-01T00:00:00Z' } },
+      { type: 'turn_context', payload: { model: 'codex', effort: 'medium' } },
+      { type: 'response_item', payload: { type: 'message', role: 'user', content: [
+        { text: '# Stage 8 follow-up: evidence' }
+      ] } },
+      { type: 'event_msg', timestamp: '2026-01-01T00:02:00Z', payload: { type: 'task_complete', duration_ms: 120000 } },
+      { type: 'event_msg', timestamp: '2026-01-01T10:00:00Z', payload: { type: 'task_started' } },
+      { type: 'turn_context', payload: { model: 'codex', effort: 'low' } },
+      { type: 'event_msg', timestamp: '2026-01-01T10:03:00Z', payload: { type: 'turn_aborted' } },
+    ];
+    const session = parseRollout(records.map(record => JSON.stringify(record)).join('\n'), 'C:/repo');
+    const pack = buildPack([session]);
+    expect(pack).toContain('| Active turn time |');
+    expect(pack).toContain('| 8 \u00b7 follow-up | codex | medium, low | 1 | 2 | 0 | 5 min |');
+  });
+
   it('extracts a matching session prompt, final response, and per-turn token delta', () => {
     const fixture = [
       { type: 'session_meta', payload: { cwd: 'C:/repo', session_id: 's1', timestamp: '2026-01-01T00:00:00Z' } },
@@ -102,7 +152,7 @@ describe('evidence privacy', () => {
         output: 'Script completed\nOutput:\n' + trace } },
     ];
     const session = parseRollout(records.map((record) => JSON.stringify(record)).join('\n'), 'C:/repo');
-    expect(session.commands).toEqual([{ command: 'npm test', status: '2' }, { command: 'git status', status: '0' }]);
+    expect(session.commands).toEqual([{ command: 'npm test', status: '2' }, { command: 'git status', status: 'unknown' }]);
     expect(buildPack([session])).not.toMatch(/private|node_modules|Codex agent history/);
   });
 });

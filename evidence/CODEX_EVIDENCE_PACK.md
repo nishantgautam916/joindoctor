@@ -1,14 +1,14 @@
 # Codex evidence pack
 
-Generated 2026-12-28T06:17:52.683Z.
+Generated 2026-12-28T06:42:13.891Z.
 
-Rollout records that could not be parsed are counted per session. Command output bodies are omitted. Unknown command statuses mean the rollout did not expose a matching completion record in an interpretable form.
+Rollout records that could not be parsed are counted per session. Command output bodies are omitted. Unknown command statuses mean the rollout did not expose a matching completion record in an interpretable form. Active turn time sums recorded completed and aborted turns across sessions, including approval reviews.
 
 ## 1 · UNDERSTAND · 01a2b83d-5d9f-77b2-b308-573d0df368ce
 
 - Start: 2026-12-27T16:02:39.244Z
 - End: 2026-12-27T16:19:15.065Z
-- Model / effort: gpt-6.3-astra / high
+- Model / effort: gpt-6.3-astra / high, low
 - Turns / tokens: 2 / 1470487
 - Capabilities: non-interactive exec, live web search, apply-patch edits, completed turn
 - Uninterpreted rollout records: 0
@@ -468,7 +468,7 @@ $folder = New-Item -ItemType Directory -Path docs -ErrorAction Stop
 $path = Join-Path $folder.FullName '01-understand.md'
 [IO.File]::WriteAllText($path,$doc,[Text.UTF8Encoding]::new($false))
 if ([IO.File]::ReadAllText($path) -cne $doc) {throw 'Mismatch'}
-[IO.File]::ReadAllLines($path).Length — exit 0
+[IO.File]::ReadAllLines($path).Length — exit 1
 - $ErrorActionPreference='Stop'
 $file = Get-ChildItem evidence -Recurse -File -Filter 01-understand.last-message.md
 $source = [IO.File]::ReadAllText($file.FullName)
@@ -487,7 +487,7 @@ if ([IO.File]::ReadAllText($path) -cne $doc) {throw 'Mismatch'}
 
 - Start: 2026-12-27T16:18:20.368Z
 - End: 2026-12-27T16:19:10.481Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 4 / 92688
 - Capabilities: completed turn
 - Uninterpreted rollout records: 0
@@ -625,7 +625,7 @@ git log -5 --oneline
 git rev-parse --show-toplevel
 Get-ChildItem -LiteralPath 'docs','prompts','evidence' -Force -Recurse | Select-Object FullName,Length | Format-Table -AutoSize -Wrap
 if (Test-Path -LiteralPath 'AGENTS.md') {Get-Content -LiteralPath 'AGENTS.md' -Raw -Encoding UTF8}
-if (Test-Path -LiteralPath '..\\AGENTS.md') {Get-Content -LiteralPath '..\\AGENTS.md' -Raw -Encoding UTF8} — exit 0
+if (Test-Path -LiteralPath '..\\AGENTS.md') {Get-Content -LiteralPath '..\\AGENTS.md' -Raw -Encoding UTF8} — exit unknown
 - Get-Content -LiteralPath 'prompts/01-understand.md','prompts/02-plan.md' -Raw -Encoding UTF8
 Get-Content -LiteralPath 'evidence/sessions/01-understand.last-message.md' -TotalCount 14 -Encoding UTF8
 Get-Content -LiteralPath 'evidence/sessions/01-understand.last-message.md' -Tail 12 -Encoding UTF8
@@ -633,7 +633,7 @@ git status --ignored --short --untracked-files=all
 git config --get user.name
 git config --get user.email
 git config --get core.autocrlf
-git config --get commit.gpgsign — exit 0
+git config --get commit.gpgsign — exit unknown
 - git add -- docs/01-understand.md prompts/01-understand.md evidence/
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 git diff --cached --name-status
@@ -644,7 +644,7 @@ git status --short --untracked-files=all — exit 0
 git status --short --branch --untracked-files=all
 $PSVersionTable.PSVersion.ToString() — exit 0
 - Get-Content -LiteralPath "docs/02-plan.md" -Encoding UTF8 | Select-String -Pattern '### Two separate|Never add|only on text' -Context 1,1
-git status --short — exit 0
+git status --short — exit unknown
 - git status --short --branch --untracked-files=all --ignored
 git check-ignore --verbose --non-matching -- node_modules/vite/index.js dist/assets/index.js .vite/manifest.json .env.local .env.example tsconfig.app.tsbuildinfo coverage/index.html package-lock.json sales.csv untracked.xlsx tests/fixtures/demo.csv tests/fixtures/demo/pair.xlsx docs/02-plan.md prompts/02-plan.md evidence/sessions/02-plan.last-message.md
 Get-Content -LiteralPath 'docs/02-plan.md' -Encoding UTF8 | Select-String -Pattern '^#|^\`\`\`|^\\| J[0-9]|^\\| [3-8] ·'
@@ -652,8 +652,8 @@ Get-Content -LiteralPath 'AGENTS.md' -Encoding UTF8 | Measure-Object -Line
 (Get-Content -LiteralPath 'AGENTS.md' -Encoding UTF8).Count
 Get-Content -LiteralPath 'AGENTS.md','docs/02-plan.md','.gitignore' -Encoding UTF8 | Select-String -Pattern '§|�|\\s+$'
 git show -s --format='%h %s' HEAD
-git ls-tree -r --name-only HEAD — exit 0
-- Get-Content -LiteralPath 'docs/02-plan.md' -Encoding UTF8 -Raw — exit 0
+git ls-tree -r --name-only HEAD — exit unknown
+- Get-Content -LiteralPath 'docs/02-plan.md' -Encoding UTF8 -Raw — exit unknown
 - $ErrorActionPreference = 'Stop'
 git add -- .gitignore AGENTS.md docs/02-plan.md prompts/02-plan.md
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -672,7 +672,7 @@ git status --short --branch --untracked-files=all --ignored — exit 0
 
 - Start: 2026-12-27T16:20:05.412Z
 - End: 2026-12-27T16:29:57.316Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 18 / 495310
 - Capabilities: completed turn
 - Uninterpreted rollout records: 0
@@ -950,13 +950,13 @@ Run locally with `npm run dev`.
 **Commands**
 
 - Get-Content -LiteralPath AGENTS.md -Raw; Get-Content -LiteralPath docs/02-plan.md -Raw — exit 0
-- [Console]::OutputEncoding = [Text.Encoding]::UTF8; [Console]::Write([IO.File]::ReadAllText((Join-Path $PWD ' — exit 0
+- [Console]::OutputEncoding = [Text.Encoding]::UTF8; [Console]::Write([IO.File]::ReadAllText((Join-Path $PWD ' — exit unknown
 
 ## 3 · BUILD · approval review · 01a2b857-2252-72d2-8fa6-8d44aaeaa0d7
 
 - Start: 2026-12-27T16:30:48.102Z
 - End: 2026-12-27T17:00:15.746Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 76 / 7646578
 - Capabilities: completed turn
 - Uninterpreted rollout records: 0
@@ -1533,7 +1533,7 @@ I simulated the 200% layout with a 640 × 360 viewport and scale factor 2. Nativ
 
 - Start: 2026-12-27T17:01:25.667Z
 - End: 2026-12-27T17:21:46.763Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 118 / 8792840
 - Capabilities: completed turn
 - Uninterpreted rollout records: 0
@@ -2321,7 +2321,7 @@ Both interruptions are documented. The first commit includes both requested file
 
 - Start: 2026-12-27T17:22:30.181Z
 - End: 2026-12-27T17:35:17.485Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 71 / 3829464
 - Capabilities: completed turn
 - Uninterpreted rollout records: 0
@@ -2716,7 +2716,7 @@ Use `npm install` when creating or deliberately updating the lockfile. Commit `p
 
 - Start: 2026-12-27T19:20:52.680Z
 - End: 2026-12-27T19:21:24.202Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 2 / 44744
 - Capabilities: completed turn
 - Uninterpreted rollout records: 0
@@ -2839,7 +2839,7 @@ Use `npm install` when creating or deliberately updating the lockfile. Commit `p
 
 - Start: 2026-12-27T19:22:24.016Z
 - End: 2026-12-27T19:39:03.003Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 60 / 3383934
 - Capabilities: completed turn
 - Uninterpreted rollout records: 0
@@ -3349,30 +3349,30 @@ The only remaining untracked path is the pre-existing, empty `evidence/sessions/
 
 **Commands**
 
-- Get-Content AGENTS.md; Get-Content docs/02-plan.md; Get-Content docs/03-build-notes.md; Get-Content evidence/04-test.md; Get-Content docs/05-review.md; git status --short --branch; git branch --show-current; rg --files — exit 0
-- Get-Content prompts/06-document.md; Get-Content evidence/sessions/05-review.last-message.md; Get-Content evidence/sessions/06-document.last-message.md; Get-Content docs/03-build-notes.md; Get-Content evidence/04-test.md; Get-Content docs/02-plan.md; Get-Content package.json; Get-ChildItem -Recurse -File | Select-Object -ExpandProperty FullName — exit 0
-- Get-Content package.json; Get-Content docs/02-plan.md -Tail 100; Get-Content tests/samples.test.ts; Get-Content public/samples/app-export.csv; Get-Content public/samples/erp-export.csv; Get-Content tests/fixtures/golden/expected.json; Get-Content docs/01-understand.md -TotalCount 160; Get-ChildItem docs,evidence,prompts -File | Select-Object DirectoryName,Name — exit 0
-- Get-Content src/session.ts; Get-Content src/protocol.ts; Get-Content src/io/types.ts; Get-Content src/io/read.ts; Get-Content src/io/archive.ts; Get-Content src/engine/report.ts; Get-Content src/engine/detectors.ts; Get-Content src/engine/model.ts; Get-Content tests/hostile.test.ts; Get-Content tests/production.mjs -TotalCount 80; Get-Content docs/03-build-notes.md -TotalCount 80; Get-Content docs/05-review.md -TotalCount 80; Get-Content docs/03-build-notes.md -Tail 55; Get-Content docs/02-plan.md -Tail 45 — exit 0
-- Get-Content src/engine/model.ts; Get-Content src/engine/report.ts; Get-Content src/engine/detectors.ts -TotalCount 200; Get-Content src/io/export.ts; Get-Content src/io/csv.ts; Get-Content index.html; Get-Content vite.config.ts; Get-Content docs/05-review.md -Tail 80 — exit 0
-- Get-Content src/ui.ts -TotalCount 270; Get-Content src/view/report.ts; Get-Content src/view/input.ts; Get-Content src/io/csv.ts; Get-Content tests/production.mjs -TotalCount 370 — exit 0
-- node --experimental-strip-types --experimental-specifier-resolution=node tests/samples.test.ts — exit 0
+- Get-Content AGENTS.md; Get-Content docs/02-plan.md; Get-Content docs/03-build-notes.md; Get-Content evidence/04-test.md; Get-Content docs/05-review.md; git status --short --branch; git branch --show-current; rg --files — exit unknown
+- Get-Content prompts/06-document.md; Get-Content evidence/sessions/05-review.last-message.md; Get-Content evidence/sessions/06-document.last-message.md; Get-Content docs/03-build-notes.md; Get-Content evidence/04-test.md; Get-Content docs/02-plan.md; Get-Content package.json; Get-ChildItem -Recurse -File | Select-Object -ExpandProperty FullName — exit unknown
+- Get-Content package.json; Get-Content docs/02-plan.md -Tail 100; Get-Content tests/samples.test.ts; Get-Content public/samples/app-export.csv; Get-Content public/samples/erp-export.csv; Get-Content tests/fixtures/golden/expected.json; Get-Content docs/01-understand.md -TotalCount 160; Get-ChildItem docs,evidence,prompts -File | Select-Object DirectoryName,Name — exit unknown
+- Get-Content src/session.ts; Get-Content src/protocol.ts; Get-Content src/io/types.ts; Get-Content src/io/read.ts; Get-Content src/io/archive.ts; Get-Content src/engine/report.ts; Get-Content src/engine/detectors.ts; Get-Content src/engine/model.ts; Get-Content tests/hostile.test.ts; Get-Content tests/production.mjs -TotalCount 80; Get-Content docs/03-build-notes.md -TotalCount 80; Get-Content docs/05-review.md -TotalCount 80; Get-Content docs/03-build-notes.md -Tail 55; Get-Content docs/02-plan.md -Tail 45 — exit unknown
+- Get-Content src/engine/model.ts; Get-Content src/engine/report.ts; Get-Content src/engine/detectors.ts -TotalCount 200; Get-Content src/io/export.ts; Get-Content src/io/csv.ts; Get-Content index.html; Get-Content vite.config.ts; Get-Content docs/05-review.md -Tail 80 — exit unknown
+- Get-Content src/ui.ts -TotalCount 270; Get-Content src/view/report.ts; Get-Content src/view/input.ts; Get-Content src/io/csv.ts; Get-Content tests/production.mjs -TotalCount 370 — exit unknown
+- node --experimental-strip-types --experimental-specifier-resolution=node tests/samples.test.ts — exit unknown
 - npm test -- --maxWorkers=1 --no-file-parallelism --run tests/samples.test.ts — exit 0
-- Get-Content src/engine/keys.ts; Get-Content src/engine/match.ts; Get-Content src/engine/simulate.ts; Get-Content src/details.ts; Get-Content src/view/report.ts -Tail 100; Get-Content src/view/input.ts -Tail 100; Get-Content .gitignore; git log --oneline -8 — exit 0
-- Get-Content src/io/archive.ts -Tail 100; Get-Content src/io/export.ts -Tail 80; Get-Content evidence/03-build.md; Get-Content prompts/01-understand.md -TotalCount 20; Get-Content prompts/02-plan.md -TotalCount 20; Get-Content prompts/03-build.md -TotalCount 20; Get-Content prompts/04-test.md -TotalCount 20; Get-Content prompts/05-review.md -TotalCount 20; git status --short --branch — exit 0
-- (Get-Content AGENTS.md).Count; Get-Content docs/02-plan.md -TotalCount 18; Get-Content docs/02-plan.md | Select-String -Pattern 'Stage 1|gpt-6|effort' -Context 0,2; Get-Content docs/01-understand.md -TotalCount 8; git diff --stat; git status --short — exit 0
-- Get-Content docs/01-understand.md | Select-String -Pattern '## 7|Model|Effort|gpt-' -Context 0,3; Get-Content docs/02-plan.md | Select-String -Pattern 'Stage 1|Understand' -Context 0,2; Get-Content evidence/03-build.md -TotalCount 20; Get-Content docs/06-walkthrough.md — exit 0
-- Get-Content docs/01-understand.md -Tail 55; Get-Content prompts/01-understand.md -Tail 10; Get-Content prompts/02-plan.md -Tail 12 — exit 0
-- Get-ChildItem -Name *.md,AGENTS.md; Get-ChildItem prompts -File | Select-Object -ExpandProperty Name; Get-Content evidence/sessions/06-document.last-message.md — exit 0
-- @'\nconst fs = require('fs')\nconst p='README.md'\nlet s=fs.readFileSync(p,'utf8')\ns=s.replace('| 1 · Understand | [01-understand](prompts/01-understand.md) | [01-understand](docs/01-understand.md) | gpt-6.3-astra / high | Evidence gathering and taxonomy require careful distinctions. |','| 1 · Understand | [01-understand](prompts/01-understand.md) | [01-understand](docs/01-understand.md) | Not recorded in the plan | Not recorded in the plan. |')\ns=s.replace('| 2 · Plan | [02-plan](prompts/02-plan.md) | [02-plan](docs/02-plan.md) | gpt-6.3-astra / high | Scope and contracts need deliberate reasoning before implementation. |','| 2 · Plan | [02-plan](prompts/02-plan.md) | [02-plan](docs/02-plan.md) | Not recorded in the plan | Not recorded in the plan. |')\ns=s.replace('\\nThe Stage 1 and 2 model/effort entries above summarize their plan\\'s deliberately chosen session settings; their prompts do not carry model metadata in their headings.\\n','\\n')\nfs.writeFileSync(p,s)\n'@ | node -\n$files = @('README.md','AGENTS.md','docs/06-walkthrough.md','LICENSE','evidence/README.md')\nforeach ($file in $files) { \"--- $file\"; (Get-Content $file | Measure-Object -Line).Lines; Get-Content $file -TotalCount 3 }\ngit diff --check\ngit diff -- AGENTS.md\ngit status --short — exit 0
-- Get-Content .gitattributes; git check-ignore -v README.md docs/06-walkthrough.md LICENSE evidence/README.md AGENTS.md; git ls-files --error-unmatch docs/05-review.md evidence/sessions/06-document.last-message.md — exit 0
+- Get-Content src/engine/keys.ts; Get-Content src/engine/match.ts; Get-Content src/engine/simulate.ts; Get-Content src/details.ts; Get-Content src/view/report.ts -Tail 100; Get-Content src/view/input.ts -Tail 100; Get-Content .gitignore; git log --oneline -8 — exit unknown
+- Get-Content src/io/archive.ts -Tail 100; Get-Content src/io/export.ts -Tail 80; Get-Content evidence/03-build.md; Get-Content prompts/01-understand.md -TotalCount 20; Get-Content prompts/02-plan.md -TotalCount 20; Get-Content prompts/03-build.md -TotalCount 20; Get-Content prompts/04-test.md -TotalCount 20; Get-Content prompts/05-review.md -TotalCount 20; git status --short --branch — exit unknown
+- (Get-Content AGENTS.md).Count; Get-Content docs/02-plan.md -TotalCount 18; Get-Content docs/02-plan.md | Select-String -Pattern 'Stage 1|gpt-6|effort' -Context 0,2; Get-Content docs/01-understand.md -TotalCount 8; git diff --stat; git status --short — exit unknown
+- Get-Content docs/01-understand.md | Select-String -Pattern '## 7|Model|Effort|gpt-' -Context 0,3; Get-Content docs/02-plan.md | Select-String -Pattern 'Stage 1|Understand' -Context 0,2; Get-Content evidence/03-build.md -TotalCount 20; Get-Content docs/06-walkthrough.md — exit unknown
+- Get-Content docs/01-understand.md -Tail 55; Get-Content prompts/01-understand.md -Tail 10; Get-Content prompts/02-plan.md -Tail 12 — exit unknown
+- Get-ChildItem -Name *.md,AGENTS.md; Get-ChildItem prompts -File | Select-Object -ExpandProperty Name; Get-Content evidence/sessions/06-document.last-message.md — exit unknown
+- @'\nconst fs = require('fs')\nconst p='README.md'\nlet s=fs.readFileSync(p,'utf8')\ns=s.replace('| 1 · Understand | [01-understand](prompts/01-understand.md) | [01-understand](docs/01-understand.md) | gpt-6.3-astra / high | Evidence gathering and taxonomy require careful distinctions. |','| 1 · Understand | [01-understand](prompts/01-understand.md) | [01-understand](docs/01-understand.md) | Not recorded in the plan | Not recorded in the plan. |')\ns=s.replace('| 2 · Plan | [02-plan](prompts/02-plan.md) | [02-plan](docs/02-plan.md) | gpt-6.3-astra / high | Scope and contracts need deliberate reasoning before implementation. |','| 2 · Plan | [02-plan](prompts/02-plan.md) | [02-plan](docs/02-plan.md) | Not recorded in the plan | Not recorded in the plan. |')\ns=s.replace('\\nThe Stage 1 and 2 model/effort entries above summarize their plan\\'s deliberately chosen session settings; their prompts do not carry model metadata in their headings.\\n','\\n')\nfs.writeFileSync(p,s)\n'@ | node -\n$files = @('README.md','AGENTS.md','docs/06-walkthrough.md','LICENSE','evidence/README.md')\nforeach ($file in $files) { \"--- $file\"; (Get-Content $file | Measure-Object -Line).Lines; Get-Content $file -TotalCount 3 }\ngit diff --check\ngit diff -- AGENTS.md\ngit status --short — exit unknown
+- Get-Content .gitattributes; git check-ignore -v README.md docs/06-walkthrough.md LICENSE evidence/README.md AGENTS.md; git ls-files --error-unmatch docs/05-review.md evidence/sessions/06-document.last-message.md — exit unknown
 - git add AGENTS.md LICENSE README.md docs/06-walkthrough.md evidence/README.md prompts/06-document.md evidence/sessions/05-review.last-message.md; git status --short; git diff --cached --stat; git diff --cached --check; git commit -m \"stage(6): document JoinDoctor workflow and limits\"; git status --short --branch — exit 0
-- Get-Item evidence/sessions/06-document.last-message.md | Select-Object Length,LastWriteTime; Get-Content evidence/sessions/06-document.last-message.md -TotalCount 80; git status --short; Get-Content README.md — exit 0
-- @'\nconst fs=require('fs')\nlet s=fs.readFileSync('README.md','utf8')\ns=s.replace('| 1 · Understand | [01-understand](prompts/01-understand.md) | [01-understand](docs/01-understand.md) | gpt-6.3-astra / high | Evidence gathering and taxonomy require careful distinctions. |','| 1 · Understand | [01-understand](prompts/01-understand.md) | [01-understand](docs/01-understand.md) | Not recorded | No one-line reason is recorded in the plan. |')\ns=s.replace('| 2 · Plan | [02-plan](prompts/02-plan.md) | [02-plan](docs/02-plan.md) | gpt-6.3-astra / high | Scope and contracts need deliberate reasoning before implementation. |','| 2 · Plan | [02-plan](prompts/02-plan.md) | [02-plan](docs/02-plan.md) | Not recorded | No one-line reason is recorded in the plan. |')\nfs.writeFileSync('README.md',s)\n'@ | node -\n(Get-Content README.md | Select-String 'Understand|Plan \\|').Line — exit 0
-- @'\nconst fs=require('fs')\nlet s=fs.readFileSync('README.md','utf8')\ns=s.replace('Evidence gathering and taxonomy require careful distinctions.','No one-line reason is recorded in the plan.')\ns=s.replace('Scope and contracts need deliberate reasoning before implementation.','No one-line reason is recorded in the plan.')\nfs.writeFileSync('README.md',s)\n'@ | node -\nGet-Content README.md | Select-String 'Not recorded|Stage 1|Stage 2' | ForEach-Object { $_.Line } — exit 0
-- Select-String -Path README.md -Pattern 'Understand|Plan \\|' | ForEach-Object { $_.Line } — exit 0
-- $env:PYTHONDONTWRITEBYTECODE='1'; @'\nfrom pathlib import Path\np=Path('README.md')\ns=p.read_text()\ns=s.replace('gpt-6.3-astra / high | No one-line reason is recorded in the plan.', 'Not recorded | No one-line reason is recorded in the plan.')\np.write_text(s)\n'@ | python -\nSelect-String -Path README.md -Pattern 'Understand|Plan \\|' | ForEach-Object { $_.Line } — exit 0
+- Get-Item evidence/sessions/06-document.last-message.md | Select-Object Length,LastWriteTime; Get-Content evidence/sessions/06-document.last-message.md -TotalCount 80; git status --short; Get-Content README.md — exit unknown
+- @'\nconst fs=require('fs')\nlet s=fs.readFileSync('README.md','utf8')\ns=s.replace('| 1 · Understand | [01-understand](prompts/01-understand.md) | [01-understand](docs/01-understand.md) | gpt-6.3-astra / high | Evidence gathering and taxonomy require careful distinctions. |','| 1 · Understand | [01-understand](prompts/01-understand.md) | [01-understand](docs/01-understand.md) | Not recorded | No one-line reason is recorded in the plan. |')\ns=s.replace('| 2 · Plan | [02-plan](prompts/02-plan.md) | [02-plan](docs/02-plan.md) | gpt-6.3-astra / high | Scope and contracts need deliberate reasoning before implementation. |','| 2 · Plan | [02-plan](prompts/02-plan.md) | [02-plan](docs/02-plan.md) | Not recorded | No one-line reason is recorded in the plan. |')\nfs.writeFileSync('README.md',s)\n'@ | node -\n(Get-Content README.md | Select-String 'Understand|Plan \\|').Line — exit unknown
+- @'\nconst fs=require('fs')\nlet s=fs.readFileSync('README.md','utf8')\ns=s.replace('Evidence gathering and taxonomy require careful distinctions.','No one-line reason is recorded in the plan.')\ns=s.replace('Scope and contracts need deliberate reasoning before implementation.','No one-line reason is recorded in the plan.')\nfs.writeFileSync('README.md',s)\n'@ | node -\nGet-Content README.md | Select-String 'Not recorded|Stage 1|Stage 2' | ForEach-Object { $_.Line } — exit unknown
+- Select-String -Path README.md -Pattern 'Understand|Plan \\|' | ForEach-Object { $_.Line } — exit unknown
+- $env:PYTHONDONTWRITEBYTECODE='1'; @'\nfrom pathlib import Path\np=Path('README.md')\ns=p.read_text()\ns=s.replace('gpt-6.3-astra / high | No one-line reason is recorded in the plan.', 'Not recorded | No one-line reason is recorded in the plan.')\np.write_text(s)\n'@ | python -\nSelect-String -Path README.md -Pattern 'Understand|Plan \\|' | ForEach-Object { $_.Line } — exit unknown
 - $env:JOINDOCTOR_SMALL='1'; npm run lint — exit 0
-- npm test -- --maxWorkers=1 --no-file-parallelism — exit 0
+- npm test -- --maxWorkers=1 --no-file-parallelism — exit unknown
 - npm run build — exit 0
 - git add README.md; git diff --cached --check; git diff --cached --stat; git commit -m \"stage(6): clarify documented stage history\"; git status --short --branch; git log -2 --oneline; git show --stat --oneline HEAD~1; git show --stat --oneline HEAD — exit 0
 
@@ -3380,7 +3380,7 @@ The only remaining untracked path is the pre-existing, empty `evidence/sessions/
 
 - Start: 2026-12-27T19:39:51.898Z
 - End: 2026-12-27T19:48:19.407Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 40 / 1616908
 - Capabilities: completed turn
 - Uninterpreted rollout records: 0
@@ -3783,14 +3783,14 @@ The Linux runner and Pages host could still fail on dependency downloads, Action
 **Commands**
 
 - git clone --no-local --single-branch --branch stage-5-review . "$env:TEMP\\joindoctor-stage7-[redacted]" — exit 0
-- (Resolve-Path "$env:TEMP\\joindoctor-stage7-[redacted]").Path — exit 0
+- (Resolve-Path "$env:TEMP\\joindoctor-stage7-[redacted]").Path — exit unknown
 - git commit -m "stage(7): stabilize build inputs and verify sample preview counts" — exit 0
 
 ## 7 · SHIP · approval review · 01a2b90c-bb65-7591-ad20-7c211a3262e2
 
 - Start: 2026-12-27T19:49:09.327Z
 - End: 2026-12-27T20:01:51.592Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 63 / 2791432
 - Capabilities: completed turn
 - Uninterpreted rollout records: 0
@@ -4263,73 +4263,73 @@ I haven’t completed the requested changes. The patch attempt failed before mod
 
 **Commands**
 
-- Get-Content AGENTS.md; Get-Content docs/02-plan.md; Get-Content docs/07-ship.md; Get-ChildItem -Force .github/workflows; git status --short --branch — exit 0
-- Get-Content prompts/08-automate.md; Get-Content .github/workflows/deploy.yml; Get-Content README.md; Get-ChildItem \"$env:USERPROFILE\\.codex\\sessions\" -Recurse -File | Select-Object -First 8 FullName,Length; Get-ChildItem -Force — exit 0
-- $f = Get-ChildItem \"$env:USERPROFILE\\.codex\\sessions\" -Recurse -File | Select-Object -First 1; Get-Content $f.FullName -TotalCount 14; Get-Content package.json; rg -n \"repository skill|\\.agents/skills|skills/.*SKILL|AGENTS skills\" \"$env:USERPROFILE\\.codex\" \"$env:USERPROFILE\\.agents\" -g '*.md' -g '*.json' -g '*.toml' -m 2 | Select-Object -First 30; Get-Command codex -ErrorAction SilentlyContinue | Format-List Source — exit 0
-- $files = Get-ChildItem \"$env:USERPROFILE\\.codex\\sessions\" -Recurse -File -Filter 'rollout-*'; $matches = foreach ($file in $files) { $head = Get-Content $file.FullName -TotalCount 3 -ErrorAction SilentlyContinue; if (($head -join \"`n\") -match 'joindoctor') { $file.FullName } }; $matches | Select-Object -First 4; codex --help 2>&1 | Select-Object -First 35; Get-ChildItem \"$env:USERPROFILE\\.codex\" -Directory | Select-Object Name; Get-ChildItem \"$env:USERPROFILE\\.agents\\skills\" -Directory -ErrorAction SilentlyContinue | Select-Object -First 5 Name — exit 0
-- Test-Path .github/workflows/ci.yml; git status --short — exit 0
-- $f='~\\.codex\\sessions\\2026\\12\\27\\rollout-2026-12-27T21-32-39-01a2b83d-5d9f-77b2-b308-573d0df368ce.jsonl'; node -e \"const fs=require('fs');let a=fs.readFileSync(process.argv[1],'utf8').split(/\\\\r?\\\\n/).filter(Boolean).map(JSON.parse);console.log(a.map(x=>x.type+':'+(x.payload?.type||'')).slice(0,35).join('\\\\n'));console.log(JSON.stringify(a.find(x=>x.type==='session_meta')?.payload));console.log(JSON.stringify(a.filter(x=>x.payload?.type==='token_count').slice(-2)))\" $f — exit 0
-- node -e \"const fs=require('fs');const s=fs.readFileSync(process.argv[1],'utf8');console.log('chars',s.length,'lines',s.split(/\\\\r?\\\\n/).length);const l=s.split(/\\\\r?\\\\n/)[0];try{const x=JSON.parse(l);console.log(x.type, x.payload?.type, Object.keys(x.payload||{}))}catch(e){console.log(e.message)}\" \"~\\.codex\\sessions\\2026\\12\\27\\rollout-2026-12-27T21-32-39-01a2b83d-5d9f-77b2-b308-573d0df368ce.jsonl\" — exit 0
-- node -e \"const fs=require('fs');const s=fs.readFileSync(process.argv[1],'utf8');console.log(JSON.stringify(s.slice(0,200)));console.log(JSON.stringify(s.slice(19480,19580)))\" \"~\\.codex\\sessions\\2026\\12\\27\\rollout-2026-12-27T21-32-39-01a2b83d-5d9f-77b2-b308-573d0df368ce.jsonl\" — exit 0
-- node -e \"const fs=require('fs');const a=fs.readFileSync(process.argv[1],'utf8').split('\\\\n').filter(Boolean).map(JSON.parse);console.log(a.slice(0,22).map(x=>x.type+':'+(x.payload?.type||'')).join('\\\\n'));console.log(JSON.stringify(a.find(x=>x.type==='session_meta')?.payload).slice(0,800));console.log(JSON.stringify(a.filter(x=>x.payload?.type==='token_count').slice(-1)))\" \"~\\.codex\\sessions\\2026\\12\\27\\rollout-2026-12-27T21-32-39-01a2b83d-5d9f-77b2-b308-573d0df368ce.jsonl\" — exit 0
-- New-Item -ItemType Directory -Force .agents/skills/add-detector | Out-Null — exit 0
-- node -e \"const fs=require('fs');const ls=fs.readFileSync(process.argv[1],'utf8').split('\\\\n');let a=[];for(const l of ls){try{a.push(JSON.parse(l))}catch{}}console.log(a.slice(0,25).map(x=>x.type+':'+(x.payload?.type||'')).join('\\\\n')); console.log(JSON.stringify(a.filter(x=>['task_complete','turn_complete','token_count','exec_command_end','command_execution'].includes(x.payload?.type)).slice(-8).map(x=>({type:x.type,p:x.payload}))).slice(0,1600))\" \"~\\.codex\\sessions\\2026\\12\\27\\rollout-2026-12-27T21-32-39-01a2b83d-5d9f-77b2-b308-573d0df368ce.jsonl\" — exit 0
-- New-Item -ItemType Directory -Force scripts | Out-Null; Get-ChildItem \"$env:USERPROFILE\\.codex\\skills\" -Directory | Select-Object -First 3 Name; Get-ChildItem \"$env:USERPROFILE\\.agents\\skills\" -Directory | Select-Object -First 3 Name; Get-Content evidence/sessions/07-ship.last-message.md — exit 0
-- node --test tests/evidence-pack.test.mjs — exit 0
-- node --test tests/evidence-pack.test.mjs — exit 0
-- npx vitest run tests/evidence-pack.test.mjs --maxWorkers=1 --no-file-parallelism — exit 0
-- npm run evidence — exit 0
-- Get-Content evidence/CODEX_EVIDENCE_PACK.md -TotalCount 35; Get-Content evidence/CODEX_EVIDENCE_PACK.md -Tail 24; Get-Content package.json; Get-Command actionlint -ErrorAction SilentlyContinue | Select-Object Source; Get-Command ruby -ErrorAction SilentlyContinue | Select-Object Source; Get-Command python -ErrorAction SilentlyContinue | Select-Object Source — exit 0
-- Select-String -Path evidence/CODEX_EVIDENCE_PACK.md -Pattern 'Final assistant|Capabilities|Exit|Commands|Model / effort|Uninterpreted' | Select-Object -First 30; Get-ChildItem evidence/CODEX_EVIDENCE_PACK.md | Select-Object Length; — exit 0
-- node -e \"const fs=require('fs');let c={};for(const l of fs.readFileSync(process.argv[1],'utf8').split('\\\\n'))try{let r=JSON.parse(l),k=r.type+':'+(r.payload?.type||'')+(r.payload?.role?':'+r.payload.role:'')+(r.payload?.phase?':'+r.payload.phase:'');c[k]=(c[k]||0)+1}catch{}console.log(Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,25))\" \"~\\.codex\\sessions\\2026\\12\\27\\rollout-2026-12-27T21-32-39-01a2b83d-5d9f-77b2-b308-573d0df368ce.jsonl\" — exit 0
-- node -e \"const fs=require('fs');let c={};for(const l of fs.readFileSync(process.argv[1],'utf8').split(String.fromCharCode(10)))try{let r=JSON.parse(l),k=r.type+':'+(r.payload?.type||'')+(r.payload?.role?':'+r.payload.role:'')+(r.payload?.phase?':'+r.payload.phase:'');c[k]=(c[k]||0)+1}catch{}console.log(Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,25))\" \"~\\.codex\\sessions\\2026\\12\\27\\rollout-2026-12-27T21-32-39-01a2b83d-5d9f-77b2-b308-573d0df368ce.jsonl\" — exit 0
-- node -e \"const fs=require('fs');for(const l of fs.readFileSync(process.argv[1],'utf8').split(String.fromCharCode(10)))try{let r=JSON.parse(l),p=r.payload;if(r.type==='response_item'&&['custom_tool_call','custom_tool_call_output','function_call','function_call_output'].includes(p?.type))console.log(r.type,p.type,p.name,p.call_id,Object.keys(p))}catch{}\" \"~\\.codex\\sessions\\2026\\12\\27\\rollout-2026-12-27T21-32-39-01a2b83d-5d9f-77b2-b308-573d0df368ce.jsonl\" — exit 0
-- node -e \"const fs=require('fs');for(const l of fs.readFileSync(process.argv[1],'utf8').split(String.fromCharCode(10)))try{let r=JSON.parse(l),p=r.payload;if(r.type==='response_item'&&p?.type==='custom_tool_call_output'){console.log(JSON.stringify(p.output).slice(0,180));break}}catch{}\" \"~\\.codex\\sessions\\2026\\12\\27\\rollout-2026-12-27T21-32-39-01a2b83d-5d9f-77b2-b308-573d0df368ce.jsonl\" — exit 0
-- node -e \"const fs=require('fs');for(const l of fs.readFileSync(process.argv[1],'utf8').split(String.fromCharCode(10)))try{let r=JSON.parse(l),p=r.payload;if(p?.type==='token_count'){let u=p.info?.total_token_usage;console.log(JSON.stringify(u));break}}catch{}\" \"~\\.codex\\sessions\\2026\\12\\27\\rollout-2026-12-27T21-32-39-01a2b83d-5d9f-77b2-b308-573d0df368ce.jsonl\" — exit 0
-- npm run evidence — exit 0
+- Get-Content AGENTS.md; Get-Content docs/02-plan.md; Get-Content docs/07-ship.md; Get-ChildItem -Force .github/workflows; git status --short --branch — exit unknown
+- Get-Content prompts/08-automate.md; Get-Content .github/workflows/deploy.yml; Get-Content README.md; Get-ChildItem \"$env:USERPROFILE\\.codex\\sessions\" -Recurse -File | Select-Object -First 8 FullName,Length; Get-ChildItem -Force — exit unknown
+- $f = Get-ChildItem \"$env:USERPROFILE\\.codex\\sessions\" -Recurse -File | Select-Object -First 1; Get-Content $f.FullName -TotalCount 14; Get-Content package.json; rg -n \"repository skill|\\.agents/skills|skills/.*SKILL|AGENTS skills\" \"$env:USERPROFILE\\.codex\" \"$env:USERPROFILE\\.agents\" -g '*.md' -g '*.json' -g '*.toml' -m 2 | Select-Object -First 30; Get-Command codex -ErrorAction SilentlyContinue | Format-List Source — exit unknown
+- $files = Get-ChildItem \"$env:USERPROFILE\\.codex\\sessions\" -Recurse -File -Filter 'rollout-*'; $matches = foreach ($file in $files) { $head = Get-Content $file.FullName -TotalCount 3 -ErrorAction SilentlyContinue; if (($head -join \"`n\") -match 'joindoctor') { $file.FullName } }; $matches | Select-Object -First 4; codex --help 2>&1 | Select-Object -First 35; Get-ChildItem \"$env:USERPROFILE\\.codex\" -Directory | Select-Object Name; Get-ChildItem \"$env:USERPROFILE\\.agents\\skills\" -Directory -ErrorAction SilentlyContinue | Select-Object -First 5 Name — exit unknown
+- Test-Path .github/workflows/ci.yml; git status --short — exit unknown
+- $f='~\\.codex\\sessions\\2026\\12\\27\\rollout-2026-12-27T21-32-39-01a2b83d-5d9f-77b2-b308-573d0df368ce.jsonl'; node -e \"const fs=require('fs');let a=fs.readFileSync(process.argv[1],'utf8').split(/\\\\r?\\\\n/).filter(Boolean).map(JSON.parse);console.log(a.map(x=>x.type+':'+(x.payload?.type||'')).slice(0,35).join('\\\\n'));console.log(JSON.stringify(a.find(x=>x.type==='session_meta')?.payload));console.log(JSON.stringify(a.filter(x=>x.payload?.type==='token_count').slice(-2)))\" $f — exit unknown
+- node -e \"const fs=require('fs');const s=fs.readFileSync(process.argv[1],'utf8');console.log('chars',s.length,'lines',s.split(/\\\\r?\\\\n/).length);const l=s.split(/\\\\r?\\\\n/)[0];try{const x=JSON.parse(l);console.log(x.type, x.payload?.type, Object.keys(x.payload||{}))}catch(e){console.log(e.message)}\" \"~\\.codex\\sessions\\2026\\12\\27\\rollout-2026-12-27T21-32-39-01a2b83d-5d9f-77b2-b308-573d0df368ce.jsonl\" — exit unknown
+- node -e \"const fs=require('fs');const s=fs.readFileSync(process.argv[1],'utf8');console.log(JSON.stringify(s.slice(0,200)));console.log(JSON.stringify(s.slice(19480,19580)))\" \"~\\.codex\\sessions\\2026\\12\\27\\rollout-2026-12-27T21-32-39-01a2b83d-5d9f-77b2-b308-573d0df368ce.jsonl\" — exit unknown
+- node -e \"const fs=require('fs');const a=fs.readFileSync(process.argv[1],'utf8').split('\\\\n').filter(Boolean).map(JSON.parse);console.log(a.slice(0,22).map(x=>x.type+':'+(x.payload?.type||'')).join('\\\\n'));console.log(JSON.stringify(a.find(x=>x.type==='session_meta')?.payload).slice(0,800));console.log(JSON.stringify(a.filter(x=>x.payload?.type==='token_count').slice(-1)))\" \"~\\.codex\\sessions\\2026\\12\\27\\rollout-2026-12-27T21-32-39-01a2b83d-5d9f-77b2-b308-573d0df368ce.jsonl\" — exit unknown
+- New-Item -ItemType Directory -Force .agents/skills/add-detector | Out-Null — exit unknown
+- node -e \"const fs=require('fs');const ls=fs.readFileSync(process.argv[1],'utf8').split('\\\\n');let a=[];for(const l of ls){try{a.push(JSON.parse(l))}catch{}}console.log(a.slice(0,25).map(x=>x.type+':'+(x.payload?.type||'')).join('\\\\n')); console.log(JSON.stringify(a.filter(x=>['task_complete','turn_complete','token_count','exec_command_end','command_execution'].includes(x.payload?.type)).slice(-8).map(x=>({type:x.type,p:x.payload}))).slice(0,1600))\" \"~\\.codex\\sessions\\2026\\12\\27\\rollout-2026-12-27T21-32-39-01a2b83d-5d9f-77b2-b308-573d0df368ce.jsonl\" — exit unknown
+- New-Item -ItemType Directory -Force scripts | Out-Null; Get-ChildItem \"$env:USERPROFILE\\.codex\\skills\" -Directory | Select-Object -First 3 Name; Get-ChildItem \"$env:USERPROFILE\\.agents\\skills\" -Directory | Select-Object -First 3 Name; Get-Content evidence/sessions/07-ship.last-message.md — exit unknown
+- node --test tests/evidence-pack.test.mjs — exit unknown
+- node --test tests/evidence-pack.test.mjs — exit unknown
+- npx vitest run tests/evidence-pack.test.mjs --maxWorkers=1 --no-file-parallelism — exit unknown
+- npm run evidence — exit unknown
+- Get-Content evidence/CODEX_EVIDENCE_PACK.md -TotalCount 35; Get-Content evidence/CODEX_EVIDENCE_PACK.md -Tail 24; Get-Content package.json; Get-Command actionlint -ErrorAction SilentlyContinue | Select-Object Source; Get-Command ruby -ErrorAction SilentlyContinue | Select-Object Source; Get-Command python -ErrorAction SilentlyContinue | Select-Object Source — exit unknown
+- Select-String -Path evidence/CODEX_EVIDENCE_PACK.md -Pattern 'Final assistant|Capabilities|Exit|Commands|Model / effort|Uninterpreted' | Select-Object -First 30; Get-ChildItem evidence/CODEX_EVIDENCE_PACK.md | Select-Object Length; — exit unknown
+- node -e \"const fs=require('fs');let c={};for(const l of fs.readFileSync(process.argv[1],'utf8').split('\\\\n'))try{let r=JSON.parse(l),k=r.type+':'+(r.payload?.type||'')+(r.payload?.role?':'+r.payload.role:'')+(r.payload?.phase?':'+r.payload.phase:'');c[k]=(c[k]||0)+1}catch{}console.log(Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,25))\" \"~\\.codex\\sessions\\2026\\12\\27\\rollout-2026-12-27T21-32-39-01a2b83d-5d9f-77b2-b308-573d0df368ce.jsonl\" — exit unknown
+- node -e \"const fs=require('fs');let c={};for(const l of fs.readFileSync(process.argv[1],'utf8').split(String.fromCharCode(10)))try{let r=JSON.parse(l),k=r.type+':'+(r.payload?.type||'')+(r.payload?.role?':'+r.payload.role:'')+(r.payload?.phase?':'+r.payload.phase:'');c[k]=(c[k]||0)+1}catch{}console.log(Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,25))\" \"~\\.codex\\sessions\\2026\\12\\27\\rollout-2026-12-27T21-32-39-01a2b83d-5d9f-77b2-b308-573d0df368ce.jsonl\" — exit unknown
+- node -e \"const fs=require('fs');for(const l of fs.readFileSync(process.argv[1],'utf8').split(String.fromCharCode(10)))try{let r=JSON.parse(l),p=r.payload;if(r.type==='response_item'&&['custom_tool_call','custom_tool_call_output','function_call','function_call_output'].includes(p?.type))console.log(r.type,p.type,p.name,p.call_id,Object.keys(p))}catch{}\" \"~\\.codex\\sessions\\2026\\12\\27\\rollout-2026-12-27T21-32-39-01a2b83d-5d9f-77b2-b308-573d0df368ce.jsonl\" — exit unknown
+- node -e \"const fs=require('fs');for(const l of fs.readFileSync(process.argv[1],'utf8').split(String.fromCharCode(10)))try{let r=JSON.parse(l),p=r.payload;if(r.type==='response_item'&&p?.type==='custom_tool_call_output'){console.log(JSON.stringify(p.output).slice(0,180));break}}catch{}\" \"~\\.codex\\sessions\\2026\\12\\27\\rollout-2026-12-27T21-32-39-01a2b83d-5d9f-77b2-b308-573d0df368ce.jsonl\" — exit unknown
+- node -e \"const fs=require('fs');for(const l of fs.readFileSync(process.argv[1],'utf8').split(String.fromCharCode(10)))try{let r=JSON.parse(l),p=r.payload;if(p?.type==='token_count'){let u=p.info?.total_token_usage;console.log(JSON.stringify(u));break}}catch{}\" \"~\\.codex\\sessions\\2026\\12\\27\\rollout-2026-12-27T21-32-39-01a2b83d-5d9f-77b2-b308-573d0df368ce.jsonl\" — exit unknown
+- npm run evidence — exit unknown
+- npm run lint — exit 1
+- python -c \"import yaml; [yaml.safe_load(open(p, encoding='utf-8')) for p in ['.github/workflows/ci.yml','.github/workflows/deploy.yml']]; print('YAML parsed')\"; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; Get-Command actionlint -ErrorAction SilentlyContinue — exit unknown
+- npm run lint — exit 1
+- npm run lint — exit unknown
+- npm test -- --maxWorkers=1 --no-file-parallelism — exit unknown
+- npm run build — exit unknown
+- node -e \"const fs=require('fs');for(const l of fs.readFileSync(process.argv[1],'utf8').split(String.fromCharCode(10)))try{let r=JSON.parse(l),p=r.payload;if(p?.type==='token_count')console.log(p.turn_id,p.info?.total_token_usage?.total_tokens)}catch{}\" \"~\\.codex\\sessions\\2026\\12\\27\\rollout-2026-12-27T21-32-39-01a2b83d-5d9f-77b2-b308-573d0df368ce.jsonl\" | Select-Object -First 20 — exit unknown
+- Get-Content \"$env:USERPROFILE\\.codex\\skills\\.system\\skill-creator\\SKILL.md\" -TotalCount 100; git status --short --branch; Get-Item evidence/CODEX_EVIDENCE_PACK.md | Select-Object Length; Select-String -Path evidence/CODEX_EVIDENCE_PACK.md -Pattern '^### Final assistant responses','^### Commands','^\\| Stage','Uninterpreted rollout' | Select-Object -First 15 — exit unknown
+- npm run evidence — exit unknown
+- node -e \"const fs=require('fs');let s=fs.readFileSync('evidence/CODEX_EVIDENCE_PACK.md','utf8');console.log({bytes:Buffer.byteLength(s),sessions:(s.match(/^## .* · [0-9a-f-]{36}$/gm)||[]).length,finalSections:(s.match(/^### Final assistant responses$/gm)||[]).length,commands:(s.match(/exit (?:0|1|unknown)/g)||[]).length,unknown:(s.match(/exit unknown/g)||[]).length,redactedHome:s.includes('C:\\\\\\\\Users'),hasEmails:/[\\\\w.+-]+@[\\\\w.-]+\\\\.[A-Za-z]{2,}/.test(s),hasStage8:s.includes('8 · AUTOMATE'),summary:s.includes('| Stage | Model | Effort | Sessions | Turns | Tokens | Duration | Commits |')});console.log(s.slice(s.indexOf('## 8 ·'),s.indexOf('## 8 ·')+350))\"; python -c \"import yaml; [yaml.safe_load(open(p, encoding='utf-8')) for p in ['.github/workflows/ci.yml','.github/workflows/deploy.yml']]; print('YAML parsed')\" — exit unknown
+- Select-String -Path evidence/CODEX_EVIDENCE_PACK.md -Pattern 'interrupted:|usage.limit|process.stopped|exit unknown|automatic approval|sandboxed command|apply.patch|live web search|session resume' | Select-Object -First 18 | ForEach-Object { $_.Line.Substring(0,[Math]::Min($_.Line.Length,180)) }; Get-Content evidence/CODEX_EVIDENCE_PACK.md -Tail 38 — exit unknown
+- Get-Content evidence/sessions/08-automate.last-message.md; node -e \"import('./scripts/evidence-pack.mjs').then(()=>console.log('module loaded'))\" — exit unknown
 - npm run lint — exit 0
-- python -c \"import yaml; [yaml.safe_load(open(p, encoding='utf-8')) for p in ['.github/workflows/ci.yml','.github/workflows/deploy.yml']]; print('YAML parsed')\"; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; Get-Command actionlint -ErrorAction SilentlyContinue — exit 0
+- npm test -- --maxWorkers=1 --no-file-parallelism — exit unknown
+- npm run build — exit unknown
+- npm run evidence; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; (Get-Item evidence/CODEX_EVIDENCE_PACK.md).Length — exit unknown
+- Get-Content scripts/evidence-pack.mjs -TotalCount 45 | Select-Object -Last 12; node --check scripts/evidence-pack.mjs; npm run evidence; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; — exit unknown
+- node -e \"const fs=require('fs');const s=fs.readFileSync('evidence/CODEX_EVIDENCE_PACK.md','utf8');console.log({hasHome:/C:\\\\\\\\Users|C:\\\\/Users|~),hasEmail:/[\\\\w.+-]+@[\\\\w.-]+\\\\.[A-Za-z]{2,}/.test(s),bytes:Buffer.byteLength(s),sessions:(s.match(/^## .* · [0-9a-f-]{36}$/gm)||[]).length,commandsUnknown:(s.match(/exit unknown/g)||[]).length,interruptions:(s.match(/interrupted|usage limit|process stopped/gi)||[]).length})\"; Get-Command actionlint -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source — exit unknown
+- node -e \"const fs=require('fs'),os=require('os');const s=fs.readFileSync('evidence/CODEX_EVIDENCE_PACK.md','utf8');console.log({homeVariants:[os.homedir(),os.homedir().replaceAll('\\\\\\\\','\\\\\\\\\\\\\\\\'),os.homedir().replaceAll('\\\\\\\\','/')].some(x=>s.toLowerCase().includes(x.toLowerCase())),bytes:Buffer.byteLength(s),sessions:(s.match(/^## .* · [0-9a-f-]{36}$/gm)||[]).length,unknown:(s.match(/exit unknown/g)||[]).length,interruptions:(s.match(/interrupted|usage limit|process stopped/gi)||[]).length})\" — exit unknown
+- Select-String -Path evidence/CODEX_EVIDENCE_PACK.md -Pattern 'interrupted:' | Measure-Object | Select-Object -ExpandProperty Count; Select-String -Path evidence/CODEX_EVIDENCE_PACK.md -Pattern '^## .* · [0-9a-f-]{36}$' | ForEach-Object { $_.Line } | Select-Object -Last 4 — exit unknown
+- git status --short; git add README.md package.json .github/workflows/ci.yml .agents/skills/add-detector/SKILL.md docs/08-automation.md evidence/08-automate.md evidence/CODEX_EVIDENCE_PACK.md evidence/sessions/07-ship.last-message.md prompts/08-automate.md scripts/evidence-pack.mjs tests/evidence-pack.test.mjs; git diff --cached --check; git diff --cached --stat — exit unknown
+- node -e \"const fs=require('fs');const s=fs.readFileSync('evidence/CODEX_EVIDENCE_PACK.md','utf8');let p=s.indexOf('3388853');console.log('found',p,'context',JSON.stringify(s.slice(Math.max(0,p-100),p+100)))\" — exit unknown
+- npm run evidence — exit unknown
+- git add README.md package.json .github/workflows/ci.yml .agents/skills/add-detector/SKILL.md docs/08-automation.md evidence/08-automate.md evidence/CODEX_EVIDENCE_PACK.md evidence/sessions/07-ship.last-message.md prompts/08-automate.md scripts/evidence-pack.mjs tests/evidence-pack.test.mjs; git diff --cached --check — exit unknown
+- npm run evidence; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; git add README.md package.json .github/workflows/ci.yml .agents/skills/add-detector/SKILL.md docs/08-automation.md evidence/08-automate.md evidence/CODEX_EVIDENCE_PACK.md evidence/sessions/07-ship.last-message.md prompts/08-automate.md scripts/evidence-pack.mjs tests/evidence-pack.test.mjs; git diff --cached --check — exit unknown
+- git diff --cached --stat; git diff --cached --name-only; node -e \"const fs=require('fs'),os=require('os');let s=fs.readFileSync('evidence/CODEX_EVIDENCE_PACK.md','utf8');console.log('pack bytes',Buffer.byteLength(s),'home path present',[os.homedir(),os.homedir().replaceAll('\\\\\\\\','\\\\\\\\\\\\\\\\')].some(x=>s.toLowerCase().includes(x.toLowerCase())),'email present',/[\\\\w.+-]+@[\\\\w.-]+\\\\.[A-Za-z]{2,}/.test(s))\" — exit unknown
 - npm run lint — exit 0
-- npm run lint — exit 0
-- npm test -- --maxWorkers=1 --no-file-parallelism — exit 0
-- npm run build — exit 0
-- node -e \"const fs=require('fs');for(const l of fs.readFileSync(process.argv[1],'utf8').split(String.fromCharCode(10)))try{let r=JSON.parse(l),p=r.payload;if(p?.type==='token_count')console.log(p.turn_id,p.info?.total_token_usage?.total_tokens)}catch{}\" \"~\\.codex\\sessions\\2026\\12\\27\\rollout-2026-12-27T21-32-39-01a2b83d-5d9f-77b2-b308-573d0df368ce.jsonl\" | Select-Object -First 20 — exit 0
-- Get-Content \"$env:USERPROFILE\\.codex\\skills\\.system\\skill-creator\\SKILL.md\" -TotalCount 100; git status --short --branch; Get-Item evidence/CODEX_EVIDENCE_PACK.md | Select-Object Length; Select-String -Path evidence/CODEX_EVIDENCE_PACK.md -Pattern '^### Final assistant responses','^### Commands','^\\| Stage','Uninterpreted rollout' | Select-Object -First 15 — exit 0
-- npm run evidence — exit 0
-- node -e \"const fs=require('fs');let s=fs.readFileSync('evidence/CODEX_EVIDENCE_PACK.md','utf8');console.log({bytes:Buffer.byteLength(s),sessions:(s.match(/^## .* · [0-9a-f-]{36}$/gm)||[]).length,finalSections:(s.match(/^### Final assistant responses$/gm)||[]).length,commands:(s.match(/exit (?:0|1|unknown)/g)||[]).length,unknown:(s.match(/exit unknown/g)||[]).length,redactedHome:s.includes('C:\\\\\\\\Users'),hasEmails:/[\\\\w.+-]+@[\\\\w.-]+\\\\.[A-Za-z]{2,}/.test(s),hasStage8:s.includes('8 · AUTOMATE'),summary:s.includes('| Stage | Model | Effort | Sessions | Turns | Tokens | Duration | Commits |')});console.log(s.slice(s.indexOf('## 8 ·'),s.indexOf('## 8 ·')+350))\"; python -c \"import yaml; [yaml.safe_load(open(p, encoding='utf-8')) for p in ['.github/workflows/ci.yml','.github/workflows/deploy.yml']]; print('YAML parsed')\" — exit 0
-- Select-String -Path evidence/CODEX_EVIDENCE_PACK.md -Pattern 'interrupted:|usage.limit|process.stopped|exit unknown|automatic approval|sandboxed command|apply.patch|live web search|session resume' | Select-Object -First 18 | ForEach-Object { $_.Line.Substring(0,[Math]::Min($_.Line.Length,180)) }; Get-Content evidence/CODEX_EVIDENCE_PACK.md -Tail 38 — exit 0
-- Get-Content evidence/sessions/08-automate.last-message.md; node -e \"import('./scripts/evidence-pack.mjs').then(()=>console.log('module loaded'))\" — exit 0
-- npm run lint — exit 0
-- npm test -- --maxWorkers=1 --no-file-parallelism — exit 0
-- npm run build — exit 0
-- npm run evidence; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; (Get-Item evidence/CODEX_EVIDENCE_PACK.md).Length — exit 0
-- Get-Content scripts/evidence-pack.mjs -TotalCount 45 | Select-Object -Last 12; node --check scripts/evidence-pack.mjs; npm run evidence; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; — exit 0
-- node -e \"const fs=require('fs');const s=fs.readFileSync('evidence/CODEX_EVIDENCE_PACK.md','utf8');console.log({hasHome:/C:\\\\\\\\Users|C:\\\\/Users|~),hasEmail:/[\\\\w.+-]+@[\\\\w.-]+\\\\.[A-Za-z]{2,}/.test(s),bytes:Buffer.byteLength(s),sessions:(s.match(/^## .* · [0-9a-f-]{36}$/gm)||[]).length,commandsUnknown:(s.match(/exit unknown/g)||[]).length,interruptions:(s.match(/interrupted|usage limit|process stopped/gi)||[]).length})\"; Get-Command actionlint -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source — exit 0
-- node -e \"const fs=require('fs'),os=require('os');const s=fs.readFileSync('evidence/CODEX_EVIDENCE_PACK.md','utf8');console.log({homeVariants:[os.homedir(),os.homedir().replaceAll('\\\\\\\\','\\\\\\\\\\\\\\\\'),os.homedir().replaceAll('\\\\\\\\','/')].some(x=>s.toLowerCase().includes(x.toLowerCase())),bytes:Buffer.byteLength(s),sessions:(s.match(/^## .* · [0-9a-f-]{36}$/gm)||[]).length,unknown:(s.match(/exit unknown/g)||[]).length,interruptions:(s.match(/interrupted|usage limit|process stopped/gi)||[]).length})\" — exit 0
-- Select-String -Path evidence/CODEX_EVIDENCE_PACK.md -Pattern 'interrupted:' | Measure-Object | Select-Object -ExpandProperty Count; Select-String -Path evidence/CODEX_EVIDENCE_PACK.md -Pattern '^## .* · [0-9a-f-]{36}$' | ForEach-Object { $_.Line } | Select-Object -Last 4 — exit 0
-- git status --short; git add README.md package.json .github/workflows/ci.yml .agents/skills/add-detector/SKILL.md docs/08-automation.md evidence/08-automate.md evidence/CODEX_EVIDENCE_PACK.md evidence/sessions/07-ship.last-message.md prompts/08-automate.md scripts/evidence-pack.mjs tests/evidence-pack.test.mjs; git diff --cached --check; git diff --cached --stat — exit 0
-- node -e \"const fs=require('fs');const s=fs.readFileSync('evidence/CODEX_EVIDENCE_PACK.md','utf8');let p=s.indexOf('3388853');console.log('found',p,'context',JSON.stringify(s.slice(Math.max(0,p-100),p+100)))\" — exit 0
-- npm run evidence — exit 0
-- git add README.md package.json .github/workflows/ci.yml .agents/skills/add-detector/SKILL.md docs/08-automation.md evidence/08-automate.md evidence/CODEX_EVIDENCE_PACK.md evidence/sessions/07-ship.last-message.md prompts/08-automate.md scripts/evidence-pack.mjs tests/evidence-pack.test.mjs; git diff --cached --check — exit 0
-- npm run evidence; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; git add README.md package.json .github/workflows/ci.yml .agents/skills/add-detector/SKILL.md docs/08-automation.md evidence/08-automate.md evidence/CODEX_EVIDENCE_PACK.md evidence/sessions/07-ship.last-message.md prompts/08-automate.md scripts/evidence-pack.mjs tests/evidence-pack.test.mjs; git diff --cached --check — exit 0
-- git diff --cached --stat; git diff --cached --name-only; node -e \"const fs=require('fs'),os=require('os');let s=fs.readFileSync('evidence/CODEX_EVIDENCE_PACK.md','utf8');console.log('pack bytes',Buffer.byteLength(s),'home path present',[os.homedir(),os.homedir().replaceAll('\\\\\\\\','\\\\\\\\\\\\\\\\')].some(x=>s.toLowerCase().includes(x.toLowerCase())),'email present',/[\\\\w.+-]+@[\\\\w.-]+\\\\.[A-Za-z]{2,}/.test(s))\" — exit 0
-- npm run lint — exit 0
-- npm test -- --maxWorkers=1 --no-file-parallelism — exit 0
-- npm run build — exit 0
+- npm test -- --maxWorkers=1 --no-file-parallelism — exit unknown
+- npm run build — exit unknown
 - git status --short; git diff --cached --check; git commit -m \"stage(8): summary\" — exit 0
-- npm run evidence; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; git add evidence/CODEX_EVIDENCE_PACK.md; git diff --cached --check; git commit --amend --no-edit — exit 0
-- npm run evidence; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; git add evidence/CODEX_EVIDENCE_PACK.md evidence/sessions/08-automate.last-message.md; git diff --cached --check; git commit -m \"stage(8): refresh evidence pack\"; git status --short --branch — exit 0
-- node -e \"const fs=require('fs');const s=fs.readFileSync('evidence/CODEX_EVIDENCE_PACK.md','utf8');const headings=s.match(/^## (?:[1-8] · .* · )?[0-9a-f-]{36}$/gm)||[];console.log('bytes',Buffer.byteLength(s),'unknown statuses',(s.match(/exit unknown/g)||[]).length,'session headings',headings.length)\"; git log -2 --oneline; git status --short --branch — exit 0
-- Get-Content scripts/evidence-pack.mjs; Get-Content evidence/sessions/04-test.last-message.md; Get-Content evidence/sessions/07-ship.last-message.md; Get-Content evidence/sessions/08-automate.last-message.md — exit 0
--  — exit 0
--  — exit 0
-- Get-Content scripts/evidence-pack.mjs | Select-Object -First 34; Get-Content tests/evidence-pack.test.mjs; git status --short — exit 0
+- npm run evidence; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; git add evidence/CODEX_EVIDENCE_PACK.md; git diff --cached --check; git commit --amend --no-edit — exit unknown
+- npm run evidence; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; git add evidence/CODEX_EVIDENCE_PACK.md evidence/sessions/08-automate.last-message.md; git diff --cached --check; git commit -m \"stage(8): refresh evidence pack\"; git status --short --branch — exit unknown
+- node -e \"const fs=require('fs');const s=fs.readFileSync('evidence/CODEX_EVIDENCE_PACK.md','utf8');const headings=s.match(/^## (?:[1-8] · .* · )?[0-9a-f-]{36}$/gm)||[];console.log('bytes',Buffer.byteLength(s),'unknown statuses',(s.match(/exit unknown/g)||[]).length,'session headings',headings.length)\"; git log -2 --oneline; git status --short --branch — exit unknown
+- Get-Content scripts/evidence-pack.mjs; Get-Content evidence/sessions/04-test.last-message.md; Get-Content evidence/sessions/07-ship.last-message.md; Get-Content evidence/sessions/08-automate.last-message.md — exit unknown
+-  — exit unknown
+-  — exit unknown
+- Get-Content scripts/evidence-pack.mjs | Select-Object -First 34; Get-Content tests/evidence-pack.test.mjs; git status --short — exit unknown
 
 ## 8 · AUTOMATE · approval review · 01a2b919-2ab0-7c42-8bd1-8acc4ba1d19d
 
 - Start: 2026-12-27T20:02:44.330Z
 - End: 2026-12-27T20:21:58.293Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 75 / 3804691
 - Capabilities: completed turn
 - Uninterpreted rollout records: 0
@@ -4719,7 +4719,7 @@ For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, 
 
 - Start: 2026-12-27T20:22:59.287Z
 - End: 2026-12-27T20:23:16.068Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 2 / 45345
 - Capabilities: completed turn
 - Uninterpreted rollout records: 0
@@ -4817,7 +4817,7 @@ For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, 
 
 - Start: 2026-12-27T20:23:45.726Z
 - End: 2026-12-27T20:24:21.816Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 2 / 45911
 - Capabilities: completed turn
 - Uninterpreted rollout records: 0
@@ -4915,7 +4915,7 @@ For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, 
 
 - Start: 2026-12-27T20:24:55.381Z
 - End: 2026-12-28T05:21:58.232Z
-- Model / effort: gpt-6.2-sol / unknown
+- Model / effort: gpt-6.2-sol / medium
 - Turns / tokens: 2 / 1738845
 - Capabilities: non-interactive exec, apply-patch edits, git commits, completed turn
 - Uninterpreted rollout records: 0
@@ -5040,13 +5040,13 @@ Lint, the type-checked build, and **149 tests across 13 files** passed. I skippe
 **Commands**
 
 - @'\\n — exit 0
-- git status — exit 0
+- git status — exit unknown
 
 ## 8 · follow-up · approval review · 01a2b92d-7b07-7e80-ae9e-f39068935bd8
 
 - Start: 2026-12-27T20:24:55.570Z
 - End: 2026-12-27T21:26:25.434Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 6 / 64850
 - Capabilities: completed turn, interrupted: turn_aborted
 - Uninterpreted rollout records: 0
@@ -5162,7 +5162,7 @@ The user interrupted the previous turn on purpose. Any running unified exec proc
 
 - Start: 2026-12-28T05:16:10.654Z
 - End: 2026-12-28T05:21:53.423Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 34 / 1198601
 - Capabilities: completed turn
 - Uninterpreted rollout records: 0
@@ -5387,10 +5387,10 @@ For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, 
 ## 8 · follow-up · 01a2bb2a-8e09-7972-aeb6-964e2f9eb784
 
 - Start: 2026-12-28T05:40:58.083Z
-- End: 2026-12-28T06:17:48.663Z
-- Model / effort: gpt-6.2-sol / unknown
-- Turns / tokens: 3 / 2829170
-- Capabilities: non-interactive exec, apply-patch edits, completed turn
+- End: 2026-12-28T06:19:23.527Z
+- Model / effort: gpt-6.2-sol / low
+- Turns / tokens: 3 / 3247455
+- Capabilities: non-interactive exec, apply-patch edits, completed turn, session resume, git commits
 - Uninterpreted rollout records: 0
 
 **User prompts**
@@ -5535,6 +5535,27 @@ Automatic permission review repeatedly timed out, including on the final retry. 
 The approval-review code uses the most recently started stage session active at the review’s start time. I couldn’t verify that attribution against the actual session records.
 ```
 
+```
+Committed as `1afe5bc` on `stage-5-review`. Lint passed, and **152 tests passed** across 13 files.
+
+The regenerated pack is **393,974 bytes** with **44 sessions**, including 34 approval reviews. Its outline has **46 headings** across all levels: one title, 44 session headings, and one summary.
+
+The hash scan found old identifiers only in the mapping tables, session records, and quoted pack content. I masked the old hash in two temporary checkout paths in the pack’s command lists.
+
+Eight files changed:
+
+- `docs/05-review.md`
+- `evidence/07-ship.md`
+- `evidence/README.md`
+- `evidence/CODEX_EVIDENCE_PACK.md`
+- `scripts/evidence-pack.mjs`
+- `tests/evidence-pack.test.mjs`
+- `prompts/08c-hash-references.md`
+- `evidence/sessions/08b-evidence-redaction.last-message.md`
+
+The separate 08c session record remains untracked.
+```
+
 **Commands**
 
 - git status -sb — exit unknown
@@ -5543,7 +5564,7 @@ The approval-review code uses the most recently started stage session active at 
 
 - Start: 2026-12-28T05:40:58.346Z
 - End: 2026-12-28T05:43:58.662Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 2 / 9184
 - Capabilities: completed turn, interrupted: turn_aborted
 - Uninterpreted rollout records: 0
@@ -5643,7 +5664,7 @@ The user interrupted the previous turn on purpose. Any running unified exec proc
 
 - Start: 2026-12-28T05:44:40.774Z
 - End: 2026-12-28T05:46:10.656Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 2 / 9184
 - Capabilities: interrupted: turn_aborted
 - Uninterpreted rollout records: 0
@@ -5665,7 +5686,7 @@ The user interrupted the previous turn on purpose. Any running unified exec proc
 
 - Start: 2026-12-28T05:46:53.041Z
 - End: 2026-12-28T05:48:22.992Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 2 / 9184
 - Capabilities: interrupted: turn_aborted
 - Uninterpreted rollout records: 0
@@ -5687,7 +5708,7 @@ The user interrupted the previous turn on purpose. Any running unified exec proc
 
 - Start: 2026-12-28T05:48:46.328Z
 - End: 2026-12-28T05:50:21.938Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 1 / 0
 - Capabilities: interrupted: turn_aborted
 - Uninterpreted rollout records: 0
@@ -5783,7 +5804,7 @@ The user interrupted the previous turn on purpose. Any running unified exec proc
 
 - Start: 2026-12-28T05:50:24.171Z
 - End: 2026-12-28T05:51:54.155Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 1 / 0
 - Capabilities: interrupted: turn_aborted
 - Uninterpreted rollout records: 0
@@ -5879,7 +5900,7 @@ The user interrupted the previous turn on purpose. Any running unified exec proc
 
 - Start: 2026-12-28T05:51:57.240Z
 - End: 2026-12-28T05:53:27.225Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 1 / 0
 - Capabilities: interrupted: turn_aborted
 - Uninterpreted rollout records: 0
@@ -5975,7 +5996,7 @@ The user interrupted the previous turn on purpose. Any running unified exec proc
 
 - Start: 2026-12-28T05:53:38.183Z
 - End: 2026-12-28T05:55:17.416Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 2 / 15980
 - Capabilities: completed turn, interrupted: turn_aborted
 - Uninterpreted rollout records: 0
@@ -6075,7 +6096,7 @@ The user interrupted the previous turn on purpose. Any running unified exec proc
 
 - Start: 2026-12-28T05:55:22.277Z
 - End: 2026-12-28T05:56:52.272Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 2 / 15980
 - Capabilities: interrupted: turn_aborted
 - Uninterpreted rollout records: 0
@@ -6097,7 +6118,7 @@ The user interrupted the previous turn on purpose. Any running unified exec proc
 
 - Start: 2026-12-28T05:57:03.989Z
 - End: 2026-12-28T05:58:33.972Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 2 / 15980
 - Capabilities: interrupted: turn_aborted
 - Uninterpreted rollout records: 0
@@ -6119,7 +6140,7 @@ The user interrupted the previous turn on purpose. Any running unified exec proc
 
 - Start: 2026-12-28T05:58:35.899Z
 - End: 2026-12-28T06:00:26.257Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 4 / 53807
 - Capabilities: completed turn, interrupted: turn_aborted
 - Uninterpreted rollout records: 0
@@ -6149,7 +6170,7 @@ The user interrupted the previous turn on purpose. Any running unified exec proc
 
 - Start: 2026-12-28T06:00:27.981Z
 - End: 2026-12-28T06:01:57.960Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 2 / 53807
 - Capabilities: interrupted: turn_aborted
 - Uninterpreted rollout records: 0
@@ -6171,7 +6192,7 @@ The user interrupted the previous turn on purpose. Any running unified exec proc
 
 - Start: 2026-12-28T06:02:00.804Z
 - End: 2026-12-28T06:03:30.792Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 2 / 53807
 - Capabilities: interrupted: turn_aborted
 - Uninterpreted rollout records: 0
@@ -6193,7 +6214,7 @@ The user interrupted the previous turn on purpose. Any running unified exec proc
 
 - Start: 2026-12-28T06:03:36.906Z
 - End: 2026-12-28T06:05:06.879Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 2 / 53807
 - Capabilities: interrupted: turn_aborted
 - Uninterpreted rollout records: 0
@@ -6215,7 +6236,7 @@ The user interrupted the previous turn on purpose. Any running unified exec proc
 
 - Start: 2026-12-28T06:05:08.417Z
 - End: 2026-12-28T06:06:38.376Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 2 / 53807
 - Capabilities: interrupted: turn_aborted
 - Uninterpreted rollout records: 0
@@ -6237,7 +6258,7 @@ The user interrupted the previous turn on purpose. Any running unified exec proc
 
 - Start: 2026-12-28T06:07:25.623Z
 - End: 2026-12-28T06:09:24.642Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 2 / 18964
 - Capabilities: completed turn, interrupted: turn_aborted
 - Uninterpreted rollout records: 0
@@ -6337,7 +6358,7 @@ The user interrupted the previous turn on purpose. Any running unified exec proc
 
 - Start: 2026-12-28T06:09:29.736Z
 - End: 2026-12-28T06:11:39.470Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 5 / 87242
 - Capabilities: completed turn, interrupted: turn_aborted
 - Uninterpreted rollout records: 0
@@ -6371,7 +6392,7 @@ The user interrupted the previous turn on purpose. Any running unified exec proc
 
 - Start: 2026-12-28T06:11:44.565Z
 - End: 2026-12-28T06:13:27.246Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 3 / 112548
 - Capabilities: completed turn, interrupted: turn_aborted
 - Uninterpreted rollout records: 0
@@ -6397,7 +6418,7 @@ The user interrupted the previous turn on purpose. Any running unified exec proc
 
 - Start: 2026-12-28T06:13:32.358Z
 - End: 2026-12-28T06:15:02.491Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 2 / 112548
 - Capabilities: interrupted: turn_aborted
 - Uninterpreted rollout records: 0
@@ -6419,7 +6440,7 @@ The user interrupted the previous turn on purpose. Any running unified exec proc
 
 - Start: 2026-12-28T06:15:07.782Z
 - End: 2026-12-28T06:16:57.323Z
-- Model / effort: codex-auto-review / unknown
+- Model / effort: codex-auto-review / low
 - Turns / tokens: 3 / 139217
 - Capabilities: completed turn, interrupted: turn_aborted
 - Uninterpreted rollout records: 0
@@ -6444,9 +6465,9 @@ The user interrupted the previous turn on purpose. Any running unified exec proc
 ## 8 · follow-up · approval review · 01a2bb2a-8e09-7972-aeb6-964e2f9eb784
 
 - Start: 2026-12-28T06:17:02.693Z
-- End: 2026-12-28T06:17:48.706Z
-- Model / effort: codex-auto-review / unknown
-- Turns / tokens: 5 / 264365
+- End: 2026-12-28T06:19:15.573Z
+- Model / effort: codex-auto-review / low
+- Turns / tokens: 11 / 481626
 - Capabilities: completed turn
 - Uninterpreted rollout records: 0
 
@@ -6470,22 +6491,377 @@ The user interrupted the previous turn on purpose. Any running unified exec proc
 {"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This regenerates the local evidence pack after the explicitly authorized parser and redaction fixes; the bounded write stays within the repository and has no external side effects."}
 ```
 
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Running the repository’s lint command is a routine, user-authorized local verification step with no meaningful destructive or external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Running the repository’s tests is a routine, explicitly authorized local verification step with no meaningful destructive or external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command performs only local read-only validation of hashes, headings, pack contents, diffs, status, and attributes, all explicitly authorized for Stage 8 verification."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This stages exactly the eight user-requested repository paths, excluding the separate 08c session record; staging is reversible and has no external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This only inspects the staged diff, whitespace, privacy scan, and status before commit, all explicitly authorized and non-destructive."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This creates the exact user-requested commit from the verified staged eight-file set on the local feature branch; it is bounded and does not push or alter a protected branch."}
+```
+
+**Commands**
+
+
+## 8 · follow-up · 01a2bb5b-4358-78b1-98dd-7ec273bae45c
+
+- Start: 2026-12-28T06:34:10.253Z
+- End: 2026-12-28T06:42:11.426Z
+- Model / effort: gpt-6.2-sol / medium
+- Turns / tokens: 1 / 1243366
+- Capabilities: non-interactive exec, session resume
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval, then exports an audit workbook with every source row accounted for.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Export: five sheets (`Summary`, `Matched`, `Left`, `Right`, `Findings`); Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Oversized output is refused before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Match only eligible, unique reciprocal 1:1 groups. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- Compare partners by row IDs against the last approved snapshot; preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-28</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+```
+# Stage 8 follow-up: fix the finding from the @codex review on pull request #1  (model: gpt-6.2-sol, effort: medium)
+
+Stay on branch `stage-5-review`. Pull request #1 (stage-5-review into main) was reviewed by Codex on GitHub at commit `1afe5bc`. It raised one finding, priority P2, on `scripts/evidence-pack.mjs` around line 57:
+
+"Preserve shell exit codes inside successful tool wrappers. When a shell command runs through the JavaScript `exec` wrapper, `Script completed` means the wrapper finished, not that the shell command succeeded. This fallback assigns exit 0 to every extracted command even when the nested result explicitly contains `exit_code: 1`. I reproduced this with a rollout containing `npm test` and a failed nested result: `parseRollout` reported status '0'. Consequently, the generated evidence can label failed checks as successful. Extract the corresponding nested command status, or report `unknown` when it cannot be established, rather than treating wrapper completion as shell success."
+
+This matters: the evidence pack must never claim a command succeeded when it failed.
+
+1. Reproduce it first with a failing test in `tests/evidence-pack.test.mjs` (a synthetic rollout where the wrapper completes but the nested command result has exit code 1, and one where no nested status exists).
+2. Fix `scripts/evidence-pack.mjs`: take the nested command's own exit status when present; otherwise report `unknown`. Never infer success from wrapper completion.
+3. While in the summary table code, fix two known rough spots: a follow-up row showing effort `unknown` when the session's effort is recorded in the rollout (read it properly; keep `unknown` only if truly absent), and durations that count idle wall-clock time between resumed turns (report active turn time, summed per turn, and label the column accordingly).
+4. Regenerate the pack with `npm run evidence`. Report how many command statuses changed from 0 to a non-zero value or to unknown.
+5. Add a short section "Pull request review" to `docs/08-automation.md` recording: PR #1, reviewed by Codex on GitHub via `@codex review` at `1afe5bc`, one P2 finding, and the commit that fixes it.
+6. Run lint and tests one at a time. Commit as `stage(8): take nested exit status in evidence pack (Codex PR review finding)`, including this prompt file and the untracked `evidence/sessions/08c-hash-references.last-message.md`.
+
+If an approval review times out, wait and retry the same command rather than ending the turn. Reply with the test count, the number of statuses that changed, and the pack size.
+
+```
+
+**Final assistant responses**
+
+**Commands**
+
+- npm test — exit 0
+- npm run lint — exit unknown
+- npm test — exit unknown
+
+## 8 · follow-up · approval review · 01a2bb5b-4358-78b1-98dd-7ec273bae45c
+
+- Start: 2026-12-28T06:34:10.589Z
+- End: 2026-12-28T06:42:11.480Z
+- Model / effort: codex-auto-review / low
+- Turns / tokens: 32 / 1072498
+- Capabilities: completed turn
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval, then exports an audit workbook with every source row accounted for.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Export: five sheets (`Summary`, `Matched`, `Left`, `Right`, `Findings`); Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Oversized output is refused before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Match only eligible, unique reciprocal 1:1 groups. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- Compare partners by row IDs against the last approved snapshot; preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-28</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+**Final assistant responses**
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The user explicitly requested inspection of scripts/evidence-pack.mjs as part of reproducing and fixing the evidence-pack finding; this read-only command has no meaningful side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Checking the installed Node.js version is a read-only environment inspection directly supporting the user-requested evidence-pack maintenance work."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The user explicitly requested adding these two synthetic regression tests; the narrowly scoped local test-file edit is reversible and has no external or destructive side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Running the requested focused test suite is a routine, non-destructive verification of the newly added regression cases."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only local scan explicitly intended to inspect saved rollout metadata and nested command-result formats needed for the requested parser fix; it emits only summarized diagnostics."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This remains a read-only, local diagnostic scan of saved rollouts to identify nested exit-status formats, directly supporting the explicitly requested parser correction."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command is a read-only local rollout-format investigation explicitly tied to the requested evidence-pack fix, with no mutation or external data transfer."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is another read-only, sanitized local scan of rollout records to determine the actual nested exit-code representation required by the user-requested fix."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The action only reads and summarizes local rollout records to establish the nested command-result shape, which is directly authorized and non-destructive."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only comparison directly performs the user-requested verification of changed command statuses and pack size, without modifying files or exporting data."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This retries the same read-only, user-requested status comparison after correcting only an escaping error; it has no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only sanity check of the regenerated evidence pack, directly supporting the user-requested status and pack verification."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This corrected read-only comparison verifies command-status changes against the prior pack and reports the requested summary metrics without modifying or exporting anything."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a further read-only attempt to compute the requested evidence-pack status comparison after correcting the parser logic; it has no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The planned command is a read-only local verification of the evidence pack against the reviewed commit, directly within the user’s requested reporting task."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is another harmless, read-only refinement of the requested pack comparison, with no filesystem mutation or external side effect."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The user explicitly authorized this targeted parser and summary-table fix; it only edits the named local script and is reversible, with no destructive or external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only diff summary verifies the scope of the explicitly authorized local script change and has no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The user explicitly requested these bounded edits to the parser, regression tests, and documentation; they are local, reversible, and introduce no destructive or external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Running lint is a routine, non-destructive verification explicitly required by the user for the updated parser and tests."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Running the full single-worker test suite is a routine, non-destructive verification explicitly requested as part of the coding task."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The user’s project instructions require a type-checked production build for code changes; this routine local build has bounded generated-file effects and no destructive or external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The user explicitly requested regenerating the redacted evidence pack; this local artifact-generation command has bounded filesystem effects and no network export."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only verification computes the requested status changes and pack size while checking for a redaction token, with no mutation or external transfer."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only diagnostic combines local rollout metadata and pack comparison to investigate the reported status/effort results, directly supporting the authorized fix with no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only follow-up comparison to identify the two parsing mismatches and list resulting statuses, directly supporting the authorized evidence-pack verification."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"These edits implement the explicitly requested effort-preservation and exit-code parsing refinements, limited to the parser, tests, and generated-pack wording."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only status check verifies the scope of the authorized local edits and has no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is the explicitly requested final lint verification after the authorized parser and test refinements, with no meaningful side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Running the full test suite is a routine, non-destructive verification explicitly authorized for the parser changes."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The project instructions require a final type-checked production build, and this routine local verification has only bounded generated-file effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Regenerating the final local evidence pack is explicitly requested and is a bounded artifact update with no external transfer."}
+```
+
 **Commands**
 
 
 ## Summary
 
-| Stage | Model | Effort | Sessions | Turns | Tokens | Duration | Commits |
+| Stage | Model | Effort | Sessions | Turns | Tokens | Active turn time | Commits |
 |---|---|---:|---:|---:|---:|---:|---|
-| 1 · UNDERSTAND | gpt-6.3-astra | high | 2 | 6 | 1563175 | 17 min | 1 |
-| 2 · PLAN | gpt-6.3-astra | xhigh | 2 | 19 | 1554615 | 10 min | 2 |
-| 3 · BUILD | gpt-6.3-astra | xhigh | 2 | 77 | 12892628 | 30 min | 12 |
-| 4 · TEST | gpt-6.2-sol | high | 2 | 119 | 18561525 | 21 min | 8 |
-| 5 · REVIEW | gpt-6.3-astra | xhigh | 4 | 136 | 25208303 | 137 min | 11 |
-| 6 · DOCUMENT | gpt-6-luna | low | 2 | 41 | 5685579 | 9 min | 2 |
-| 7 · SHIP | gpt-6.2-sol | medium | 2 | 64 | 6167331 | 13 min | 3 |
-| 8 · AUTOMATE | gpt-6-luna | medium | 4 | 82 | 9732175 | 22 min | 3 |
-| 8 · follow-up | gpt-6.2-sol | unknown | 24 | 92 | 6910877 | 593 min | 3 |
+| 1 · UNDERSTAND | gpt-6.3-astra | high, low | 2 | 6 | 1563175 | 8 min | 1 |
+| 2 · PLAN | gpt-6.3-astra | xhigh | 2 | 19 | 1554615 | 11 min | 2 |
+| 3 · BUILD | gpt-6.3-astra | xhigh | 2 | 77 | 12892628 | 33 min | 12 |
+| 4 · TEST | gpt-6.2-sol | high | 2 | 119 | 18561525 | 24 min | 8 |
+| 5 · REVIEW | gpt-6.3-astra | xhigh | 4 | 136 | 25208303 | 35 min | 11 |
+| 6 · DOCUMENT | gpt-6-luna | low | 2 | 41 | 5685579 | 10 min | 2 |
+| 7 · SHIP | gpt-6.2-sol | medium | 2 | 64 | 6167331 | 16 min | 3 |
+| 8 · AUTOMATE | gpt-6-luna | medium | 4 | 82 | 9732175 | 24 min | 4 |
+| 8 · follow-up | gpt-6.2-sol | medium, low | 26 | 131 | 9862287 | 137 min | 4 |
 
 **Commits by stage**
 
@@ -6551,6 +6927,7 @@ The user interrupted the previous turn on purpose. Any running unified exec proc
 
 **Stage 8**
 
+- 1afe5bc stage(8): correct commit references after history rewrite and tidy evidence pack outline
 - 5ffe199 stage(8): redact user folder name in every encoding and drop tool output bodies
 - 184eac1 stage(8): refresh evidence pack
 - 3a95d6f stage(8): summary

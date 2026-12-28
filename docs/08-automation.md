@@ -8,6 +8,10 @@
 
 For pull requests, the author will use GitHub's **@codex review** action after the change and CI checks are ready. Resolve actionable review findings, rerun checks, and request another review when code changes materially.
 
+## Pull request review
+
+Codex reviewed PR #1 on GitHub via `@codex review` at `1afe5bc`. The review raised one P2 finding about failed commands reported as successful. The commit `stage(8): take nested exit status in evidence pack (Codex PR review finding)` fixes it by recording each shell exit code or `unknown` when the result is missing.
+
 ## Weekly Codex scheduled task definition
 
 Schedule: weekly, once each week, using the repository workspace and network access for the vendor page check.
