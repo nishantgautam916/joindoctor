@@ -8,3 +8,31 @@
 The first four commits were re-authored on 27 December 2026 to correct the author email before anything was published, which changed their hashes. Hashes quoted inside earlier session summaries refer to the same commits: for example, `0fe7269` is now `3e1f202`, `378afd1` is now `ee45398`, and `2d3610c` is now `dce7b97`.
 
 The stage prompts in `prompts/` were drafted with the help of an AI assistant acting for the author and then executed in Codex. All code, tests, review and documents in this repository were produced in Codex sessions.
+
+## Commit hash changes
+
+On 27 December 2026, the author email was corrected on the first four commits. On 28 December 2026, before the first push of stage-5-review, the author's Windows user folder name was removed from older versions of four evidence files. The second rewrite changed all 19 commit hashes on the branch. The files at the branch tip stayed byte-identical.
+
+Hashes quoted in session records and in quoted responses in the evidence pack refer to the same commits under their old identifiers. The table maps the hashes immediately before the 28 December rewrite to their replacements.
+
+| Old | New |
+|---|---|
+| `31167b5` | `5ffe199` |
+| `548b4bc` | `184eac1` |
+| `acc5d6b` | `3a95d6f` |
+| `77e5d26` | `8514fb1` |
+| `ed705ce` | `4f9177d` |
+| `df64fdd` | `40716f1` |
+| `ee0246f` | `e300d7b` |
+| `e15ed39` | `3b01654` |
+| `dfd5b28` | `28bd458` |
+| `8b25ee4` | `7c0de50` |
+| `953c369` | `e3c0337` |
+| `07c10c9` | `c967b61` |
+| `3475831` | `03b0df4` |
+| `a62013c` | `80622dd` |
+| `4455e64` | `a108a3a` |
+| `a58b5c7` | `c0f21aa` |
+| `c8e1280` | `664a05c` |
+| `ebecca5` | `a169d67` |
+| `f9e95c4` | `e1a4260` |

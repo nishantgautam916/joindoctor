@@ -84,7 +84,8 @@ export function parseRollout(text, repoPath = repo) {
   if (path.resolve(cwd).toLowerCase() !== path.resolve(repoPath).toLowerCase()) return null;
   const safe = (s) => String(s ?? '').replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, '[email]')
     .replace(/(?:token|key|cookie|authorization)(\s*[:=]\s*)\S+/gi, '$1[redacted]').replace(/\r\n?/g, '\n');
-  const stageFrom = (s) => (s.match(/Stage\s+(\d+)\s+of\s+8\s*:\s*([A-Z]+)/i) || s.match(/stage\s+(\d+)\s*[-·]\s*([A-Z][\w-]*)/i));
+  const stageFrom = (s) => (s.match(/Stage\s+(\d+)\s+of\s+8\s*:\s*([A-Z]+)/i) ||
+    s.match(/^#?\s*Stage\s+(\d+)\s+(follow-up):/im) || s.match(/stage\s+(\d+)\s*[-·]\s*([A-Z][\w-]*)/i));
   const prompts = [];
   const finals = [];
   const commands = [];
@@ -156,15 +157,32 @@ function walk(dir) {
   });
 }
 
+function quoteBody(body) {
+  const runs = body.match(/`+/g) || [];
+  const fence = '`'.repeat(Math.max(3, ...runs.map(run => run.length + 1)));
+  return [fence, body, fence, ''];
+}
+
 export function buildPack(sessions, commits = '') {
   const lines = ['# Codex evidence pack', '', `Generated ${new Date().toISOString()}.`, '', 'Rollout records that could not be parsed are counted per session. Command output bodies are omitted. Unknown command statuses mean the rollout did not expose a matching completion record in an interpretable form.', ''];
-  for (const s of sessions.sort((a, b) => a.started.localeCompare(b.started))) {
-    lines.push(`## ${s.stage} · ${s.id}`, '', `- Start: ${s.started}`, `- End: ${s.ended}`, `- Model / effort: ${s.model || 'unknown'} / ${s.effort || 'unknown'}`, `- Turns / tokens: ${s.turns} / ${s.tokens}`, `- Capabilities: ${s.capabilities.join(', ') || 'not interpreted'}`, `- Uninterpreted rollout records: ${s.malformed}`, '', '### User prompts', '');
-    s.prompts.forEach((p, i) => lines.push(`${i + 1}. ${p}`, ''));
-    lines.push('### Final assistant responses', '');
-    s.finals.forEach((p, i) => lines.push(`${i + 1}. ${p}`, ''));
-    lines.push('### Commands', '');
-    s.commands.forEach((c) => lines.push('- ' + c.command + ' — exit ' + c.status));
+  sessions = sessions.map(s => ({ ...s })).sort((a, b) => a.started.localeCompare(b.started));
+  const parents = sessions.filter(s => s.model !== 'codex-auto-review' && s.stage !== 'unmatched');
+  for (const s of sessions) {
+    if (s.model !== 'codex-auto-review') continue;
+    const parent = parents.findLast(p => p.started <= s.started && p.ended >= s.started);
+    s.stage = parent?.stage || 'approval review';
+  }
+  for (const s of sessions) {
+    lines.push(`## ${s.stage}${s.model === 'codex-auto-review' && s.stage !== 'approval review' ? ' · approval review' : ''} · ${s.id}`, '', `- Start: ${s.started}`, `- End: ${s.ended}`, `- Model / effort: ${s.model || 'unknown'} / ${s.effort || 'unknown'}`, `- Turns / tokens: ${s.turns} / ${s.tokens}`, `- Capabilities: ${s.capabilities.join(', ') || 'not interpreted'}`, `- Uninterpreted rollout records: ${s.malformed}`, '', '**User prompts**', '');
+    s.prompts.forEach(p => lines.push(...quoteBody(p)));
+    lines.push('**Final assistant responses**', '');
+    s.finals.forEach(p => lines.push(...quoteBody(p)));
+    lines.push('**Commands**', '');
+    for (const c of s.commands) {
+      // Temporary checkout names can contain obsolete commit identifiers.
+      const command = c.command.replace(/(joindoctor-stage\d+-)[a-f0-9]{7}\b/gi, '$1[redacted]');
+      lines.push('- ' + command + ' — exit ' + c.status);
+    }
     lines.push('');
   }
   lines.push('## Summary', '', '| Stage | Model | Effort | Sessions | Turns | Tokens | Duration | Commits |', '|---|---|---:|---:|---:|---:|---:|---|');
@@ -189,11 +207,11 @@ export function buildPack(sessions, commits = '') {
     const stageNo = stage.match(/^\d+/)?.[0] || 'other';
     lines.push(`| ${stage} | ${items[0].model || 'unknown'} | ${items[0].effort || 'unknown'} | ${items.length} | ${totalTurns} | ${totalTokens} | ${span} | ${(grouped.get(stageNo) || []).length} |`);
   }
-  lines.push('', '## Commits by stage', '');
-  for (const [stage, items] of [...grouped].sort(([a], [b]) => Number(a) - Number(b))) lines.push(`### ${stage === 'other' ? 'Other' : `Stage ${stage}`}`, '', ...items.map((x) => `- ${x}`), '');
+  lines.push('', '**Commits by stage**', '');
+  for (const [stage, items] of [...grouped].sort(([a], [b]) => Number(a) - Number(b))) lines.push(`**${stage === 'other' ? 'Other' : `Stage ${stage}`}**`, '', ...items.map((x) => `- ${x}`), '');
   let pack = lines.join('\n');
   if (Buffer.byteLength(pack) > 8 * 1024 * 1024) {
-    pack = pack.replace(/### Commands[\s\S]*?(?=\n## |$)/g, '### Commands\n\nCommand lists truncated to keep the pack below 8 MB.\n\n');
+    pack = pack.replace(/\*\*Commands\*\*[\s\S]*?(?=\n## |$)/g, '**Commands**\n\nCommand lists truncated to keep the pack below 8 MB.\n\n');
   }
   return redactPack(pack.replace(/[ \t]+(?=\n)/g, ''));
 }

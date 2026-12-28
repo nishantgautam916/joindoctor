@@ -18,6 +18,49 @@ describe('evidence rollout parser', () => {
   });
 });
 
+describe('evidence outline', () => {
+  it('recognizes follow-up stages and masks temporary checkout suffixes in commands', () => {
+    const records = [
+      { type: 'session_meta', payload: { cwd: 'C:/repo', session_id: 's1' } },
+      { type: 'response_item', payload: { type: 'message', role: 'user', content: [
+        { text: '# Stage 8 follow-up: evidence' }
+      ] } }
+    ];
+    const session = parseRollout(records.map(record => JSON.stringify(record)).join('\n'), 'C:/repo');
+    expect(session.stage).toBe('8 · follow-up');
+    session.commands.push({ command: 'git clone . joindoctor-stage7-abc1234', status: '0' });
+    expect(buildPack([session])).toContain('joindoctor-stage7-[redacted]');
+  });
+
+  const parent = {
+    stage: '8 · Evidence', id: 'parent', model: 'codex', started: '2026-12-28T10:00:00Z',
+    ended: '2026-12-28T10:10:00Z', prompts: ['# Prompt\n```\n## Nested\n```'],
+    finals: ['## Response'], commands: [], capabilities: [], turns: 1, tokens: 0, malformed: 0
+  };
+
+  it('counts approval reviews with the active stage even when sessions arrive out of order', () => {
+    const review = {
+      ...parent, id: 'review', model: 'codex-auto-review', stage: 'unmatched',
+      started: '2026-12-28T10:05:00Z', prompts: [], finals: []
+    };
+    const pack = buildPack([review, parent]);
+    expect(pack).toContain('## 8 · Evidence · approval review · review');
+    expect(pack).toContain('| 8 · Evidence | codex | unknown | 2 |');
+    expect(pack).not.toContain('unmatched');
+    expect(review.stage).toBe('unmatched');
+  });
+
+  it('keeps quoted headings and nested fences out of the outline', () => {
+    const pack = buildPack([parent], 'abc1234 stage(8): evidence');
+    expect(pack).toContain('````\n' + parent.prompts[0] + '\n````');
+    expect(pack).toContain('```\n## Response\n```');
+    const outline = pack.replace(/^(`{3,})\n[\s\S]*?^\1$/gm, '');
+    expect(outline.match(/^#+ .+$/gm)).toEqual([
+      '# Codex evidence pack', '## 8 · Evidence · parent', '## Summary'
+    ]);
+  });
+});
+
 describe('evidence privacy', () => {
   const directory = 'C:\\Users\\Demo42-Ada Example';
   it.each([

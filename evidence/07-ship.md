@@ -2,9 +2,9 @@
 
 ## Clean checkout
 
-The release candidate was `ed705ce68bf80ad3c258bc1d5202e140a161e715` on `stage-5-review`. I used `git clone --no-local --single-branch --branch stage-5-review` from the local repository into Windows temporary storage outside the workspace. Git status was clean before installation and after the checks. Both temporary clones were removed after comparison.
+The release candidate was `4f9177d68bf80ad3c258bc1d5202e140a161e715` on `stage-5-review`. I used `git clone --no-local --single-branch --branch stage-5-review` from the local repository into Windows temporary storage outside the workspace. Git status was clean before installation and after the checks. Both temporary clones were removed after comparison.
 
-The first clone at `df64fdd` passed the checks but differed from the workspace build. Windows checkout converted the HTML and both sample CSVs to CRLF. This also changed the JavaScript hash because Vite embeds both CSVs. I pinned those inputs to LF in `.gitattributes`, rebuilt in the workspace and repeated the rehearsal from a new clone.
+The first clone at `40716f1` passed the checks but differed from the workspace build. Windows checkout converted the HTML and both sample CSVs to CRLF. This also changed the JavaScript hash because Vite embeds both CSVs. I pinned those inputs to LF in `.gitattributes`, rebuilt in the workspace and repeated the rehearsal from a new clone.
 
 Windows, Node 24.14.1, npm 11.11.0 and Vite 7.3.8. Commands ran one at a time.
 
