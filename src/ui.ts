@@ -1,16 +1,20 @@
 import LocalWorker from './worker?worker&inline'
 import './style.css'
-import type { Side } from './engine/model'
+import { downloadView } from './view/download'
+import { basename, display, fileLabel } from './labels'
+import { rules, type Rule, type Side } from './engine/model'
 import { maxBytes } from './io/types'
 import type { ReadError } from './io/types'
 import type { Action, Page, Reply } from './protocol'
-import { button, column, el, sideName, sides } from './view/html'
-import { inputView, keyView } from './view/input'
+import { button, column, el, sides } from './view/html'
+import { fileName, inputView, keyView } from './view/input'
 import type { Files } from './view/input'
 import { reportView, showSlice } from './view/report'
 
 declare const __SAMPLES__: Record<Side, string>
 let loadingSamples = false
+let attempted = ''
+let activeAction: Action | undefined
 const byId = (id: string) => document.getElementById(id)!
 const root = byId('app'), status = byId('status'), alert = byId('alert'), context = byId('context')
 const reset = byId('reset') as HTMLButtonElement
@@ -38,7 +42,7 @@ const messages: Record<string, string> = {
   loss: 'Acknowledge the number of lost pairs first.',
   stale: 'This preview has changed. Discard it and preview again.',
   switch: 'A partner would change. Inspect switched rows and revise the proposal.',
-  output: 'The workbook could not be written intact. Check output limits and use a smaller table. Approved results remain available.',
+  output: "We couldn't create this workbook intact. Check the output limits or try the other download. Your approved result is still available.",
   check: 'The reconciliation check failed. Reset and verify the inputs.',
   worker: 'The local worker stopped. Reset to start again.'
 }
@@ -46,10 +50,11 @@ const messages: Record<string, string> = {
 function error(problem: ReadError, side?: Side) {
   const target = ['width', 'quotes', 'sheet'].includes(problem.code) ? 'menu'
     : ['empty', 'header'].includes(problem.code) ? 'header' : 'file'
-  const link = side && el('a', '', 'Review ' + sideName(side).toLowerCase() + ' input')
+  const name = side && (attempted || fileName(side, files[side]))
+  const link = side && el('a', '', 'Review ' + name)
   if (link) link.href = '#' + target + side
-  if (link) link.onclick = e => { e.preventDefault(); byId(target + side)?.focus() }
-  alert.replaceChildren(el('span', '', (side ? sideName(side) + ' · ' : '') + (messages[problem.code] ?? messages.invalid) +
+  if (link) link.onclick = e => { e.preventDefault(); (byId(target + side) ?? byId('file' + side))?.focus() }
+  alert.replaceChildren(el('span', '', (side ? name + ' · ' : '') + (messages[problem.code] ?? messages.invalid) +
     (problem.record ? ' Record ' + problem.record + '.' : '') + (problem.column ? ' Column ' + problem.column + '.' : '')), link ?? '')
   alert.focus()
 }
@@ -65,6 +70,7 @@ function pending(active: boolean, message: string) {
 
 function dispatch(action: Action, trigger?: HTMLElement) {
   if (busy) return
+  activeAction = action
   opener = trigger
   focusId = document.activeElement?.id ?? ''
   pending(true, action.kind === 'simulate' ? 'Recomputing preview…' : action.kind === 'export' ? 'Building workbook…' : 'Checking locally…')
@@ -73,6 +79,8 @@ function dispatch(action: Action, trigger?: HTMLElement) {
 
 async function choose(side: Side, file: File) {
   if (busy) return
+  const name = basename(file.name)
+  attempted = fileLabel({ name }, side === 'L' ? 0 : 1, true)
   const format = file.name.toLowerCase().split('.').at(-1)
   const invalidSize = !file.size || file.size > maxBytes
   if (invalidSize || (format !== 'csv' && format !== 'xlsx')) {
@@ -85,9 +93,9 @@ async function choose(side: Side, file: File) {
   try {
     const bytes = await file.arrayBuffer()
     if (active !== worker) return
-    files[side] = { name: file.name, format, selection: { header: 1 } }
+    files[side] = { name, format, selection: { header: 1 } }
     pending(false, '')
-    dispatch({ kind: 'open', side, format, bytes, source: { name: file.name } })
+    dispatch({ kind: 'open', side, format, bytes, source: { name } })
   } catch {
     if (active === worker) {
       pending(false, '')
@@ -97,70 +105,84 @@ async function choose(side: Side, file: File) {
   }
 }
 
-export function download(bytes: Uint8Array): void {
+export function download(bytes: Uint8Array, book: 'merged' | 'audit'): void {
   const type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   const url = URL.createObjectURL(new Blob([bytes.slice()], { type }))
   downloads.add(url)
   const link = el('a')
   link.href = url
-  link.download = 'JoinDoctor-audit.xlsx'
-  link.click()
-  setTimeout(() => { URL.revokeObjectURL(url); downloads.delete(url) }, 1500)
+  link.download = book === 'audit' ? 'JoinDoctor-audit.xlsx' : 'JoinDoctor-merged.xlsx'
+  try { link.click() }
+  finally { setTimeout(() => { URL.revokeObjectURL(url); downloads.delete(url) }, 1500) }
 }
 
 function loadSample(side: Side) {
   loadingSamples = true
   const name = side === 'L' ? 'erp-export.csv' : 'app-export.csv'
   const bytes = new TextEncoder().encode(__SAMPLES__[side]).buffer
-  files[side] = { name, format: 'csv', selection: { header: 1 } }
+  files[side] = { name, sample: true, format: 'csv', selection: { header: 1 } }
   dispatch({ kind: 'open', side, format: 'csv', bytes, source: { name, sample: true } })
 }
 
-function render(next: Page) {
+function render(next: Page, downloading = false) {
   const previousView = page.view
   page = next
   const { view, previews, report } = page
-  const index = ['input', 'keys', 'report', 'preview'].indexOf(view)
-  byId('steps').replaceChildren(...['Files', 'ID columns', 'Report', 'Preview'].map((label, i) => {
+  const index = downloading ? 3 : report ? 2 : view === 'keys' ? 1 : 0
+  byId('steps').replaceChildren(...['Choose files', 'Confirm matching columns', 'Review problems and approve fixes', 'Download'].map((label, i) => {
     const step = el('span', i < index ? 'done' : '', el('b', '', i < index ? '✓' : String(i + 1)), label)
     if (index === i) step.setAttribute('aria-current', 'step')
     return step
   }))
   context.replaceChildren()
+  if (files.L?.sample && files.R?.sample) context.append(el('strong', 'sample-tag', 'Sample data'))
   if (view !== 'input') {
     sides.forEach((side, i) => {
       const p = previews[side]!, key = report?.columns[i]
-      context.append(el('span', '', side + ' · ' + files[side]!.name + (p.selection.sheet ? ' / ' + p.selection.sheet : '') +
+      context.append(el('span', '', fileName(side, files[side]) +
+        (p.selection.sheet ? ' · Sheet ' + display(p.selection.sheet) : '') + ' · Column names in ' +
+        (p.selection.sheet ? 'row ' : 'record ') + p.selection.header +
         ' · ' + p.count + ' rows' + (key === undefined ? '' : ' · ' + column(p.columns[key], key))))
     })
-    context.append(button('Edit tables', () => dispatch({ kind: 'input' }), 'plain'))
-    if (report) context.append(button('Change columns', () => dispatch({ kind: 'rank' }), 'plain'))
-    if (report?.canUndo || report?.draft) context.append(el('small', '', 'Editing tables or columns resets approvals.'))
+    const edit = button('Edit tables', () => dispatch({ kind: 'input' }), 'plain')
+    edit.id = 'edit-tables'
+    context.append(edit)
+    if (report) context.append(button('Change matching columns', () => dispatch({ kind: 'rank' }), 'plain'))
+    if (report) context.append(el('small', '', 'Changing tables or matching columns clears your approvals.'))
   }
   const content = view === 'input' ? inputView(page, files, dispatch, choose, () => loadSample('L'))
-    : view === 'keys' ? keyView(page, dispatch) : reportView(report!, dispatch)
+    : view === 'keys' ? keyView(page, files, dispatch)
+      : downloading ? downloadView(report!, dispatch, () => render(page))
+        : reportView(report!, dispatch, () => render(page, true))
   root.replaceChildren(content)
   const restore = focusId && document.getElementById(focusId)
-  if (previousView === view && restore && ['J02', 'J03', 'J07', 'J09', 'J11', 'J12'].includes(focusId) && report?.draft) restore.focus()
+  if (previousView === view && restore && rules.includes(focusId as Rule) && report?.draft) restore.focus()
   else root.querySelector('h1')?.focus()
   if (page.error) error(page.error, page.error.side)
   else if (report) status.textContent = report.changes ? report.changes.recovered[0] + ' recoverable pairs. ' +
-    report.changes.atRisk[0] + ' pairs at risk.' : (report.current.exact[0] + report.current.cleaned[0]) + ' approved pairs.'
+    report.changes.atRisk[0] + ' pairs at risk.' : (report.current.exact[0] + report.current.cleaned[0]) + ' confirmed pairs.'
   else status.textContent = view === 'keys' ? page.choices!.length + ' suggestions.' :
-    sides.filter(s => previews[s]).map(s => sideName(s) + ' · ' + previews[s]!.count + ' rows.').join(' ')
+    sides.filter(s => previews[s]).map(s => fileName(s, files[s]) + ' · ' + previews[s]!.count + ' rows.').join(' ')
 }
 
 function receive({ data }: Reply) {
+  const action = activeAction
+  activeAction = undefined
   pending(false, '')
   if (data instanceof Uint8Array) {
     try {
-      download(data)
-      status.textContent = 'Workbook prepared for download.'
-      byId('download').focus()
+      if (action?.kind !== 'export') throw new Error()
+      download(data, action.book)
+      status.textContent = action.book === 'audit' ? 'Audit report prepared for download.' : 'Merged workbook prepared for download.'
+      opener?.focus()
     }
     catch { error({ code: 'output' }) }
   } else if ('failure' in data) {
-    if (data.failure.code === 'check') root.inert = true
+    if (data.failure.code === 'check') root.inert = context.inert = true
+    else if (action?.kind === 'simulate' || action?.kind === 'apply') {
+      byId('decisions').inert = true
+      for (const b of root.querySelectorAll<HTMLButtonElement>('#continue,#apply,#undo')) b.disabled = true
+    }
     error(data.failure)
   } else if ('filter' in data) {
     showSlice(byId('rows'), data, page.report!, dispatch, opener)
@@ -168,7 +190,7 @@ function receive({ data }: Reply) {
   } else {
     for (const side of sides) {
       const p = data.previews[side]
-      if (p) { files[side]!.selection = p.selection; files[side]!.error = undefined }
+      if (p && !files[side]?.edited) { files[side]!.selection = p.selection; files[side]!.error = undefined }
       if (data.error?.side === side && files[side]) files[side].error = data.error
     }
     if (loadingSamples && !data.error) {
@@ -178,6 +200,7 @@ function receive({ data }: Reply) {
     }
     loadingSamples = false
     render(data)
+    attempted = ''
   }
 }
 
@@ -187,6 +210,8 @@ function clear() {
   downloads.clear()
   loadingSamples = false
   files = {}
+  attempted = ''
+  activeAction = undefined
   page = { view: 'input', previews: {} }
   revision = 0
   opener = undefined
@@ -200,11 +225,13 @@ function clear() {
 function start() {
   clear()
   reset.disabled = false
-  const active = worker = new LocalWorker()
+  try { worker = new LocalWorker() }
+  catch { pending(false, ''); error({ code: 'worker' }); return }
+  const active = worker
   worker.onmessage = (event: MessageEvent<Reply | { ready: true }>) => {
     if (active !== worker) return
     if ('ready' in event.data) { pending(false, ''); render(page) }
-    else if (event.data.revision === revision) receive(event.data)
+    else if (busy && activeAction && event.data.revision === revision) receive(event.data)
   }
   worker.onerror = e => {
     e.preventDefault()

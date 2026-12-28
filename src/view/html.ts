@@ -42,8 +42,8 @@ export function table(caption: string, headings: string[], rows: (string | Node)
   return region
 }
 export const sides = ['L', 'R'] as const
-export const sideName = (s: Side): string => s === 'L' ? 'Left' : 'Right'
-export const column = (name: string, i: number): string => (i + 1) + ' · ' + (name || '(blank)')
+export const sideName = (s: Side): string => s === 'L' ? 'Main file' : 'Lookup file'
+export { columnName as column } from '../labels'
 export { cellText as raw } from '../engine/model'
 export const typed = (key: Key): string => key[0] + ' ' + visible(String(key[1]))
 export function visible(text: string): string {

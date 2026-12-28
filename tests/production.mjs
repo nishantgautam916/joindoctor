@@ -7,7 +7,7 @@ import { performance } from 'node:perf_hooks'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm, unlink } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
@@ -45,7 +45,7 @@ const chrome = spawn(chromePath || 'C:\\Program Files\\Google\\Chrome\\Applicati
 ], { windowsHide: true, stdio: 'ignore' })
 const exited = once(chrome, 'exit')
 const requests = [], failures = [], pending = new Map()
-let localBlobs = 0
+let localBlobs = 0, completed = 0
 let browser, socket, next = 0, monitoring = false
 
 async function waitFor(check, description, timeoutMs = 10000) {
@@ -73,6 +73,8 @@ function receive(event) {
     pending.delete(id)
     if (error) request.reject(new Error(error.message))
     else request.resolve(result)
+  } else if (method === 'Browser.downloadProgress' && params.state === 'completed') {
+    completed++
   } else if (method === 'Target.attachedToTarget' && params.targetInfo.type === 'worker') {
     const session = params.sessionId
     Promise.all(['Network.enable', 'Runtime.enable'].map(m => call(m, {}, session)))
@@ -110,7 +112,7 @@ async function connect() {
   await send('Network.enable')
   await send('Log.enable')
   await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true })
-  await call('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: profile })
+  await call('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: profile, eventsEnabled: true })
   return send
 }
 
@@ -141,18 +143,54 @@ async function exercise(send) {
   }
   const chooseKey = async () => {
     await ready('input[name=key]')
-    await press('.candidate:first-of-type input', true)
-    await press('button.primary')
+    await press('#suggestion-0', true)
+    await press('#confirm')
     await ready('#J02')
   }
-  const download = async () => {
-    await press('#download')
-    await ready('#download')
-    const path = join(profile, 'JoinDoctor.xlsx')
-    const bytes = await waitFor(() => readFile(path).catch(() => false), 'download')
+  const rows = sheet => XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' }).slice(1)
+  const download = async (kind, count) => {
+    const selector = '#' + kind, before = completed
+    await press(selector)
+    await ready(selector)
+    assert.equal(await evaluate('document.activeElement.id'), kind, 'Return focus after saving')
+    assert.equal(await evaluate('document.querySelector("#status").textContent'),
+      kind === 'merged' ? 'Merged workbook prepared for download.' : 'Audit report prepared for download.')
+    const path = join(profile, 'JoinDoctor-' + kind + '.xlsx')
+    await waitFor(() => completed === before + 1, 'Chrome to finish writing the workbook')
+    const bytes = await readFile(path)
     const book = XLSX.read(bytes, { type: 'buffer' })
-    assert.deepEqual(book.SheetNames, ['Summary', 'Matched', 'Left', 'Right', 'Findings'])
+    await unlink(path)
+    assert.deepEqual(book.SheetNames, kind === 'merged' ? ['Summary', 'Merged', 'Not merged'] :
+      ['Summary', 'Matched', 'Main · erp-export.csv', 'Lookup · app-export.csv', 'Findings'])
+    assert.equal(rows(book.Sheets.Summary).find(r => r[0] === 'Approved pairs')[1], count)
+    assert.equal(book.Sheets.Summary.B1.v, 'Sample data')
     return book.Sheets
+  }
+  const checkSample = async (count, auditFirst = false) => {
+    await press('#continue')
+    await ready('#merged')
+    assert.equal(await evaluate('document.querySelector("#matched").checked'), true)
+    const rest = 80 - count * 2
+    assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".preview-counts"), p => p.textContent)'),
+      [count, 40].map(n => 'Merged · ' + n + ' rows   |   Not merged · ' + rest + ' rows'))
+    const first = auditFirst && await download('audit', count)
+    const only = await download('merged', count)
+    const audit = first || await download('audit', count)
+    assert.deepEqual(rows(only.Merged), rows(audit.Matched))
+    assert.equal(rows(audit.Matched).length, count)
+    assert.equal(rows(only['Not merged']).length, rest)
+    assert.equal(rows(audit['Main · erp-export.csv']).length, 40)
+    assert.equal(rows(audit['Lookup · app-export.csv']).length, 40)
+    assert.equal(rows(audit.Matched).some(r => r[0] === 22 && r[1] === 22), count === 23)
+    await press('#matched', true)
+    await key('ArrowDown', 'ArrowDown', 40)
+    const all = await download('merged', count)
+    assert.deepEqual(rows(all.Merged).map(r => r[0]), Array.from({length: 40}, (_, i) => i+2))
+    assert.deepEqual(rows(all.Merged).filter(r => r[1]), rows(audit.Matched))
+    assert.deepEqual(rows(all['Not merged']), rows(only['Not merged']))
+    assert.equal(rows(all.Merged).find(r => r[0] === 31)[2], 'This ID occurs more than once in app-export.csv (lookup file).')
+    await press('#back')
+    await ready('#J02')
   }
   const upload = async (side, name) => {
     const { root } = await send('DOM.getDocument')
@@ -172,6 +210,17 @@ async function exercise(send) {
   assert.match(await evaluate('document.querySelector("meta[http-equiv=Content-Security-Policy]").content'), /connect-src 'none'/)
   const historyLength = await evaluate('history.length')
   await layout(1280, 720)
+  await evaluate(`(() => {
+    const create = URL.createObjectURL.bind(URL), revoke = URL.revokeObjectURL.bind(URL)
+    const active = new Set()
+    window.activeDownloads = () => active.size
+    URL.createObjectURL = blob => {
+      const url = create(blob)
+      if (blob.type.includes('spreadsheetml')) active.add(url)
+      return url
+    }
+    URL.revokeObjectURL = url => { active.delete(url); revoke(url) }
+  })()`)
   monitoring = true
   await send('Network.setBlockedURLs', { urls: ['http://*', 'https://*'] })
   await send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 })
@@ -179,7 +228,8 @@ async function exercise(send) {
   await ready('input[name=key]')
   assert.match(await evaluate('document.querySelector(".candidate strong").textContent'), /Order ID.*Reference/)
   await chooseKey()
-  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '22 approved pairs')
+  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '22 confirmed pairs')
+  await checkSample(22)
   await press('#J02', true)
   await ready('#apply:enabled')
   assert.equal(await evaluate('document.querySelector(".snapshot h3").textContent'), '23 proposed pairs')
@@ -188,21 +238,22 @@ async function exercise(send) {
   assert.match(changes, /At risk · 0 pairs/)
   await press('#apply')
   await ready('#undo:enabled')
-  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '23 approved pairs')
+  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '23 confirmed pairs')
+  await checkSample(23, true)
   await press('#undo')
   await ready('#undo:disabled')
-  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '22 approved pairs')
-  const { Summary, Matched, Left, Right } = await download()
-  assert.equal(await evaluate('document.activeElement.id'), 'download', 'Return focus after saving')
-  assert.equal(await evaluate('document.querySelector("#status").textContent'), 'Workbook prepared for download.')
-  assert.equal(Summary.B9.v, 22)
-  assert.match(Summary.B7.v, /^Rules none/)
-  assert.equal(Left.A41.v, 'L:41')
-  assert.equal(Right.A41.v, 'R:41')
-  assert.equal(Matched.A23.v, 'L:41')
-  assert.equal(Matched.B23.v, 'R:41')
-  assert.equal(Matched.A24, undefined)
-  console.log('Sample keyboard workflow, undo and workbook verified')
+  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '22 confirmed pairs')
+  await checkSample(22)
+  await waitFor(() => evaluate('window.activeDownloads() === 0'), 'download URL revocation')
+  await press('#edit-tables')
+  await ready('#rank:enabled')
+  await upload('L', 'J03-L.xlsx')
+  assert.ok(await evaluate('!document.querySelector("#menuL") && document.querySelector(".controls .control strong").textContent === "Data"'))
+  assert.ok(await evaluate('document.querySelector(".controls").textContent.includes("Sheet inside this Excel file")'))
+  assert.ok(await evaluate('!document.querySelector(".sample-tag") && document.querySelector("#fileR").getAttribute("aria-label").includes("app-export.csv")'))
+  await press('#updateL')
+  await ready('#rank:enabled')
+  console.log('Sample keyboard workflow, both formats, audit, approval, Back and Undo verified')
   await press('#reset')
   await ready('.sample')
   await layout(640, 360, 2)
@@ -210,7 +261,7 @@ async function exercise(send) {
   await press('#menuL', true)
   await key('ArrowDown', 'ArrowDown', 40)
   await key('Enter', 'Enter', 13)
-  await press('.source:first-child .controls button')
+  await press('#updateL')
   await ready('#headerL')
   await upload('R', 'inventory-R.csv')
   await press('#rank')
@@ -219,7 +270,7 @@ async function exercise(send) {
   await ready('#apply:enabled')
   await press('#apply')
   await ready('#undo:enabled')
-  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '2 approved pairs')
+  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '2 confirmed pairs')
   await layout(640, 360, 2)
   await press('#reset')
   await ready('.sample')
@@ -237,8 +288,8 @@ async function exercise(send) {
   }
   await press('#rank')
   await ready('input[name=key]')
-  await press('.candidate:first-of-type input', true)
-  await press('button.primary')
+  await press('#suggestion-0', true)
+  await press('#confirm')
   await waitFor(() => evaluate('!document.querySelector("#busy").hidden'), 'busy state')
   const start = performance.now()
   await press('#cancel')
@@ -256,6 +307,23 @@ async function exercise(send) {
     field.files = data.files
     field.dispatchEvent(new Event('change'))
   })()`)
+  const exactCsv = 'ID\n' + Array.from({length:3000}, (_, i) => 'item-' + i).join('\n')
+  for (const side of ['L','R']) {
+    await putFile(side, exactCsv)
+    await ready('#header' + side)
+  }
+  await press('#rank')
+  await chooseKey()
+  await press('#continue')
+  await ready('#audit')
+  const saved = completed
+  await press('#audit')
+  await waitFor(() => evaluate('!document.querySelector("#busy").hidden'), 'export in progress')
+  await press('#cancel')
+  await ready('.sample')
+  assert.equal(completed, saved)
+  assert.equal(await evaluate('window.activeDownloads()'), 0)
+  console.log('Cancelled a pending audit export and returned to an empty session')
   await putFile('L', 'ID,Value\nA,1\nB,2\nC,3\nD,4\nwrong')
   await ready('#alert a')
   assert.equal(await evaluate('document.activeElement.id'), 'alert')
@@ -272,10 +340,10 @@ async function exercise(send) {
   await ready('#rank:enabled')
   await press('#rank')
   await chooseKey()
-  await press('.metrics button:nth-child(5)')
+  await press('#filter-exact')
   await ready('#rows h3')
   await press('#rows button')
-  assert.equal(await evaluate('document.activeElement.matches(".metrics button:nth-child(5)")'), true)
+  assert.equal(await evaluate('document.activeElement.matches("#filter-exact")'), true)
   await layout(640, 360, 2)
   console.log('Error recovery, inert headers and cells, and return focus verified')
   await press('#reset')
@@ -290,18 +358,25 @@ async function exercise(send) {
   assert.match(collision, /Across all rows/)
   await press('#J07', true)
   await ready('#ack')
-  assert.equal(await evaluate('document.querySelector("#apply").disabled && document.querySelector("#download").disabled'), true)
+  assert.equal(await evaluate('document.querySelector("#apply").disabled && document.querySelector("#continue").disabled'), true)
   assert.match(await evaluate('document.querySelector(".changes").textContent'), /At risk.*Recovered.*Needs a decision.*Kept/)
-  assert.match(await evaluate('document.querySelector("#ack").parentElement.textContent'), /remove 1 approved pair from Matched/)
+  assert.match(await evaluate('document.querySelector("#ack").parentElement.textContent'), /remove 1 confirmed pair from the merge/)
   await press('.changes .risk')
   await ready('#rows button')
-  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("#rows td summary"), s => s.textContent)'), ['L:3', 'R:2'])
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("#rows td summary"), s => s.textContent)'), ['synthetic.csv (main file) · record 3', 'synthetic.csv (lookup file) · record 2'])
   await press('#rows button')
   assert.equal(await evaluate('document.activeElement.matches(".changes .risk")'), true)
   await press('#ack', true)
+  await evaluate('document.querySelector("#tokens").dispatchEvent(new Event("input"))')
+  assert.ok(await evaluate('document.querySelector("#apply").disabled && !document.querySelector("#ack").checked && document.querySelector("#continue").disabled && document.querySelector("#decisions").inert'))
+  await press('#J07', true)
+  await ready('#apply:enabled')
+  await press('#J07', true)
+  await ready('#ack')
+  await press('#ack', true)
   await press('#apply')
   await ready('#undo:enabled')
-  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '2 approved pairs')
+  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '2 confirmed pairs')
   console.log('Whole-policy totals, loss review and acknowledgement verified')
   await press('#reset')
   await ready('.sample')
@@ -312,29 +387,60 @@ async function exercise(send) {
   await putFile('R', csv([...orders].reverse()))
   await ready('#rank:enabled')
   assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".controls label, .controls button"), c => c.firstChild.textContent)'),
-    ['Left delimiter', 'Left header row', 'Update left', 'Right delimiter', 'Right header row', 'Update right'])
+    ['main', 'lookup'].flatMap(role => ['Delimiter in ', 'Row that contains the column names in ', 'Update ']
+      .map(prefix => prefix + 'synthetic.csv (' + role + ' file)')))
   await press('#rank')
   await ready('input[name=key]')
-  assert.equal(await evaluate('document.querySelector(".candidate strong").textContent'), '1 · Row ↔ 1 · Row')
+  assert.equal(await evaluate('document.querySelector(".candidate strong").textContent'), 'synthetic.csv (main file) · 1 · Row ↔ synthetic.csv (lookup file) · 1 · Row')
   assert.match(await evaluate('document.querySelector(".candidate").textContent'), /row numbers/)
   assert.doesNotMatch(await evaluate('document.querySelectorAll(".candidate")[1].textContent'), /row numbers/)
-  assert.equal(await evaluate('document.querySelector(".stack button").disabled'), true)
+  assert.equal(await evaluate('document.querySelector("#confirm").disabled'), true)
   assert.equal(await evaluate('!!document.querySelector(".candidate input:checked")'), false)
-  await press('.candidate:first-of-type input', true)
+  await press('#suggestion-0', true)
   await key('ArrowDown', 'ArrowDown', 40)
   assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".stack select"), s => s.selectedIndex)'), [1, 1])
-  await press('.stack button')
+  await press('#confirm')
   await ready('#J02')
-  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '2 approved pairs')
+  assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '2 confirmed pairs')
   await press('#J02', true)
   await ready('#apply:enabled')
-  await press('#rows .actions button:last-child')
+  await press('#next')
   await waitFor(() => evaluate('document.querySelector("#rows caption")?.textContent === "Rows 51–60 of 60"'), 'second page')
   assert.equal(await evaluate('document.activeElement.matches("#rows h3")'), true, 'Focus on the next page of preview evidence')
-  await press('#rows .actions button:first-child')
+  await press('#prev')
   await waitFor(() => evaluate('document.querySelector("#rows caption")?.textContent === "Rows 1–50 of 60"'), 'first page')
   assert.equal(await evaluate('document.activeElement.matches("#rows h3")'), true, 'Focus on the previous page of preview evidence')
   console.log('Row-number distractor, keyboard override and preview pagination verified')
+  for (const [a, b, expected] of [
+    ['ID\nA\nA', 'ID\nA', 'Shared IDs repeat. No one-to-one pairs were found.'],
+    ['ID\n A', 'ID\nA', 'Possible after Trim outer spaces'],
+    ['ID,Key\nA,A', 'ID,Key\nA,A', 'These choices have equal evidence.'],
+    ['ID\nX', 'ID\nY', 'No shared ID evidence. Choose both columns manually.']
+  ]) {
+    await press('#reset')
+    await ready('.sample')
+    await putFile('L', a)
+    await ready('#headerL')
+    await putFile('R', b)
+    await ready('#rank:enabled')
+    await press('#rank')
+    await ready('#confirm:disabled')
+    assert.ok(await evaluate('document.querySelector(".choices").textContent.includes(' + JSON.stringify(expected) + ')'))
+  }
+  await press('.stack select', true)
+  await key('Home', 'Home', 36)
+  await key('Enter', 'Enter', 13)
+  await press('.stack label:last-of-type select', true)
+  await key('Home', 'Home', 36)
+  await key('Enter', 'Enter', 13)
+  await ready('#confirm:enabled')
+  await press('#confirm')
+  await ready('#continue')
+  await press('#continue')
+  await ready('#merged')
+  assert.ok(await evaluate('document.querySelector(".downloads").textContent.includes("No pairs were confirmed.")'))
+  await layout(640, 360, 2)
+  console.log('Duplicate-only, tentative, tied and empty suggestions, manual selection and zero pairs verified')
   assert.equal(await evaluate('location.href'), url)
   assert.equal(await evaluate('history.length'), historyLength)
   assert.equal(await evaluate('history.state'), null)
