@@ -1,0 +1,43 @@
+import { expect, test } from 'vitest'
+import * as XLSX from 'xlsx'
+import { preflight, stylePart, writeSheets, type Sheet } from '../src/io/output'
+
+test('repack retains shared strings and local filter names, with valid formats and frozen data headings', () => {
+  const spec = (name: string, length: number): Sheet => ({
+    name, widths: [22, 48], length, row: i => [i, i ? '_x0041_\r\n=1' : 'Title']
+  })
+  const bytes = writeSheets([{ ...spec('Summary', 3), cover: { headings: new Set([2]), sections: new Set([3]) } },
+    spec('Matched', 2), spec('Not merged', 1), spec('Main · 藍.xlsx', 3)])
+  const zip = XLSX.CFB.read(bytes, { type:'buffer' })
+  const xml = (path: string) => Buffer.from(XLSX.CFB.find(zip, '/xl/' + path + '.xml')!.content).toString('utf8')
+  const style = xml('styles')
+  expect(style).toContain('<cellXfs count="5">')
+  expect(style).toContain('FF086356')
+  expect(style).toContain('<sz val="16"/>')
+  expect(style.match(/wrapText="1"/g)).toHaveLength(4)
+  const sheet = (n: number) => xml('worksheets/sheet' + n)
+  expect(sheet(1)).not.toMatch(/pane|autoFilter/)
+  expect(sheet(1)).toContain('s="4" r="A3"')
+  expect(sheet(2)).toContain('<autoFilter ref="A1:B2"/>')
+  expect(sheet(2)).toContain('s="2" r="A1"')
+  expect(sheet(2)).toContain('s="1" r="B2"')
+  expect(sheet(3)).not.toContain('autoFilter')
+  for (const n of [2,3,4]) {
+    expect(sheet(n)).toContain('topLeftCell="A2" activePane="bottomLeft" state="frozen"')
+    expect(sheet(n)).toContain('customWidth="1"')
+  }
+  expect(xml('workbook').match(/_xlnm\._FilterDatabase/g)).toHaveLength(2)
+  expect(xml('sharedStrings')).toContain('_x005F_x0041__x000d_\n=1')
+  expect(XLSX.read(bytes).Sheets.Matched.B2.v).toBe('_x0041_\n=1')
+  for (const bad of ['', style, style + style]) expect(() => stylePart(bad)).toThrow('output')
+})
+
+test('output preflight counts empty positions and rejects invalid tab names and aggregate overflow', () => {
+  const sheet = { name: 'Data', widths: Array(48).fill(22), length: 50000 }
+  preflight([sheet])
+  expect(() => preflight([{ ...sheet, length: 50001 }])).toThrow('output')
+  expect(() => preflight([sheet, { ...sheet, name:'B', length:1 }])).toThrow('output')
+  for (const name of ['[a]', 'a/b', 'a:b', 'A'.repeat(32), '_x000a_']) {
+    expect(() => preflight([{ ...sheet, name }])).toThrow('output')
+  }
+})
