@@ -3,7 +3,7 @@ import type { Columns, Pair, Ranking, RowId, Rule, Score, Table, Tables } from '
 import { projector } from './keys'
 
 type Entry = { count: number, first: RowId }
-type Index = { keys: Map<string | number, Entry>, repeats: number }
+type Index = { keys: Map<string | number, Entry>, repeats: number, singletons: number }
 type Sizes = readonly [number, number]
 
 function index(table: Table, rule?: Rule): Index[] {
@@ -20,7 +20,9 @@ function index(table: Table, rule?: Rule): Index[] {
         entry.count++
       } else keys.set(key[1], { count: 1, first: row.id })
     }
-    return { keys, repeats }
+    let singletons = 0
+    for (const entry of keys.values()) if (entry.count === 1) singletons++
+    return { keys, repeats, singletons }
   })
 }
 
@@ -45,7 +47,7 @@ function intersect(left: Index, right: Index, columns: Columns, probe?: Rule): S
       }
     }
   }
-  return { columns, shared, unique, hits, repeated: left.repeats + right.repeats, samples, probe, tiedCount: 1 }
+  return { columns, singletons: [left.singletons, right.singletons], shared, unique, hits, repeated: left.repeats + right.repeats, samples, probe, tiedCount: 1 }
 }
 
 export function compareScores(a: Score, b: Score, sizes: Sizes): number {

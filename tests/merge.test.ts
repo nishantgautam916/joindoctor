@@ -1,0 +1,100 @@
+import { expect, test } from 'vitest'
+import { defaults, rules, type Policy, type Tables } from '../src/engine/model'
+import { baseline, evaluate } from '../src/engine/match'
+import { assertProjection, projectMerge, type Projection } from '../src/engine/merge'
+import { suggest } from '../src/engine/suggest'
+import { explain, fileLabel, tabName, columnName } from '../src/labels'
+import { tables } from './fixtures/tables'
+
+function run(data: Tables, policy: Policy = defaults) {
+  const columns = [0, 0] as const
+  const base = baseline(data, columns)
+  return { tables: data, columns, baseline: base, approved: evaluate(data, columns, base, policy) }
+}
+
+test('both projections independently partition IDs for all 64 rule combinations and two lists', () => {
+  const data = tables([42, 'z\u200b', 'a\u00a0b', ' c', 'D', '007', '0', 'X', 'N', 'N', 'M', 'M', null],
+    ['X', '0', '7', 'd', 'c', 'a b', 'z', '42', 'N', 'M', 'M', 'extra'])
+  for (let mask = 0; mask < 64; mask++) for (const placeholders of [defaults.placeholders, []]) {
+    const enabled = rules.filter((_, i) => mask & (1 << i))
+    const job = run(data, { enabled, placeholders })
+    const expected = [2, 3, 4, 5, 6, 7, 8, 9].filter((n, i) =>
+      n === 9 || (n === 8 ? !placeholders.length : mask & (1 << i)))
+    for (const format of ['matched', 'allMain'] as const) {
+      const { merged, exceptions } = projectMerge(job, format)
+      expect(merged.filter(r => r.lookup).map(r => [r.main.row.record, r.lookup!.row.record]))
+        .toEqual(expected.map(n => [n, 11 - n]))
+      expect(merged.map(r => r.main.row.record)).toEqual(format === 'matched' ? expected : data[0].rows.map(r => r.record))
+      expect(exceptions.map(e => e.row.id)).toEqual(data.flatMap((t, i) =>
+        t.rows.filter(r => !expected.includes(i ? 11 - r.record : r.record)).map(r => r.id)))
+    }
+  }
+})
+
+test('same-count loss replaces endpoints, and collision attribution follows the collapsing file', () => {
+  const main = ['07', '7', '003', 'X'], lookup = ['7', '3', 'X']
+  for (const reverse of [false, true]) {
+    const job = run(reverse ? tables(lookup, main) : tables(main, lookup), { ...defaults, enabled: ['J07'] })
+    const output = projectMerge(job, 'allMain')
+    expect(job.baseline.pairs).toEqual(reverse ? [['L:2','R:3'],['L:4','R:5']] : [['L:3','R:2'],['L:5','R:4']])
+    expect(output.merged.map(r => r.lookup?.row.record)).toEqual(reverse ? [undefined, 4, 5] : [undefined, undefined, 3, 4])
+    expect(output.exceptions.map(e => e.exception)).toEqual(Array(3).fill({ reason: 'collision', affected: [Number(reverse)] }))
+  }
+})
+
+test('unknown exclusions, forged sources, repeated, missing, reordered and switched endpoints fail closed', () => {
+  const job = run(tables(['A','B','-','C'], ['B','A','Z']))
+  for (const format of ['matched', 'allMain'] as const) {
+    const broken = (edit: (p: Projection) => void) => {
+      const p = projectMerge(job, format)
+      edit(p)
+      expect(() => assertProjection(job, format, p)).toThrow('accounting')
+    }
+    broken(p => { p.merged.pop() })
+    broken(p => { p.merged[0] = p.merged[1] })
+    broken(p => { p.merged.reverse() })
+    broken(p => { p.merged[0].main = { ...p.merged[0].main, row: tables(['A'], []).at(0)!.rows[0] } })
+    broken(p => { [p.merged[0].lookup, p.merged[1].lookup] = [p.merged[1].lookup, p.merged[0].lookup] })
+    broken(p => { p.exceptions[0] = p.exceptions[1] })
+    broken(p => { p.exceptions[0].exception = { reason: 'boolean', affected: [0] } })
+    broken(p => { p.ledgers[1].reverse() })
+    if (format === 'allMain') broken(p => { p.merged[2].lookup = p.ledgers[1][2] })
+  }
+  job.approved.rows[2].projection.excluded = 'unknown'
+  expect(() => projectMerge(job, 'matched')).toThrow('accounting')
+})
+
+test('first exclusion, collision, repeat and singleton precedence with reasons and actions', () => {
+  const job = run(tables([{ kind:'error', value:42, formula:'A2' }, { kind:'error', value:42 }, '#N/A',
+    { kind:'date', value:1 }, { kind:'boolean', value:true }, 1e15, { kind:'unsupported', value:null },
+    '\u200b', '1e2', '00', 'A','A','B','B','07','7','C ','Z', { kind:'number', value:123, display:'1.23E2' }],
+  ['B','B','7','7','C','Z','Z',123]), { ...defaults, enabled:['J07'] })
+  const p = projectMerge(job, 'allMain')
+  const expected = ['formula','error','placeholder','date','boolean','unsafe','unsupported','blank','exponent',
+    'placeholder','repeat','repeat','both','both','collision','collision','miss','repeat']
+  expect(p.ledgers[0].map(e => e.exception?.reason)).toEqual([...expected, undefined])
+  const names = ['a.csv (main file)', 'b.csv (lookup file)']
+  for (const e of p.exceptions) {
+    const [why, action, files] = explain(e.exception!, names)
+    expect(why.endsWith('.') && action.endsWith('.') && files.includes('file)')).toBe(true)
+  }
+  expect(explain(p.ledgers[0][17].exception!, names)[0]).toBe('This ID occurs more than once in b.csv (lookup file).')
+})
+
+test('display and tab labels keep roles, safe boundaries, extension and column position', () => {
+  const source = { name: 'C:\\folder\\' + 'x'.repeat(19) + '😀' + 'a'.repeat(32) + '.xlsx' }
+  expect(fileLabel(source, 0)).toBe('x'.repeat(19) + '…' + 'a'.repeat(14) + '.xlsx (main file)')
+  expect(fileLabel({ name:'x\u202e\n.csv' }, 1)).toBe('x[U+202E][U+000A].csv (lookup file)')
+  for (const slot of [0,1] as const) {
+    const name = tabName(source, slot)
+    expect(name.length).toBeLessThanOrEqual(31)
+    expect(name.endsWith('.xlsx')).toBe(true)
+    expect(tabName({ name:"'A[]:*?_x0041_.csv" }, slot)).not.toMatch(/['[:*?\]]|_x0041_/)
+  }
+  expect(columnName('  ', 1)).toBe('2 · (blank)')
+})
+
+test('singleton counts include unshared IDs and follow the exact or tentative index', () => {
+  expect(suggest(tables(['a','a','b','c','-'], ['b','d','e','f','f'])).exact[0].singletons).toEqual([2,3])
+  expect(suggest(tables([' a',' c',' c','-'], ['a','d'])).tentative[0].singletons).toEqual([1,2])
+})

@@ -42,7 +42,7 @@ export type Impact = {
   proposed: Snapshot, changes: ReadonlyMap<RowId, Change>, switches: readonly RowId[]
 }
 export type Score = {
-  columns: Columns, shared: number, unique: number, hits: readonly [number, number], repeated: number,
+  columns: Columns, singletons: readonly [number, number], shared: number, unique: number, hits: readonly [number, number], repeated: number,
   probe?: Rule, samples: readonly Pair[], tiedCount: number
 }
 export type Ranking = { candidates?: readonly Score[], exact: readonly Score[], tentative: readonly Score[] }

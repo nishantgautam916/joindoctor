@@ -2,8 +2,10 @@ import { defaults } from './model'
 import type { Columns, Group, Outcome, Pair, Policy, ResultRow, RowId, Snapshot, Tables } from './model'
 import { group, projector } from './keys'
 
+export class AccountingError extends Error {}
+
 export function requireValid(ok: unknown): asserts ok {
-  if (!ok) throw new Error('Row accounting failed')
+  if (!ok) throw new AccountingError('Row accounting failed')
 }
 
 export function members(groups: readonly Group[]): Map<RowId, Group> {

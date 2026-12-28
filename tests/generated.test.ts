@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { defaults, rules } from '../src/engine/model'
 import type { Cell, Pair, Policy, Table, Tables } from '../src/engine/model'
 import { assertAccounted, baseline } from '../src/engine/match'
+import { projectMerge } from '../src/engine/merge'
 import { simulate } from '../src/engine/simulate'
 import { tables } from './fixtures/tables'
 
@@ -65,6 +66,10 @@ test('seed 314159 · 1,000 small jobs agree with slow enumeration, including rev
     expect(p.proposed.pairs, caseId).toEqual(expected(data, policy))
     expect(run(data), caseId).toEqual(p)
     const b = baseline(data, columns)
+    for (const format of ['matched', 'allMain'] as const) {
+      const output = projectMerge({ tables: data, baseline: b, approved: p.proposed, columns }, format)
+      expect(output.merged.filter(r => r.lookup).map(r => [r.main.row.id, r.lookup!.row.id])).toEqual(expected(data, policy))
+    }
     const approved = new Map(b.rows.map(r => [r.projection.id, r.partner]))
     const partners = new Map(p.proposed.rows.map(r => [r.projection.id, r.partner]))
     const ids = data.flatMap(t => t.rows.map(r => r.id))
