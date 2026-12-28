@@ -33,6 +33,30 @@ test('repack retains shared strings and local filter names, with valid formats a
   for (const bad of ['', style, style + style]) expect(() => stylePart(bad)).toThrow('output')
 })
 
+test.fails('a control escape cannot complete an escape-shaped source ID', () => {
+  const value = '_x0041\r'
+  const bytes = writeSheets([{name:'Data',widths:[32,32],length:2,row:i=>[i,value]}])
+  expect(XLSX.read(bytes).Sheets.Data.B2.v).toBe(value)
+})
+
+test.fails('reject text that would exceed the field budget after control escaping', () => {
+  const field = '\u0001'.repeat(4681)
+  const write = (value: string) => writeSheets([{
+    name:'Data', widths:[32,32], length:2, row:i=>[i,value]
+  }])
+  expect(XLSX.read(write(field)).Sheets.Data.B2.v).toBe(field)
+  expect(() => write(field + 'a')).toThrow('output')
+})
+
+test.fails('reject unpaired UTF-16 instead of changing a literal field during ZIP encoding', () => {
+  const write = (value: string) => writeSheets([{
+    name:'Data', widths:[32,32], length:2, row:i=>[i,value]
+  }])
+  expect(XLSX.read(write('😀')).Sheets.Data.B2.v).toBe('😀')
+  expect(() => write('\ud800')).toThrow('output')
+  expect(() => write('\udc00')).toThrow('output')
+})
+
 test('refuse excessive total text across sheets before creating a package', () => {
   const field = 'z'.repeat(32000)
   const large = { name: 'Data', widths:[32], length:1000, row:() => [field] }

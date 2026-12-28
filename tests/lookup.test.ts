@@ -10,6 +10,12 @@ import { rowsOf, sources } from './fixtures/workbooks'
 import { Session } from '../src/session'
 import type { Action, Page } from '../src/protocol'
 
+test.fails('missing text respects the same encoded limit as the writer', () => {
+  const field = '\u0001'.repeat(4681)
+  expect(selection({fields:[0],missing:field},1)?.missing).toBe(field)
+  expect(selection({fields:[0],missing:field + 'a'},1) === undefined).toBe(true)
+})
+
 test('lookup selection is positional, distinct, ordered and literal', () => {
   for (const fields of [[],[2,2],[-1],[3],[0.5],[NaN]]) expect(selection({fields, missing:''},3)).toBeUndefined()
   for (const missing of ['a\nb','\r','\u2028','a'.repeat(32768),'_x0031_'.repeat(3000)])
