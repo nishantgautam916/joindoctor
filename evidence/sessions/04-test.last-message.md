@@ -1,4 +1,4 @@
-**47 tests before, 106 passing after.** Lint, both TypeScript checks and the production build passed. I committed 18 golden file pairs, the expanded test suite, browser automation and the [Stage 4 evidence](<~/joindoctor/evidence/04-test.md>).
+**47 tests before, 106 passing after.** Lint, both TypeScript checks and the production build passed. I committed 18 golden file pairs, the expanded test suite, browser automation and the [Stage 4 evidence](../../evidence/04-test.md).
 
 **One bug found and fixed in `fcb1fe1`.** SheetJS decoded distinct XLSX IDs containing CRLF and LF to the same text. The regression failed before the fix. JoinDoctor now rejects affected workbooks and recommends UTF-8 CSV, even when the sequence appears outside the selected ID column.
 

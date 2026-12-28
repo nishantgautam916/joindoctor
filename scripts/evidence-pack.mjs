@@ -8,6 +8,55 @@ const home = process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(repo, 'evidence', 'CODEX_EVIDENCE_PACK.md');
 
+export function redactPack(text, directory = os.homedir()) {
+  const folder = path.win32.basename(directory);
+  const token = folder.split('-')[0];
+  if (!token) throw new Error('Cannot identify user folder');
+  const variants = (value) => [value, encodeURIComponent(value), encodeURI(value)];
+  const homes = [directory, directory.replaceAll('\\', '/'), directory.replaceAll('\\', '\\\\')];
+  let result = text;
+  for (const value of homes.flatMap(variants)) {
+    result = result.replace(new RegExp('(?:file:/{2,3})?' + RegExp.escape(value), 'gi'), '~');
+  }
+  // Match the entire segment, including spaces, when a following separator bounds it.
+  result = result.replace(/(?:file:\/{2,3})?[a-z]:[\\/]+Users[\\/]+[^\\/\r\n"'<>\x60)]+(?=[\\/])/gi, '~');
+  // A truncated path at the end of a log line may have no following separator.
+  result = result.replace(/(?:file:\/{2,3})?[a-z]:[\\/]+Users[\\/]+[^\\/\r\n"'<>\x60 )]+/gi, '~');
+  for (const value of variants(folder)) {
+    result = result.replace(new RegExp(RegExp.escape(value), 'gi'), '~');
+  }
+  if (result.toLowerCase().includes(token.toLowerCase()) || result.toLowerCase().includes(folder.toLowerCase())) {
+    throw new Error('Unsafe user folder identifier in evidence pack');
+  }
+  return result;
+}
+
+function commandLines(name, input) {
+  if (name.endsWith('exec_command')) {
+    let args = input;
+    if (typeof input === 'string') {
+      try { args = JSON.parse(input); } catch { return []; }
+    }
+    const command = args?.cmd ?? args?.command;
+    return typeof command === 'string' ? [command] : [];
+  }
+  // Only retain literal shell commands from the JavaScript tool wrapper.
+  const calls = /tools\.exec_command\s*\(\s*\{\s*['"]?cmd['"]?\s*:\s*(['"\x60])((?:\\[\s\S]|(?!\1)[^\\])*)\1/g;
+  return [...String(input).matchAll(calls)].map((match) => match[2]).filter((line) => !line.includes('$' + '{'));
+}
+
+function exitStatus(output) {
+  const value = Array.isArray(output) ? output[0]?.text : output;
+  if (typeof value === 'object') return Number.isInteger(value?.exit_code) ? String(value.exit_code) : 'unknown';
+  if (typeof value === 'string' && value.trimStart().startsWith('{')) {
+    try { return exitStatus(JSON.parse(value)); } catch { return 'unknown'; }
+  }
+  const header = String(value ?? '').split(/\r?\n(?:Output:|Final output:)/i, 1)[0];
+  const status = header.match(/^(?:Process exited with code |exit_code[=: ]+)(-?\d+)\s*$/im);
+  if (status) return status[1];
+  return /^Script (?:completed|succeeded)\b/.test(header) ? '0' : 'unknown';
+}
+
 export function parseRollout(text, repoPath = repo) {
   const lines = text.split(/\r?\n/);
   const records = [];
@@ -16,7 +65,16 @@ export function parseRollout(text, repoPath = repo) {
   for (const line of lines) {
     if (!line) continue;
     if (line.includes('"type":"session_meta"')) metaText = line;
-    try { records.push(JSON.parse(line)); } catch { malformed++; }
+    try {
+      const record = JSON.parse(line);
+      const payload = record.payload;
+      if (['function_call_output', 'custom_tool_call_output'].includes(payload?.type)) {
+        record.payload = { type: payload.type, call_id: payload.call_id, status: exitStatus(payload.output) };
+      } else if (record.type === 'event_msg' && payload?.type !== 'token_count') {
+        record.payload = { type: payload?.type };
+      }
+      records.push(record);
+    } catch { malformed++; }
   }
   const metaRecord = records.find((r) => r.type === 'session_meta');
   const meta = metaRecord?.payload || {};
@@ -24,12 +82,8 @@ export function parseRollout(text, repoPath = repo) {
   const get = (key) => rawMeta.match(new RegExp('"' + key + '":"((?:\\\\.|[^"\\\\])*)"'))?.[1]?.replaceAll('\\\\', '\\');
   const cwd = meta.cwd || get('cwd') || '';
   if (path.resolve(cwd).toLowerCase() !== path.resolve(repoPath).toLowerCase()) return null;
-  const homeVariants = [os.homedir(), os.homedir().replaceAll('\\', '\\\\'), os.homedir().replaceAll('\\', '/')];
-  const safe = (s) => {
-    let value = String(s ?? '');
-    for (const homePath of homeVariants) value = value.replace(new RegExp(homePath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '~');
-    return value.replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, '[email]').replace(/(?:token|key|cookie|authorization)(\s*[:=]\s*)\S+/gi, '$1[redacted]').replace(/\r\n?/g, '\n');
-  };
+  const safe = (s) => String(s ?? '').replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, '[email]')
+    .replace(/(?:token|key|cookie|authorization)(\s*[:=]\s*)\S+/gi, '$1[redacted]').replace(/\r\n?/g, '\n');
   const stageFrom = (s) => (s.match(/Stage\s+(\d+)\s+of\s+8\s*:\s*([A-Z]+)/i) || s.match(/stage\s+(\d+)\s*[-·]\s*([A-Z][\w-]*)/i));
   const prompts = [];
   const finals = [];
@@ -43,7 +97,6 @@ export function parseRollout(text, repoPath = repo) {
   let tokenTotal = 0;
   let previousTokens = 0;
   const callCommands = new Map();
-  const callStatuses = new Map();
   const capabilities = new Set();
   for (const r of records) {
     ended = r.timestamp || ended;
@@ -51,6 +104,8 @@ export function parseRollout(text, repoPath = repo) {
     if (r.type === 'turn_context') { model = p.model || model; effort = p.reasoning_effort || effort; turnCount++; }
     if (p.type === 'message') {
       const body = (p.content || []).map((c) => c.text || '').join('\n');
+      // Approval requests embed entire tool transcripts as synthetic user messages.
+      if (p.role === 'user' && /^(?:The following is the Codex agent history\b|>>> TRANSCRIPT(?: DELTA)? START)/.test(body.trimStart())) continue;
       if (p.role === 'user') { prompts.push(safe(body)); const m = stageFrom(body); if (m) stage = `${m[1]} · ${m[2]}`; }
       if (p.role === 'assistant' && (p.phase === 'final' || p.phase === 'final_answer')) finals.push(safe(body));
       if (p.role === 'user') {
@@ -65,7 +120,10 @@ export function parseRollout(text, repoPath = repo) {
     }
     if (r.type === 'response_item' && ['function_call', 'custom_tool_call'].includes(p.type)) {
       const name = p.name || '';
-      if (/^exec$|exec_command/.test(name)) { capabilities.add('non-interactive exec'); const input = p.input || p.arguments || p.args || {}; callCommands.set(p.call_id, typeof input === 'string' ? input : (input.cmd || input.command || JSON.stringify(input))); }
+      if (/^exec$|exec_command$/.test(name)) {
+        capabilities.add('non-interactive exec');
+        callCommands.set(p.call_id, commandLines(name, p.input ?? p.arguments ?? p.args));
+      }
       if (/apply_patch/.test(name)) capabilities.add('apply-patch edits');
       if (/web|search/i.test(name)) capabilities.add('live web search');
       if (/write_stdin/.test(name)) capabilities.add('session resume');
@@ -76,10 +134,10 @@ export function parseRollout(text, repoPath = repo) {
       if (/git\s+commit/.test(inputText)) capabilities.add('git commits');
     }
     if (r.type === 'response_item' && ['function_call_output', 'custom_tool_call_output'].includes(p.type)) {
-      const result = Array.isArray(p.output) ? p.output.map((x) => x.text || '').join(' ') : String(p.output || '');
-      const status = result.match(/exit_code\D+(\d+)/i) || result.match(/exit_code[=: ]+(\d+)/i);
-      callStatuses.set(p.call_id, status ? status[1] : /Script completed|Script succeeded|exit 0/i.test(result) ? '0' : /failed|error|exit 1/i.test(result) ? '1' : 'unknown');
-      if (callCommands.has(p.call_id)) commands.push({ command: safe(callCommands.get(p.call_id)), status: callStatuses.get(p.call_id) });
+      for (const command of callCommands.get(p.call_id) || []) {
+        commands.push({ command: safe(command), status: p.status });
+      }
+      callCommands.delete(p.call_id);
     }
     if (p.type === 'task_complete' || p.type === 'turn_complete') capabilities.add('completed turn');
     if (/task_abort|turn_aborted|process_stopped|usage_limit/i.test(p.type || '')) capabilities.add(`interrupted: ${safe(p.type)}`);
@@ -133,7 +191,11 @@ export function buildPack(sessions, commits = '') {
   }
   lines.push('', '## Commits by stage', '');
   for (const [stage, items] of [...grouped].sort(([a], [b]) => Number(a) - Number(b))) lines.push(`### ${stage === 'other' ? 'Other' : `Stage ${stage}`}`, '', ...items.map((x) => `- ${x}`), '');
-  return lines.join('\n');
+  let pack = lines.join('\n');
+  if (Buffer.byteLength(pack) > 8 * 1024 * 1024) {
+    pack = pack.replace(/### Commands[\s\S]*?(?=\n## |$)/g, '### Commands\n\nCommand lists truncated to keep the pack below 8 MB.\n\n');
+  }
+  return redactPack(pack.replace(/[ \t]+(?=\n)/g, ''));
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -141,9 +203,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const { execFileSync } = await import('node:child_process');
   let commits;
   try { commits = execFileSync('git', ['log', '--format=%h %s'], { cwd: repo, encoding: 'utf8' }).split(/\r?\n/).filter(Boolean).join('\n'); } catch { commits = 'Commit history was unavailable.'; }
-  let pack = buildPack(sessions, commits);
-  if (Buffer.byteLength(pack) > 8 * 1024 * 1024) { pack = pack.replace(/### Commands[\s\S]*?(?=\n## |$)/g, '### Commands\n\nCommand lists truncated to keep the pack below 8 MB.\n\n'); }
-  pack = pack.replace(/[ \t]+(?=\n)/g, '');
+  const pack = buildPack(sessions, commits);
   fs.writeFileSync(out, pack);
   process.stdout.write(`Wrote ${path.relative(repo, out)} (${Buffer.byteLength(pack)} bytes, ${sessions.length} sessions)\n`);
 }
