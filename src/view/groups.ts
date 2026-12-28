@@ -51,23 +51,24 @@ function approval(data:GroupReport,dispatch:Dispatch) {
 
 export function groupView(data:GroupReport,dispatch:Dispatch,downloading:boolean,toggle:()=>void) {
   const {shown:s,text:t,changes} = data
-  const intro = heading(downloading ? 'Download your results' : 'Review totals by ID',
-    'Matching '+t.selected.join(' with ')+' · Amount column · '+t.headings[1][data.column])
-  const stats = el('section','snapshot',figures([[s.shared,'Shared IDs'],[s.dispositions.Added,'Lookup rows added'],[s.withheld,'Withheld totals']]),el('h2','',s.shared+' shared IDs'+(changes?' · Preview only':'')),
+  const count = data.column === undefined
+  const intro = heading(downloading ? 'Download your results' : count ? 'Review counts by ID' : 'Review totals by ID',
+    'Matching '+t.selected.join(' with ')+(data.column === undefined ? ' · Count rows only' : ' · Amount column · '+t.headings[1][data.column]))
+  const stats = el('section','snapshot',count ? figures([[s.shared,'Shared IDs'],[s.dispositions.Counted,'Rows counted'],[s.repeated,'Repeated main rows']]) : figures([[s.shared,'Shared IDs'],[s.dispositions.Added,'Lookup rows added'],[s.withheld,'Withheld totals']]),el('h2','',s.shared+' shared IDs'+(changes?' · Preview only':'')),
     el('p','muted',data.baseline.shared+' original · '+data.current.shared+' approved · '+policyText(data.approved)),
-    el('p','lead',s.dispositions.Added+' rows added · '+s.dispositions['Blank amount']+' blank amounts · '+s.withheld+' totals withheld'),
+    !count && el('p','lead',s.dispositions.Added+' rows added · '+s.dispositions['Blank amount']+' blank amounts · '+s.withheld+' totals withheld'),
     !!s.withheld && el('p','warning','Some totals are missing. Check Lookup rows before using these results.'),
-    !!s.shared && !s.usable && el('p','warning','No totals could be calculated. Change amount column to check another field.'),
-    el('p',s.repeated ? 'warning':'muted',s.repeated+' repeated main rows. Shared total · do not add these rows together. Use By ID once per shared ID.'),
+    !count && !!s.shared && !s.usable && el('p','warning','No totals could be calculated. Change amount column to check another field.'),
+    el('p',s.repeated ? 'warning':'muted',s.repeated+' repeated main rows. Shared '+(count?'count':'total')+' · do not add these rows together. Use By ID once per shared ID.'),
     ...slots.map(i => {
       const c = s.counts[i]
       return el('p','',el('strong','',t.full[i]),' · '+(c.excluded+c.collision+c.alone+c.shared)+' rows = '+
         c.shared+' shared + '+c.alone+' without a counterpart + '+c.collision+' blocked by collision + '+c.excluded+' excluded')
     }),
-    el('p','muted','No matching rows means zero. Excluded IDs and collisions leave results blank. Invalid amounts withhold the entire total.'))
+    el('p','muted','No matching rows means zero. Excluded IDs and collisions leave results blank.' + (count ? '' : ' Invalid amounts withhold the entire total.')))
   if (downloading) {
-    const save = button('Download totals workbook',b=>dispatch({kind:'export',book:'totals'},b),'primary')
-    save.id = 'totals'
+    const save = button(count ? 'Download counts workbook' : 'Download totals workbook',b=>dispatch({kind:'export',book:count ? 'counts' : 'totals'},b),'primary')
+    save.id = count ? 'counts' : 'totals'
     const sizes = s.counts.map(c=>c.alone+c.excluded+c.shared+c.collision)
     return el('div','stack',intro,stats,el('p','lead','Main result · '+sizes[0]+' rows | By ID · '+s.shared+' rows | Lookup rows · '+sizes[1]+' rows'),
       el('details','',el('summary','','Output columns'),...data.headers.map(h=>el('p','',h))),
@@ -83,7 +84,7 @@ export function groupView(data:GroupReport,dispatch:Dispatch,downloading:boolean
   if (data.initial) showGroupPage(rows,data.initial,dispatch)
   const body = el('div','results',stats,changes && approval(data,dispatch),
     el('p','','Repeated transactions count separately. Check that each belongs here.'),
-    el('div','actions',...(['groups','amounts','repeated','outside','all'] as const).map(key=>inspect(key,dispatch))),
+    el('div','actions',...(['groups','amounts','repeated','outside','all'] as const).filter(key=>!count || key !== 'amounts').map(key=>inspect(key,dispatch))),
     rows,table(changes ? 'Proposed main result' : 'Main result preview',data.headers,data.rows))
   body.id = 'decisions'
   return el('div','',el('div','toolbar',intro,el('div','actions',undo,next)),

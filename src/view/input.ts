@@ -156,8 +156,22 @@ export function keyView(page: Page, files: Files, dispatch: Dispatch): HTMLEleme
   }
   const profile = el('p','muted','Choose a different column from the lookup ID. Stored 0.25 displayed as 25% contributes 0.25.')
   profile.id = 'profile'
-  const calculation = el('fieldset','stack',el('legend','','Sum and count'),amountLabel,profile,
+  const sum = el('input'), count = el('input')
+  sum.type = count.type = 'radio'
+  sum.name = count.name = 'calculation'
+  count.id = 'count-only'
+  sum.id = 'sum'
+  count.checked = !!page.countOnly
+  sum.checked = !count.checked
+  const amountOptions = el('div','stack',amountLabel,profile,
     el('p','','Are these amounts in the same unit or currency? Separate mixed units first. Repeated transactions count separately.'))
+  amountOptions.hidden = count.checked
+  sum.onchange = count.onchange = () => {
+    amountOptions.hidden = count.checked
+    validate()
+  }
+  const calculation = el('fieldset','stack',el('legend','','Calculation'),
+    el('label','rule',sum,'Sum and count'),el('label','rule',count,'Count rows only'),amountOptions)
   const bring = page.goal === 'lookup'
   const options = el('fieldset','stack',el('legend','','Columns to bring over from ' + labels[1]))
   const missing = el('textarea')
@@ -178,14 +192,14 @@ export function keyView(page: Page, files: Files, dispatch: Dispatch): HTMLEleme
   const selected = () => bring ? selection({fields:checks.flatMap((f,i) => f.checked ? [i] : []),missing:missing.value},checks.length) : undefined
   function validate() {
     const chosen = selected()
-    confirm.disabled = fields.some(f => f.selectedIndex < 0) || (bring && !chosen) || (grouped && (amount.selectedIndex < 0 || amount.selectedIndex === fields[1].selectedIndex))
+    confirm.disabled = fields.some(f => f.selectedIndex < 0) || (bring && !chosen) || (grouped && !count.checked && (amount.selectedIndex < 0 || amount.selectedIndex === fields[1].selectedIndex))
     order.textContent = chosen ? 'After all main columns · ' + chosen.fields.map(i => names[1][i]).join(' · ') :
       'Choose at least one column and keep missing text to one line of up to 32,767 characters after Excel escaping.'
   }
   const confirm = button('Confirm matching columns', () => {
     const columns = [fields[0].selectedIndex, fields[1].selectedIndex] as const
-    const commit = () => dispatch({kind:'confirm', columns, selection:selected(), amount:grouped ? amount.selectedIndex : undefined, restart: true})
-    if (page.active && (page.previous?.some((c,i) => c !== columns[i]) || grouped && page.previousAmount !== amount.selectedIndex)) decide('This clears approved changes and Undo. Your files stay open.', 'Start new comparison', 'Go back', commit)
+    const commit = () => dispatch({kind:'confirm', columns, selection:selected(), countOnly:grouped ? count.checked : undefined, amount:grouped && !count.checked ? amount.selectedIndex : undefined, restart: true})
+    if (page.active && (page.previous?.some((c,i) => c !== columns[i]) || grouped && (page.countOnly !== count.checked || !count.checked && page.previousAmount !== amount.selectedIndex))) decide('This clears approved changes and Undo. Your files stay open.', 'Start new comparison', 'Go back', commit)
     else commit()
   }, 'primary')
   validate()

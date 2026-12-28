@@ -116,7 +116,7 @@ async function choose(side: Side, file: File) {
   }
 }
 
-export function download(bytes: Uint8Array, book: 'merged' | 'audit' | 'lookup' | 'totals'): void {
+export function download(bytes: Uint8Array, book: 'merged' | 'audit' | 'lookup' | 'totals' | 'counts'): void {
   const type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   const url = URL.createObjectURL(new Blob([bytes.slice()], { type }))
   downloads.add(url)
@@ -187,7 +187,7 @@ function render(next: Page, downloading = false) {
   steps(downloading ? 3 : report || group ? 2 : 1)
   const change = button('Change goal', chooseGoal, 'plain')
   change.id = 'change-goal'
-  context.replaceChildren(el('strong','',goals[page.goal].title), change)
+  context.replaceChildren(el('strong','',group && group.column === undefined ? 'Count rows only' : goals[page.goal].title), change)
   if (files.L?.sample && files.R?.sample) context.append(el('strong', 'sample-tag', 'Sample data'))
   if (view !== 'input') {
     sides.forEach((side, i) => {
@@ -200,7 +200,8 @@ function render(next: Page, downloading = false) {
     const edit = button('Edit tables', () => navigate({ kind: 'input' }), 'plain')
     edit.id = 'edit-tables'
     context.append(edit)
-    if (group) context.append(button('Change amount column', () => navigate({ kind: 'rank' }), 'plain'))
+    if (group) context.append(button('Change calculation', () => navigate({kind:'rank'}), 'plain'))
+    if (group?.column !== undefined) context.append(button('Change amount column', () => navigate({ kind: 'rank' }), 'plain'))
     if (report || group) context.append(button('Change matching columns', () => navigate({ kind: 'rank' }), 'plain'))
     if (report && page.goal === 'lookup') context.append(button('Change columns to bring over', () => navigate({kind:'rank'}), 'plain'))
     if (report) context.append(el('small', '', 'Changing tables or matching columns clears your approvals.'))
@@ -215,7 +216,7 @@ function render(next: Page, downloading = false) {
   if (previousView === view && restore && rules.includes(focusId as Rule) && (report ?? group)?.draft) restore.focus()
   else root.querySelector('h1')?.focus()
   if (page.error) error(page.error, page.error.side)
-  else if (group) status.textContent = group.shown.shared + ' shared IDs. ' + group.shown.withheld + ' totals withheld.'
+  else if (group) status.textContent = group.shown.shared + ' shared IDs.' + (group.column === undefined ? '' : ' ' + group.shown.withheld + ' totals withheld.')
   else if (report) status.textContent = report.changes ? report.changes.recovered[0] + ' recoverable pairs. ' +
     report.changes.atRisk[0] + ' pairs at risk.' : (report.current.exact[0] + report.current.cleaned[0]) + ' confirmed pairs.'
   else status.textContent = view === 'keys' ? page.choices!.length + ' suggestions.' :
@@ -232,7 +233,7 @@ function receive({ data, state: nextState }: Reply) {
     try {
       if (action?.kind !== 'export') throw new Error()
       download(data, action.book)
-      status.textContent = ({audit:'Audit report',merged:'Merged workbook',lookup:'Lookup workbook',totals:'Totals workbook'})[action.book] + ' prepared for download.'
+      status.textContent = ({audit:'Audit report',merged:'Merged workbook',lookup:'Lookup workbook',totals:'Totals workbook',counts:'Counts workbook'})[action.book] + ' prepared for download.'
       opener?.focus()
     }
     catch { error({ code: 'output' }) }

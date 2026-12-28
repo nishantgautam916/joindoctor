@@ -13,7 +13,7 @@ export function groupPage(run: GroupRun,t: Presentation,draft: GroupImpact | und
   const snapshot = draft?.proposed ?? run.approved
   const stale = () => new InputError({code:'stale'})
   if (!Number.isInteger(offset) || offset<0 || offset%50) throw stale()
-  if (filter === 'groups' || filter === 'amounts') {
+  if (filter === 'groups' || filter === 'amounts' && run.column !== undefined) {
     const sheet = groupSheets(run,t,snapshot)[filter === 'groups' ? 1 : 2]
     const count = sheet.length-1
     if (offset && offset >= count) throw stale()
@@ -28,7 +28,7 @@ export function groupPage(run: GroupRun,t: Presentation,draft: GroupImpact | und
     const s = r.shared
     if (!s) return '—'
     return reference(s.group.left[0],t) + ' · ' + s.group.left.length + ' main / ' + s.group.right.length +
-      ' lookup · ' + s.status + ' · ' + (s.total ?? '—') + (r.disposition ? ' · ' + r.disposition : '')
+      ' lookup · ' + s.status + (run.column === undefined ? '' : ' · '+(s.total ?? '—')) + (r.disposition ? ' · ' + r.disposition : '')
   }
   for (const [slot,records] of snapshot.rows.entries()) for (const [i,r] of records.entries()) {
     const id = r.row.id, old = run.approved.rows[slot][i]

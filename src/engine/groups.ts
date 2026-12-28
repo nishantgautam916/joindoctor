@@ -4,11 +4,11 @@ import { members, requireValid } from './match'
 import { collapsing, exclusions, type Exception, type Slot } from './merge'
 import type { Change, Columns, Group, Policy, Projection, Row, RowId, Tables } from './model'
 
-export type GroupInput = { tables: Tables, columns: Columns, column: number, tokens: ReadonlyMap<number,string> }
+export type GroupInput = { tables: Tables, columns: Columns, column?: number, tokens: ReadonlyMap<number,string> }
 export type Bucket = 'excluded' | 'collision' | 'alone' | 'shared'
-export type Disposition = 'Added' | 'Blank amount' | 'Invalid amount' | 'Held with group'
+export type Disposition = 'Counted' | 'Added' | 'Blank amount' | 'Invalid amount' | 'Held with group'
 export type Shared = { group: Group, ref: number, total?: number, added: number, blanks: number, invalid: number,
-  held: number, status: 'Total ready' | 'Blank amounts skipped' | 'No amounts to add' | 'Total withheld' }
+  held: number, status: 'Counted' | 'Total ready' | 'Blank amounts skipped' | 'No amounts to add' | 'Total withheld' }
 export type RecordResult = { row: Row, projection: Projection, bucket: Bucket, repeated: boolean, shared?: Shared,
   exception?: Exception, amount?: Amount, disposition?: Disposition }
 type Counts = Record<Bucket,number>
@@ -33,7 +33,7 @@ function aggregate(g: Group, amounts: Map<RowId,Amount>): Shared {
 
 export function calculateGroups(input: GroupInput, policy: Policy): GroupSnapshot {
   const { tables, columns, column, tokens } = input
-  requireValid(column !== columns[1] && Number.isInteger(column) && column >= 0 && column < tables[1].names.length)
+  requireValid(column === undefined || column !== columns[1] && Number.isInteger(column) && column >= 0 && column < tables[1].names.length)
   const project = projector(policy)
   const projections = new Map<RowId,Projection>()
   for (const [i,t] of tables.entries()) for (const row of t.rows) {
@@ -42,17 +42,18 @@ export function calculateGroups(input: GroupInput, policy: Policy): GroupSnapsho
   }
   const keys = group([...projections.values()]), index = members(keys)
   const amounts = new Map<RowId,Amount>()
-  for (const r of tables[1].rows) amounts.set(r.id,amount(r.cells[column],tokens.get(r.record)))
+  if (column !== undefined) for (const r of tables[1].rows) amounts.set(r.id,amount(r.cells[column],tokens.get(r.record)))
   const shared = new Map<Group,Shared>(), blocked = new Map<Group,Exception>()
   for (const g of keys) {
     const affected = collapsing(g,id => projections.get(id)!.original)
     requireValid(g.collision === !!affected.length)
     if (g.collision) blocked.set(g,{reason:'collision',affected})
-    else if (g.left.length && g.right.length) shared.set(g,aggregate(g,amounts))
+    else if (g.left.length && g.right.length) shared.set(g,column === undefined ?
+      {group:g,ref:Number(g.left[0].slice(2)),status:'Counted',added:0,blanks:0,held:0,invalid:0} : aggregate(g,amounts))
   }
   const empty = (): Counts => ({excluded:0,collision:0,alone:0,shared:0})
   const counts: GroupSnapshot['counts'] = [empty(),empty()]
-  const dispositions = {'Added':0,'Blank amount':0,'Invalid amount':0,'Held with group':0}
+  const dispositions = {'Counted':0,'Added':0,'Blank amount':0,'Invalid amount':0,'Held with group':0}
   const ledger = (slot: Slot) => tables[slot].rows.map((row): RecordResult => {
     const projection = projections.get(row.id)!, g = index.get(row.id), a = amounts.get(row.id)
     const result = g && shared.get(g)
@@ -68,7 +69,10 @@ export function calculateGroups(input: GroupInput, policy: Policy): GroupSnapsho
     requireValid(!projection.excluded && projection.key?.[1] === g.key[1])
     if (!result) return {...base,exception:blocked.get(g)}
     base.shared = result
-    if (a) {
+    if (slot && column === undefined) {
+      base.disposition = 'Counted'
+      dispositions.Counted++
+    } else if (a) {
       base.disposition = a.kind === 'blank' ? 'Blank amount' : a.kind === 'invalid' ? 'Invalid amount' :
         result.status === 'Total withheld' ? 'Held with group' : 'Added'
       dispositions[base.disposition]++
@@ -81,6 +85,7 @@ export function calculateGroups(input: GroupInput, policy: Policy): GroupSnapsho
   requireValid(groups.reduce((n,g) => n+g.group.left.length,0) === counts[0].shared &&
     groups.reduce((n,g) => n+g.group.right.length,0) === counts[1].shared &&
     groups.reduce((n,g) => n+g.added,0) === dispositions.Added &&
+    dispositions.Counted === (column === undefined ? counts[1].shared : 0) &&
     Object.values(dispositions).reduce((a,b) => a+b,0) === counts[1].shared)
   return {policy,counts,dispositions,rows,groups}
 }
@@ -148,8 +153,9 @@ export function compareGroups(before: GroupSnapshot, proposed: GroupSnapshot): G
         else switches.add(id)
       }
       if (change === 'atRisk' && a) lost.add(a)
-      if (row.disposition === 'Added' && next.disposition !== 'Added') lostRows++
-      if (row.disposition !== 'Added' && next.disposition === 'Added') gainedRows++
+      const used = (r: RecordResult) => r.disposition === 'Added' || r.disposition === 'Counted'
+      if (used(row) && !used(next)) lostRows++
+      if (!used(row) && used(next)) gainedRows++
       changes.set(id,change)
       counts[change][slot]++
     }

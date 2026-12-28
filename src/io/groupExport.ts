@@ -24,6 +24,8 @@ export function describe(r: RecordResult, t: Presentation) {
   const s = r.shared
   if (!s) return [lookup ? 'No matching main row' : 'No matching rows',
     'No eligible ID in ' + t.files[lookup ? 0 : 1], 'Check the ID columns and filters', t.files[lookup ? 0 : 1]]
+  if (s.status === 'Counted') return [!lookup && s.group.left.length>1 ?
+    'Counted · Shared count · do not add these rows together' : 'Counted','','',t.files[1]]
   const [reason,action] = guidance(s)
   if (lookup) return [r.disposition!, r.amount?.kind === 'invalid' ? r.amount.reason :
     r.disposition === 'Blank amount' ? 'No amount supplied' : r.disposition === 'Added' ? '' : reason,
@@ -40,32 +42,37 @@ export function groupSheets(run: GroupRun, t: Presentation, snapshot = run.appro
     requireValid(r.row === run.tables[slot].rows[i] && r.row.id === (slot ? 'R:' : 'L:') + r.row.record)
     return r.row.record
   }
+  const count = run.column === undefined
+  // Omit sum-only fields in both headers and rows before width and budget checks.
+  const numeric = <T>(...fields:T[]) => count ? [] : fields
   const mainResult = table('Main result',[id(0),'Original ID','Approved ID',groupRef,'Status','Reason','Action',
-    'Main copies in group','Total','Rows matched','Rows added',...t.headings[0]],
-    [22,32,32,22,52,52,52,20,24,18,18,...t.headings[0].map(()=>32)], main.length,i => {
+    'Main copies in group',...numeric('Total'),'Rows matched',...numeric('Rows added'),...t.headings[0]],
+    [22,32,32,22,52,52,52,20,...numeric(24),18,...numeric(18),...t.headings[0].map(()=>32)], main.length,i => {
       const r = main[i], s = r.shared
       const zero = r.bucket === 'alone' ? 0 : ''
       const row = [record(r,0,i),source(r),approved(r),s?.ref ?? '',...describe(r,t).slice(0,3),
-        s?.group.left.length ?? '',s?.total ?? zero,s?.group.right.length ?? zero,s?.added ?? zero,...r.row.cells.map(cellText)]
-      requireValid(row[3] === (s?.ref ?? '') && row[8] === (s?.total ?? zero) && row[9] === (s?.group.right.length ?? zero) &&
+        s?.group.left.length ?? '',...numeric(s?.total ?? zero),s?.group.right.length ?? zero,...numeric(s?.added ?? zero),...r.row.cells.map(cellText)]
+      if (count) requireValid(row[3] === (s?.ref ?? '') && row[8] === (s?.group.right.length ?? zero) &&
+        r.row.cells.every((c,j) => row[9+j] === cellText(c)))
+      else requireValid(row[3] === (s?.ref ?? '') && row[8] === (s?.total ?? zero) && row[9] === (s?.group.right.length ?? zero) &&
         row[10] === (s?.added ?? zero) && r.row.cells.every((c,j) => row[11+j] === cellText(c)))
       return row
     })
   const byId = table('By ID',[groupRef,'Approved ID','Original ID · '+t.files[0],'Original ID · '+t.files[1],
-    'Main copies','Rows matched','Rows added','Blank amounts','Invalid amounts','Held rows','Total','Status','Action'],
-    [22,32,32,32,16,18,18,18,18,16,24,48,56],snapshot.groups.length,i => {
+    'Main copies','Rows matched',...numeric('Rows added','Blank amounts','Invalid amounts','Held rows','Total'),'Status','Action'],
+    [22,32,32,32,16,18,...numeric(18,18,18,16,24),48,56],snapshot.groups.length,i => {
       const s = snapshot.groups[i], g = s.group
       const first = main[s.ref-run.tables[0].header-1]
       const other = lookup[Number(g.right[0].slice(2))-run.tables[1].header-1]
       requireValid(first?.shared === s && other?.shared === s && first.row.id === g.left[0] && other.row.id === g.right[0])
       const [reason,action] = guidance(s)
-      return [s.ref,keyText(g.key),source(first),source(other),g.left.length,g.right.length,s.added,s.blanks,s.invalid,s.held,
-        s.total ?? '',s.status + (reason ? ' · '+reason : ''),action]
+      return [s.ref,keyText(g.key),source(first),source(other),g.left.length,g.right.length,...numeric<number|string>(s.added,s.blanks,s.invalid,s.held,s.total ?? ''),s.status + (reason ? ' · '+reason : ''),action]
     })
-  const ledger = table('Lookup rows',[id(1),'Original ID','Original type','Approved ID',groupRef,'Original amount',
-    'Amount type','Accepted decimal','Disposition','Reason','Action','Affected file'],
-    [22,32,18,32,22,32,18,24,32,52,56,40],lookup.length,i => {
-      const r = lookup[i], c = r.row.cells[run.column], a = r.amount!
+  const ledger = table('Lookup rows',[id(1),'Original ID','Original type','Approved ID',groupRef,...numeric('Original amount','Amount type','Accepted decimal'),'Disposition','Reason','Action','Affected file'],
+    [22,32,18,32,22,...numeric(32,18,24),32,52,56,40],lookup.length,i => {
+      const r = lookup[i]
+      if (run.column === undefined) return [record(r,1,i),source(r),type(r.projection.original),approved(r),r.shared?.ref ?? '',...describe(r,t)]
+      const c = r.row.cells[run.column], a = r.amount!
       const original = c.kind === 'number' && c.formula === undefined ? run.tokens.get(r.row.record) ?? cellText(c) : cellText(c)
       const row = [record(r,1,i),source(r),type(r.projection.original),approved(r),r.shared?.ref ?? '',original,type(c),
         a.kind === 'number' ? a.decimal : '',...describe(r,t)]
@@ -85,9 +92,10 @@ export function metrics(s: GroupSnapshot) {
 function cover(run: GroupRun, sources: Sources, t: Presentation): Sheet {
   const { tables, approved } = run
   const c = metrics(approved)
-  const grid: Grid = [['JoinDoctor · Add up values per ID',sources.every(x => x.sample) ? 'Sample data' : 'Private data'],
-    ['Shared IDs',c.shared],['Repeated main rows',c.repeated],['Use By ID',repeatedWarning],
-    ['Withheld groups',c.withheld],['Blank amounts',c.dispositions['Blank amount']]]
+  const count = run.column === undefined
+  const grid: Grid = [[count ? 'JoinDoctor · Count rows only' : 'JoinDoctor · Add up values per ID',sources.every(x => x.sample) ? 'Sample data' : 'Private data'],
+    ['Shared IDs',c.shared],['Repeated main rows',c.repeated],['Use By ID',count ? 'Shared count · do not add these rows together. Use By ID once per shared ID.' : repeatedWarning]]
+  if (!count) grid.push(['Withheld groups',c.withheld],['Blank amounts',c.dispositions['Blank amount']])
   const warnings = new Set<number>([4]), losses = new Set<number>()
   if (c.withheld) losses.add(grid.push(['Check totals',heldWarning]))
   grid.push(['Every source row accounted for'])
@@ -96,13 +104,13 @@ function cover(run: GroupRun, sources: Sources, t: Presentation): Sheet {
   heading('Sheet','What it contains')
   grid.push(['Summary','Sources, approved policies and all original headings including omitted fields.'],
     ['Main result','One row per main record. Group refers to the first main source record on By ID.'],
-    ['By ID','Each shared ID once, including withheld groups. Sum this column only after checking withheld totals.'],
+    ['By ID',count ? 'Rows matched counts each shared lookup record once.' : 'Each shared ID once, including withheld groups. Sum this column only after checking withheld totals.'],
     ['Lookup rows','Every lookup row once. Filter Disposition to inspect each contribution.'],
-    ['Zeros and blanks','No matching rows means zero. Excluded and blocked IDs have blank results. A shared group can have no usable amounts.'],
-    ['Amount column',t.headings[1][run.column]],['Sum and count',amountGuide],
+    ['Zeros and blanks',count ? 'No matching rows means zero. Excluded IDs and collisions stay blank.' : 'No matching rows means zero. Excluded and blocked IDs have blank results. A shared group can have no usable amounts.'],
     ['References','CSV logical records or Excel worksheet rows including headers and preamble.'],
     ['Original fields','Literal text, including formulas and numbers. Dates may appear as stored numbers.'],
     ['Privacy','This workbook contains file names and original data. Save it somewhere private.'])
+  if (run.column !== undefined) grid.push(['Amount column',t.headings[1][run.column]],['Sum and count',amountGuide])
   heading('Measure',...t.full)
   grid.push(['Original basename',...sources.map(s=>basename(s.name))],['File label',...t.files],
     ['Sheet or delimiter',...tables.map(t=>t.sheet ?? 'CSV '+JSON.stringify(t.delimiter ?? ','))],
@@ -113,7 +121,7 @@ function cover(run: GroupRun, sources: Sources, t: Presentation): Sheet {
     grid.push([name+' policy',policyText(s.policy)],[name+' shared IDs',s.groups.length])
     for (const key of ['excluded','collision','alone','shared'] as const) grid.push([key,...s.counts.map(c=>c[key])])
     grid.push(['Accounted rows',...s.counts.map(c=>c.shared+c.alone+c.excluded+c.collision)])
-    for (const [label,n] of Object.entries(s.dispositions)) grid.push([label,'',n])
+    for (const [label,n] of Object.entries(s.dispositions)) if ((label === 'Counted') === count) grid.push([label,'',n])
   }
   heading('File','Position','Original heading','Field role')
   for (const slot of slots) tables[slot].names.forEach((name,j) => grid.push([t.files[slot],j+1,name,

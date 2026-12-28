@@ -149,7 +149,7 @@ export class Session {
     if (action.kind === 'rank') {
       if (!this.sources.L?.input || !this.sources.R?.input) throw stale()
       this.selecting = true
-      return { view: 'keys', previews: this.previews(), previous: this.run?.columns ?? this.grouped?.columns, active:!!(this.run || this.grouped), previousAmount:this.grouped?.column, selection: this.selection, choices: this.choices() }
+      return { view: 'keys', previews: this.previews(), previous: this.run?.columns ?? this.grouped?.columns, active:!!(this.run || this.grouped), previousAmount:this.grouped?.column, countOnly:!!this.grouped && this.grouped.column === undefined, selection: this.selection, choices: this.choices() }
     }
     if (action.kind === 'profile') {
       const c = action.column
@@ -164,20 +164,22 @@ export class Session {
       if (!this.selecting) throw stale()
       if (this.goal === 'totals') {
         const column = action.amount, checked = this.amount
-        if (action.selection !== undefined || !checked || column !== checked.column || column === columns[1]) throw stale()
+        if (action.countOnly !== undefined && typeof action.countOnly !== 'boolean') throw stale()
+        if (action.selection !== undefined || (action.countOnly ? column !== undefined :
+          !checked || column !== checked.column || column === columns[1])) throw stale()
         if (this.grouped && this.grouped.column === column && columns.every((c,i) => c === this.grouped!.columns[i])) {
           this.selecting = false
           return this.show()
         }
         if (this.grouped && action.restart !== true) throw stale()
         this.clear()
-        this.amount = checked
-        const input = {tables,columns,column,tokens:checked.tokens}
+        this.amount = action.countOnly ? undefined : checked
+        const input = {tables,columns,column,tokens:this.amount?.tokens ?? new Map<number,string>()}
         const b = calculateGroups(input,defaults)
         this.grouped = {...input,baseline:b,approved:b}
         return this.show()
       }
-      if (action.amount !== undefined) throw stale()
+      if (action.amount !== undefined || action.countOnly !== undefined) throw stale()
       const chosen = selection(action.selection,tables[1].names.length)
       if (this.goal === 'lookup' ? !chosen : action.selection !== undefined) throw stale()
       if (this.run && columns.every((c,i) => c === this.run!.columns[i])) {
@@ -214,7 +216,7 @@ export class Session {
       if (action.kind === 'groupPage') {
         return groupPage(group,presentation(this.names(),group.tables,group.columns),this.impact,action.filter,action.offset)
       }
-      if (action.kind === 'export' && action.book === 'totals' && !this.preview) return groupWorkbook(group,this.names())
+      if (action.kind === 'export' && action.book === (group.column === undefined ? 'counts' : 'totals') && !this.preview) return groupWorkbook(group,this.names())
       if (action.kind === 'apply') {
         if (!this.impact || action.preview !== this.preview) throw stale()
         const next = this.impact.proposed

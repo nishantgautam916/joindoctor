@@ -156,14 +156,14 @@ async function exercise(send) {
     await ready(selector)
     assert.equal(await evaluate('document.activeElement.id'), kind, 'Return focus after saving')
     assert.equal(await evaluate('document.querySelector("#status").textContent'),
-      ({merged:'Merged workbook',audit:'Audit report',totals:'Totals workbook',lookup:'Lookup workbook'})[kind] + ' prepared for download.')
+      ({merged:'Merged workbook',audit:'Audit report',totals:'Totals workbook',counts:'Counts workbook',lookup:'Lookup workbook'})[kind] + ' prepared for download.')
     const path = join(profile, 'JoinDoctor-' + kind + '.xlsx')
     await waitFor(() => completed === before + 1, 'Chrome to finish writing the workbook')
     const bytes = await readFile(path)
     const book = XLSX.read(bytes, { type: 'buffer' })
     if (excelCopy && process.env.JOINDOCTOR_EXCEL === '1') await rename(path, join(profile, excelCopy + '.xlsx'))
     else await unlink(path)
-    if (kind === 'totals') {
+    if (kind === 'totals' || kind === 'counts') {
       assert.deepEqual(book.SheetNames,['Summary','Main result','By ID','Lookup rows'])
       assert.equal(rows(book.Sheets['By ID']).length,count)
       return book.Sheets
@@ -549,18 +549,23 @@ async function exercise(send) {
   await layout(640, 360, 2)
   console.log('Duplicate-only, tentative, tied and empty suggestions, manual selection and zero pairs verified')
   await send('Emulation.setEmulatedMedia',{features:[{name:'forced-colors',value:'active'},{name:'prefers-reduced-motion',value:'reduce'}]})
-  for (const goal of ['audit','allLookup','full','lookup','totals']) {
+  for (const goal of ['audit','allLookup','full','lookup','totals','counts']) {
     await press('#reset')
     await ready('#goal-merge')
     await layout(320,640)
     if (['allLookup','full'].includes(goal)) await pickMerge(goal)
-    else await press('#goal-'+goal)
+    else await press('#goal-'+(goal === 'counts' ? 'totals' : goal))
     await ready('.sample')
     await press('.sample')
     await ready('#suggestion-0')
     await layout(320,640)
     assert.match(await evaluate('document.querySelector(".candidate strong").textContent'), /Order ID.*Reference/)
     await press('#suggestion-0',true)
+    if (goal === 'counts') {
+      await press('#sum',true)
+      await key('ArrowDown','ArrowDown',40)
+      assert.ok(await evaluate('document.querySelector("#count-only").checked'))
+    }
     if (goal === 'lookup') await press('.stack fieldset input[type=checkbox]',true)
     if (goal === 'totals') {
       await press('#amount',true)
@@ -579,8 +584,11 @@ async function exercise(send) {
     const book = ['full','allLookup'].includes(goal) ? 'merged' : goal
     await ready('#'+book)
     await layout(320,640)
-    const sheets = await download(book,goal === 'totals' ? 25 : 22,sampleTabs,goal === 'audit' ? undefined : goal)
-    if (goal === 'totals') {
+    const sheets = await download(book,goal === 'totals' || goal === 'counts' ? 25 : 22,sampleTabs,goal === 'audit' ? undefined : goal)
+    if (goal === 'counts') {
+      assert.equal(rows(sheets['By ID']).reduce((sum,r)=>sum+Number(r[5]),0),28)
+      assert.equal(rows(sheets['Lookup rows']).filter(r=>r[5]==='Counted').length,28)
+    } else if (goal === 'totals') {
       assert.equal(rows(sheets['By ID']).reduce((sum,r)=>sum+Number(r[10]),0),440)
       assert.equal(rows(sheets['Lookup rows']).length,40)
       assert.equal(rows(sheets['Main result']).length,40)

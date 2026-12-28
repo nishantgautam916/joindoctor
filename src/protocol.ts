@@ -15,8 +15,8 @@ export type Action =
   | { kind: 'reject', side: Side, code: 'size' | 'format' | 'invalid' }
   | { kind: 'open', side: Side, format: Format, bytes: ArrayBuffer, source: SourceInfo }
   | { kind: 'select', side: Side, selection: TableSelection }
-  | { kind: 'rank' } | { kind: 'input' } | { kind: 'undo' } | { kind: 'discard' } | ({ kind: 'export' } & (Download | { book: 'lookup' | 'totals' }))
-  | { kind: 'confirm', columns: Columns, selection?: Selection, amount?: number, restart?: boolean }
+  | { kind: 'rank' } | { kind: 'input' } | { kind: 'undo' } | { kind: 'discard' } | ({ kind: 'export' } & (Download | { book: 'lookup' | 'totals' | 'counts' }))
+  | { kind: 'confirm', columns: Columns, selection?: Selection, amount?: number, countOnly?: boolean, restart?: boolean }
   | { kind:'profile', column:number }
   | { kind:'groupPage', filter:GroupFilter, offset:number }
   | { kind: 'simulate', policy: Policy }
@@ -41,7 +41,7 @@ export type Report = {
   initial?: Slice
 }
 export type Page = {
-  group?: GroupReport, previousAmount?: number, active?: boolean,
+  group?: GroupReport, previousAmount?: number, countOnly?: boolean, active?: boolean,
   goal?: Goal, previous?: Columns, selection?: Selection,
   view: 'input' | 'keys' | 'report' | 'preview', previews: Partial<Record<Side, Preview>>,
   choices?: Choice[], report?: Report, error?: ReadError & { side?: Side }

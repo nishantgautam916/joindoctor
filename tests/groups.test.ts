@@ -38,7 +38,7 @@ test('net zero, withheld, overflow, cancellation, duplicates and no counterpart 
   assertGroups(args,s)
   expect(s.groups.map(g=>[g.total,g.added,g.invalid,g.blanks,g.held])).toEqual([
     [0,4,0,1,0],[undefined,0,1,0,4],[undefined,0,0,1,0],[undefined,0,0,0,2],[999999999999999,3,0,0,0],[0,1,0,0,0]])
-  expect(s.dispositions).toEqual({'Added':8,'Held with group':6,'Blank amount':2,'Invalid amount':1})
+  expect(s.dispositions).toEqual({'Counted':0,'Added':8,'Held with group':6,'Blank amount':2,'Invalid amount':1})
   const book = XLSX.read(groupWorkbook({...args,approved:s,baseline:s},sources))
   expect(book.SheetNames).toEqual(['Summary','Main result','By ID','Lookup rows'])
   const main = rowsOf(book.Sheets['Main result']).slice(1)
@@ -157,4 +157,48 @@ test('loss needs acknowledgement and a switch of equal-value transactions is blo
   expect(await apply(switched.preview!,true)).toMatchObject({failure:{code:'switch'}})
   await send({kind:'discard'})
   expect(await send({kind:'undo'})).toMatchObject({group:{approved:defaults}})
+})
+
+test('count only ignores amounts, emits no sum measures and checks both ledgers for all masks', () => {
+  const data = tables(['A','A',' B','07','7','0','X'],[['A','N/A'],['A',{kind:'number',value:50,formula:'1/0'}],['B',null],['7','1'],['0','1'],['Y','3']])
+  const args = {...input(data),column:undefined}
+  const base = calculateGroups(args,defaults)
+  for (let mask=0;mask<64;mask++) {
+    const enabled = rules.filter((_,i)=>mask & (1<<i))
+    const next = calculateGroups(args,{...defaults,enabled})
+    assertGroups(args,next)
+    const trim = !!(mask&8), strip = !!(mask&32)
+    expect(next.dispositions.Counted).toBe(2+Number(trim)+Number(!strip))
+    expect(next.groups.flatMap(g=>g.group.right)).toEqual(['R:2','R:3',...(trim?['R:4']:[]),...(strip?[]:['R:5'])])
+    expect(compareGroups(base,next).counts.atRisk).toEqual(strip ? [1,1] : [0,0])
+    const book = XLSX.read(groupWorkbook({...args,baseline:base,approved:next},sources))
+    const main = rowsOf(book.Sheets['Main result']).slice(1)
+    expect(main.map(r=>r[8])).toEqual([2,2,trim?1:0,strip?'':0,strip?'':1,'',0])
+    expect(rowsOf(book.Sheets['By ID']).slice(1).reduce((a,r)=>a+Number(r[5]),0)).toBe(next.dispositions.Counted)
+    const ledger = rowsOf(book.Sheets['Lookup rows']).slice(1)
+    expect(ledger.filter(r=>r[5]==='Counted').map(r=>r[0])).toEqual([2,3,...(trim?[4]:[]),...(strip?[]:[5])])
+    for (const name of book.SheetNames) expect(rowsOf(book.Sheets[name]).flat().join(' ')).not.toMatch(/amount|total|added|skipped|1\/0/i)
+  }
+})
+
+test('changing calculation requires a fresh history and invalidates prior downloads', async () => {
+  const s = new Session()
+  let revision = 0
+  const send = async (action:Action) => (await s.handle({action,revision:++revision,state:s.state})).data
+  await send({kind:'goal',goal:'totals'})
+  for (const side of ['L','R'] as const) await send({kind:'open',side,format:'csv',source:{name:'f.csv'},
+    bytes:new TextEncoder().encode('ID,value\n'+(side==='L'?'A ':'A')+',N/A').buffer})
+  await send({kind:'rank'})
+  await send({kind:'profile',column:1})
+  await send({kind:'confirm',columns:[0,0],amount:1})
+  const p = (await send({kind:'simulate',policy:{...defaults,enabled:['J02']}}) as Page).group!
+  expect(p.shown.withheld).toBe(1)
+  await send({kind:'apply',preview:p.preview!,acknowledgeLoss:false})
+  await send({kind:'rank'})
+  const next = {kind:'confirm',columns:[0,0],countOnly:true} as const
+  expect(await send(next)).toHaveProperty('failure')
+  expect(await send({...next,restart:true,amount:1})).toHaveProperty('failure')
+  expect(await send({...next,restart:true})).toMatchObject({group:{canUndo:false,current:{shared:0}}})
+  expect(await send({kind:'export',book:'totals'})).toHaveProperty('failure')
+  expect(await send({kind:'export',book:'counts'})).toBeInstanceOf(Uint8Array)
 })
