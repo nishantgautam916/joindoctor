@@ -72,7 +72,7 @@ function risks(run: Run, impact: Impact) {
   return { newExclusions, newRepeats, collisions }
 }
 
-export function report(run: Run, text: Presentation, canUndo: boolean, goal: Goal, draft?: Impact, preview?: number, selection?: Selection): Report {
+export function report(run: Run, text: Presentation, canUndo: boolean, goal: Exclude<Goal,'totals'>, draft?: Impact, preview?: number, selection?: Selection): Report {
   const summaries: Summary[] = []
   const read = reader(run, text)
   visitFindings(run, ({ finding: f, proposal, totals }, impact) => {

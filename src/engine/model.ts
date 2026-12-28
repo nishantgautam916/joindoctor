@@ -43,6 +43,7 @@ export type Impact = {
 }
 export type Score = {
   columns: Columns, singletons: readonly [number, number], shared: number, unique: number, hits: readonly [number, number], repeated: number,
+  repeatedRows?: number[], sizes?: number[][],
   probe?: Rule, samples: readonly Pair[], tiedCount: number
 }
 export type Ranking = { candidates?: readonly Score[], exact: readonly Score[], tentative: readonly Score[] }

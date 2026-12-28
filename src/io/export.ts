@@ -12,7 +12,7 @@ import { writeSheets, type Field, type Grid, type Sheet } from './output'
 const why = ['Why it was not merged', 'What to do next', 'Affected file']
 const reference = (text: Presentation, i: Slot) => text.files[i] + ' ' + text.units[i]
 const width = (fields: string[]) => fields.map(() => 32)
-const keyText = (key?: Key) => key ? key[0] + ' ' + JSON.stringify(key[1]) : ''
+export const keyText = (key?: Key) => key ? key[0] + ' ' + JSON.stringify(key[1]) : ''
 
 function summary(run: Run, sources: Sources, text: Presentation, output: Projection, download: Download,
   tabs: string[], options?: Selection): Sheet {
@@ -85,7 +85,7 @@ function summary(run: Run, sources: Sources, text: Presentation, output: Project
   return { name: 'Summary', widths: [48, 60, 48, 22], cover: { headings, sections }, length: grid.length, row: i => grid[i] }
 }
 
-function table(name: string, headers: string[], widths: number[], count: number, make: (i: number) => Field[]): Sheet {
+export function table(name: string, headers: string[], widths: number[], count: number, make: (i: number) => Field[]): Sheet {
   requireValid(headers.length === widths.length)
   return { name, widths, length: count + 1, row: i => i === 0 ? headers : make(i - 1) }
 }
@@ -192,7 +192,7 @@ function findings(run: Run, text: Presentation, notes: Map<RowId, string>) {
   [40, 36, 60, 54, 18, 18, 20, 20, 16, 60, 18, 18, 40, 40, 16], grid.length, i => grid[i])
 }
 
-export function sample(run: Run, text: Presentation, goal: Goal, options?: Selection): Sample {
+export function sample(run: Run, text: Presentation, goal: Exclude<Goal,'totals'>, options?: Selection): Sample {
   const output = projectMerge(run, goal === 'lookup' ? 'allMain' : goal === 'audit' ? 'matched' : goal)
   const sheet = goal === 'lookup' ? lookupSheet(output,text,options!) : goal === 'audit' ? exceptions(output, text) : paired(output, text, { book: 'merged', format: goal })
   return { lookup: options && { ...options, ...lookupCounts(output,options) }, title: goal === 'audit' ? 'Rows without a partner' : sheet.name, count: sheet.length - 1,

@@ -186,7 +186,7 @@ function verifyPart(name: string, data: Uint8Array, checks: BookChecks): void {
 
 // Bound actual expansion, not just central-directory claims. Reject ZIP64,
 // encrypted, spanned and ambiguous packages before handing them to SheetJS.
-export async function checkArchive(bytes: ArrayBuffer): Promise<void> {
+export async function checkArchive(bytes: ArrayBuffer, inspect?: (name: string, data: Uint8Array) => void): Promise<void> {
   const view = new DataView(bytes)
   const u16 = (i: number) => view.getUint16(i, true)
   const u32 = (i: number) => view.getUint32(i, true)
@@ -231,6 +231,7 @@ export async function checkArchive(bytes: ArrayBuffer): Promise<void> {
       standard = manifest.includes('spreadsheetml.sheet.main+xml')
     }
     verifyPart(name, data, checks)
+    inspect?.(name, data)
     cursor += 46 + len + u16(cursor + 30) + u16(cursor + 32)
   }
   ensure(cursor === end && standard && seen.has('xl/workbook.xml'))

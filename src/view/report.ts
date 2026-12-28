@@ -134,7 +134,7 @@ function finding(s: Summary, index: number, dispatch: Dispatch, draft: boolean, 
   return panel
 }
 
-function editor(data: Report, dispatch: Dispatch): HTMLElement {
+export function editor(data: Pick<Report,'draft'|'approved'>, dispatch: Dispatch): HTMLElement {
   const policy = data.draft ?? data.approved
   const group = el('fieldset', 'editor', el('legend', '', 'Preview fixes'))
   const tokens = el('textarea')

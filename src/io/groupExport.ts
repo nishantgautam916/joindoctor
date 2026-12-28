@@ -1,0 +1,128 @@
+import { assertGroups, type GroupRun, type GroupSnapshot, type RecordResult, type Shared } from '../engine/groups'
+import { requireValid } from '../engine/match'
+import { cellText, type Cell } from '../engine/model'
+import { basename, explain, policyText, presentation, slots, type Presentation, type Sources } from '../labels'
+import { keyText, table } from './export'
+import { writeSheets, type Grid, type Sheet } from './output'
+
+export const repeatedWarning = 'Shared total · do not add these rows together. Use By ID once per shared ID.'
+export const heldWarning = 'Some totals are missing. Check Lookup rows before using these results.'
+export const amountGuide = 'Stored numbers count. For example, 25% stored as 0.25 adds 0.25. Use one unit, up to six decimal places and 15 digits. Blank amounts are skipped. Invalid amounts withhold the whole total.'
+const type = (c:Cell) => c.formula === undefined ? c.kind : 'formula'
+const approved = (r: RecordResult) => r.projection.excluded ? '' : keyText(r.projection.key)
+
+function guidance(s: Shared) {
+  if (s.invalid) return ['Invalid amount in group','Check the amount and export plain numbers']
+  if (s.held) return ['Total outside supported precision','Split or rescale the amounts at source']
+  if (s.blanks) return [s.blanks + ' blank amounts','Check missing amounts in Lookup rows']
+  return ['','']
+}
+
+export function describe(r: RecordResult, t: Presentation) {
+  const lookup = r.row.id[0] === 'R'
+  if (r.exception) return [r.bucket === 'collision' ? 'Blocked by collision' : 'Excluded',...explain(r.exception,t.files)]
+  const s = r.shared
+  if (!s) return [lookup ? 'No matching main row' : 'No matching rows',
+    'No eligible ID in ' + t.files[lookup ? 0 : 1], 'Check the ID columns and filters', t.files[lookup ? 0 : 1]]
+  const [reason,action] = guidance(s)
+  if (lookup) return [r.disposition!, r.amount?.kind === 'invalid' ? r.amount.reason :
+    r.disposition === 'Blank amount' ? 'No amount supplied' : r.disposition === 'Added' ? '' : reason,
+    r.disposition === 'Added' ? '' : action, t.files[1]]
+  return [s.status + (s.group.left.length > 1 ? ' · Shared total · do not add these rows together' : ''),reason,action,t.files[1]]
+}
+
+export function groupSheets(run: GroupRun, t: Presentation, snapshot = run.approved) {
+  const [main,lookup] = snapshot.rows
+  const groupRef = 'Group · ' + t.files[0] + ' ' + t.units[0]
+  const id = (slot: number) => t.files[slot] + ' ' + t.units[slot]
+  const source = (r: RecordResult) => cellText(r.projection.original)
+  const record = (r: RecordResult, slot: number, i: number) => {
+    requireValid(r.row === run.tables[slot].rows[i] && r.row.id === (slot ? 'R:' : 'L:') + r.row.record)
+    return r.row.record
+  }
+  const mainResult = table('Main result',[id(0),'Original ID','Approved ID',groupRef,'Status','Reason','Action',
+    'Main copies in group','Total','Rows matched','Rows added',...t.headings[0]],
+    [22,32,32,22,52,52,52,20,24,18,18,...t.headings[0].map(()=>32)], main.length,i => {
+      const r = main[i], s = r.shared
+      const zero = r.bucket === 'alone' ? 0 : ''
+      const row = [record(r,0,i),source(r),approved(r),s?.ref ?? '',...describe(r,t).slice(0,3),
+        s?.group.left.length ?? '',s?.total ?? zero,s?.group.right.length ?? zero,s?.added ?? zero,...r.row.cells.map(cellText)]
+      requireValid(row[3] === (s?.ref ?? '') && row[8] === (s?.total ?? zero) && row[9] === (s?.group.right.length ?? zero) &&
+        row[10] === (s?.added ?? zero) && r.row.cells.every((c,j) => row[11+j] === cellText(c)))
+      return row
+    })
+  const byId = table('By ID',[groupRef,'Approved ID','Original ID · '+t.files[0],'Original ID · '+t.files[1],
+    'Main copies','Rows matched','Rows added','Blank amounts','Invalid amounts','Held rows','Total','Status','Action'],
+    [22,32,32,32,16,18,18,18,18,16,24,48,56],snapshot.groups.length,i => {
+      const s = snapshot.groups[i], g = s.group
+      const first = main[s.ref-run.tables[0].header-1]
+      const other = lookup[Number(g.right[0].slice(2))-run.tables[1].header-1]
+      requireValid(first?.shared === s && other?.shared === s && first.row.id === g.left[0] && other.row.id === g.right[0])
+      const [reason,action] = guidance(s)
+      return [s.ref,keyText(g.key),source(first),source(other),g.left.length,g.right.length,s.added,s.blanks,s.invalid,s.held,
+        s.total ?? '',s.status + (reason ? ' · '+reason : ''),action]
+    })
+  const ledger = table('Lookup rows',[id(1),'Original ID','Original type','Approved ID',groupRef,'Original amount',
+    'Amount type','Accepted decimal','Disposition','Reason','Action','Affected file'],
+    [22,32,18,32,22,32,18,24,32,52,56,40],lookup.length,i => {
+      const r = lookup[i], c = r.row.cells[run.column], a = r.amount!
+      const original = c.kind === 'number' && c.formula === undefined ? run.tokens.get(r.row.record) ?? cellText(c) : cellText(c)
+      const row = [record(r,1,i),source(r),type(r.projection.original),approved(r),r.shared?.ref ?? '',original,type(c),
+        a.kind === 'number' ? a.decimal : '',...describe(r,t)]
+      requireValid(!r.shared || row[8] === r.disposition && row[4] === r.shared.ref)
+      return row
+    })
+  return [mainResult,byId,ledger]
+}
+
+export function metrics(s: GroupSnapshot) {
+  return { shared:s.groups.length, counts:s.counts, dispositions:s.dispositions,
+    repeated:s.rows[0].filter(r => r.shared && r.repeated).length,
+    withheld:s.groups.filter(g => g.status === 'Total withheld').length,
+    usable:s.groups.filter(g => g.total !== undefined).length }
+}
+
+function cover(run: GroupRun, sources: Sources, t: Presentation): Sheet {
+  const { tables, approved } = run
+  const c = metrics(approved)
+  const grid: Grid = [['JoinDoctor · Add up values per ID',sources.every(x => x.sample) ? 'Sample data' : 'Private data'],
+    ['Shared IDs',c.shared],['Repeated main rows',c.repeated],['Use By ID',repeatedWarning],
+    ['Withheld groups',c.withheld],['Blank amounts',c.dispositions['Blank amount']]]
+  if (c.withheld) grid.push(['Check totals',heldWarning])
+  grid.push(['Every source row accounted for'])
+  const headings = new Set<number>(), sections = new Set<number>()
+  const heading = (...row: string[]) => headings.add(grid.push(row))
+  heading('Sheet','What it contains')
+  grid.push(['Summary','Sources, approved policies and all original headings including omitted fields.'],
+    ['Main result','One row per main record. Group refers to the first main source record on By ID.'],
+    ['By ID','Each shared ID once, including withheld groups. Sum this column only after checking withheld totals.'],
+    ['Lookup rows','Every lookup row once. Filter Disposition to inspect each contribution.'],
+    ['Zeros and blanks','No matching rows means zero. Excluded and blocked IDs have blank results. A shared group can have no usable amounts.'],
+    ['Amount column',t.headings[1][run.column]],['Sum and count',amountGuide],
+    ['References','CSV logical records or Excel worksheet rows including headers and preamble.'],
+    ['Original fields','Literal text, including formulas and numbers. Dates may appear as stored numbers.'],
+    ['Privacy','This workbook contains file names and original data. Save it somewhere private.'])
+  heading('Measure',...t.full)
+  grid.push(['Original basename',...sources.map(s=>basename(s.name))],['File label',...t.files],
+    ['Sheet or delimiter',...tables.map(t=>t.sheet ?? 'CSV '+JSON.stringify(t.delimiter ?? ','))],
+    ['Header record or row',...tables.map(t=>t.header)],['Matching column',...t.selected],
+    ['Input rows',...tables.map(t=>t.rows.length)])
+  for (const [name,s] of [['Baseline',run.baseline],['Approved',approved]] as const) {
+    sections.add(grid.push([name+' result']))
+    grid.push([name+' policy',policyText(s.policy)],[name+' shared IDs',s.groups.length])
+    for (const key of ['excluded','collision','alone','shared'] as const) grid.push([key,...s.counts.map(c=>c[key])])
+    grid.push(['Accounted rows',...s.counts.map(c=>c.shared+c.alone+c.excluded+c.collision)])
+    for (const [label,n] of Object.entries(s.dispositions)) grid.push([label,'',n])
+  }
+  heading('File','Position','Original heading','Field role')
+  for (const slot of slots) tables[slot].names.forEach((name,j) => grid.push([t.files[slot],j+1,name,
+    run.columns[slot] === j ? 'Matching ID' : !slot ? 'Main field' : run.column === j ? 'Amount' : 'Omitted']))
+  return {name:'Summary',widths:[48,60,48,26],length:grid.length,cover:{headings,sections},row:i=>grid[i]}
+}
+
+export function groupWorkbook(run: GroupRun, sources: Sources) {
+  assertGroups(run,run.baseline)
+  assertGroups(run,run.approved)
+  const t = presentation(sources,run.tables,run.columns)
+  return writeSheets([cover(run,sources,t),...groupSheets(run,t)])
+}

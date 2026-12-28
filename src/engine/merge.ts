@@ -12,7 +12,7 @@ export type MergeRow = { main?: Entry, lookup?: Entry }
 export type Projection = { merged: MergeRow[], exceptions: Entry[], ledgers: [Entry[], Entry[]] }
 
 // Exact adapter over the engine's first recorded exclusion. Unknown states fail closed.
-const exclusions = new Map<string, Reason>([
+export const exclusions = new Map<string, Reason>([
   ['Formula · supply a values-only text ID', 'formula'],
   ['error · supply a values-only text ID', 'error'],
   ['date · supply a values-only text ID', 'date'],

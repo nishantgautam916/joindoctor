@@ -1,5 +1,6 @@
 import LocalWorker from './worker?worker&inline'
 import './style.css'
+import { groupView, showGroupPage } from './view/groups'
 import { goals, type Goal } from './goals'
 import { goalView, decide } from './view/goals'
 import { downloadView } from './view/download'
@@ -115,7 +116,7 @@ async function choose(side: Side, file: File) {
   }
 }
 
-export function download(bytes: Uint8Array, book: 'merged' | 'audit' | 'lookup'): void {
+export function download(bytes: Uint8Array, book: 'merged' | 'audit' | 'lookup' | 'totals'): void {
   const type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   const url = URL.createObjectURL(new Blob([bytes.slice()], { type }))
   downloads.add(url)
@@ -136,7 +137,7 @@ function loadSample(side: Side) {
 
 function navigate(action: Action) {
   const proceed = () => dispatch(action)
-  if (page.report?.draft || byId('tokens')?.dataset.dirty) {
+  if (page.group?.draft || page.report?.draft || byId('tokens')?.dataset.dirty) {
     decide('Discard the proposed changes before leaving?', 'Discard draft', 'Keep editing', () => {
       afterDiscard = proceed
       dispatch({kind:'discard'})
@@ -154,7 +155,11 @@ function chooseGoal() {
   }
   const choose = (goal: Goal) => {
     keep()
-    navigate({kind:'goal', goal})
+    const crossing = (page.goal === 'totals') !== (goal === 'totals')
+    if (crossing && (page.group || page.report || page.active)) {
+      decide('This clears approved changes and Undo. Your files stay open.', 'Start new comparison', 'Go back',
+        () => navigate({kind:'goal',goal,restart:true}))
+    } else navigate({kind:'goal', goal})
   }
   context.replaceChildren()
   alert.replaceChildren()
@@ -174,16 +179,16 @@ function steps(index: number) {
 function render(next: Page, downloading = false) {
   const previousView = page.view
   page = next
-  const { view, previews, report } = page
+  const { view, previews, report, group } = page
   if (!page.goal) return chooseGoal()
-  steps(downloading ? 3 : report ? 2 : 1)
+  steps(downloading ? 3 : report || group ? 2 : 1)
   const change = button('Change goal', chooseGoal, 'plain')
   change.id = 'change-goal'
   context.replaceChildren(el('strong','',goals[page.goal].title), change)
   if (files.L?.sample && files.R?.sample) context.append(el('strong', 'sample-tag', 'Sample data'))
   if (view !== 'input') {
     sides.forEach((side, i) => {
-      const p = previews[side]!, key = report?.columns[i]
+      const p = previews[side]!, key = (report ?? group)?.columns[i]
       context.append(el('span', '', fileName(side, files[side]) +
         (p.selection.sheet ? ' · Sheet ' + display(p.selection.sheet) : '') + ' · Column names in ' +
         (p.selection.sheet ? 'row ' : 'record ') + p.selection.header +
@@ -192,19 +197,22 @@ function render(next: Page, downloading = false) {
     const edit = button('Edit tables', () => navigate({ kind: 'input' }), 'plain')
     edit.id = 'edit-tables'
     context.append(edit)
-    if (report) context.append(button('Change matching columns', () => navigate({ kind: 'rank' }), 'plain'))
+    if (group) context.append(button('Change amount column', () => navigate({ kind: 'rank' }), 'plain'))
+    if (report || group) context.append(button('Change matching columns', () => navigate({ kind: 'rank' }), 'plain'))
     if (report && page.goal === 'lookup') context.append(button('Change columns to bring over', () => navigate({kind:'rank'}), 'plain'))
     if (report) context.append(el('small', '', 'Changing tables or matching columns clears your approvals.'))
   }
   const content = view === 'input' ? inputView(page, files, dispatch, choose, () => loadSample('L'))
     : view === 'keys' ? keyView(page, files, dispatch)
+      : group ? groupView(group,dispatch,downloading,()=>render(page,!downloading))
       : downloading ? downloadView(report!, dispatch, () => render(page))
         : reportView(report!, dispatch, () => render(page, true))
   root.replaceChildren(content)
   const restore = focusId && document.getElementById(focusId)
-  if (previousView === view && restore && rules.includes(focusId as Rule) && report?.draft) restore.focus()
+  if (previousView === view && restore && rules.includes(focusId as Rule) && (report ?? group)?.draft) restore.focus()
   else root.querySelector('h1')?.focus()
   if (page.error) error(page.error, page.error.side)
+  else if (group) status.textContent = group.shown.shared + ' shared IDs. ' + group.shown.withheld + ' totals withheld.'
   else if (report) status.textContent = report.changes ? report.changes.recovered[0] + ' recoverable pairs. ' +
     report.changes.atRisk[0] + ' pairs at risk.' : (report.current.exact[0] + report.current.cleaned[0]) + ' confirmed pairs.'
   else status.textContent = view === 'keys' ? page.choices!.length + ' suggestions.' :
@@ -221,7 +229,7 @@ function receive({ data, state: nextState }: Reply) {
     try {
       if (action?.kind !== 'export') throw new Error()
       download(data, action.book)
-      status.textContent = ({audit:'Audit report',merged:'Merged workbook',lookup:'Lookup workbook'})[action.book] + ' prepared for download.'
+      status.textContent = ({audit:'Audit report',merged:'Merged workbook',lookup:'Lookup workbook',totals:'Totals workbook'})[action.book] + ' prepared for download.'
       opener?.focus()
     }
     catch { error({ code: 'output' }) }
@@ -233,6 +241,14 @@ function receive({ data, state: nextState }: Reply) {
       for (const b of root.querySelectorAll<HTMLButtonElement>('#continue,#apply,#undo')) b.disabled = true
     }
     error(data.failure)
+  } else if ('profile' in data) {
+    const p = data.profile
+    status.textContent = byId('profile').textContent = p.number+' numeric · '+p.blank+' blank · '+p.invalid+
+      ' invalid. Stored 0.25 displayed as 25% contributes 0.25. Use up to six decimal places and 15 digits.'
+    opener?.focus()
+  } else if ('groupFilter' in data) {
+    showGroupPage(byId('rows'),data,dispatch,opener)
+    status.textContent = data.count + ' rows in this view.'
   } else if ('filter' in data) {
     showSlice(byId('rows'), data, page.report!, dispatch, opener)
     status.textContent = data.count + ' rows in this view.'

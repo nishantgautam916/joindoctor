@@ -1,7 +1,13 @@
 import type { MergeFormat } from './engine/merge'
 
-export type Goal = 'audit' | 'lookup' | MergeFormat
+export type Goal = 'audit' | 'totals' | 'lookup' | MergeFormat
 export const goals = {
+  totals: {
+    title: 'Add up values per ID', hint: 'SUMIFS · one ID',
+    use: 'Total payments for each invoice and see how many rows went into each total.',
+    role: 'Choose the file to keep, then the file with one row per transaction.',
+    review: 'Review totals by ID'
+  },
   lookup: {
     title: 'Bring over columns', hint: 'VLOOKUP / XLOOKUP · optional if_not_found',
     use: 'Add just the fields you need, such as price and region, to each main row.',

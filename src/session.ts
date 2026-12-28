@@ -2,11 +2,15 @@ import { goals, type Goal } from './goals'
 import { basename, presentation, type SourceInfo, type Sources } from './labels'
 import { AccountingError, assertAccounted, baseline, evaluate, requireValid } from './engine/match'
 import type { Impact, Policy, Ranking, Side, Tables } from './engine/model'
-import { rules } from './engine/model'
+import { assertGroups, calculateGroups, compareGroups, type GroupImpact, type GroupRun } from './engine/groups'
+import { groupPage, groupReport } from './groupDetails'
+import { amountColumn } from './io/amounts'
+import { groupWorkbook } from './io/groupExport'
+import { rules, defaults } from './engine/model'
 import { assertImpact } from './engine/simulate'
 import { changes, propose } from './engine/report'
 import type { Run } from './engine/report'
-import { suggest } from './engine/suggest'
+import { suggest, suggestGroups } from './engine/suggest'
 import { page, report } from './details'
 import { selection, type Selection } from './engine/lookup'
 import { workbook, lookupWorkbook } from './io/export'
@@ -30,12 +34,16 @@ export class Session {
   private failedCheck = false
   private ranking?: Ranking
   private run?: Run
+  private grouped?: GroupRun
+  private impact?: GroupImpact
+  private amount?: Awaited<ReturnType<typeof amountColumn>>
   private draft?: Impact
   private preview?: number
   private history: Policy[] = []
   private last?: Report
 
   private clear() {
+    this.grouped = this.impact = this.amount = undefined
     this.selection = undefined
     this.selecting = this.dirty = false
     this.run = this.draft = this.preview = this.last = undefined
@@ -60,7 +68,7 @@ export class Session {
 
   private choices(): Choice[] {
     const tables = this.tables()
-    this.ranking = suggest(tables)
+    this.ranking = this.goal === 'totals' ? suggestGroups(tables) : suggest(tables)
     const inputs = tables.map(t => new Map(t.rows.map(r => [r.id, r])))
     return [...this.ranking.exact, ...this.ranking.tentative].map(score => ({
       score, examples: score.samples.map(([l, r]) => [inputs[0].get(l)!, inputs[1].get(r)!])
@@ -72,6 +80,12 @@ export class Session {
   }
 
   private show(): Page {
+    if (this.grouped) {
+      const run = this.grouped
+      const group = groupReport(run,presentation(this.names(),run.tables,run.columns),!!this.history.length,this.impact,this.preview)
+      return {view:this.impact ? 'preview' : 'report',previews:this.previews(),group}
+    }
+    requireValid(this.goal !== 'totals')
     this.last = report(this.run!, presentation(this.names(), this.run!.tables, this.run!.columns), !!this.history.length, this.goal!, this.draft, this.preview, this.selection)
     return { view: this.draft ? 'preview' : 'report', previews: this.previews(), report: this.last }
   }
@@ -90,15 +104,26 @@ export class Session {
 
   private async execute(action: Action): Promise<Reply['data']> {
     const stale = () => new InputError({ code: 'stale' })
-    if ((this.preview || this.dirty) && !['simulate','apply','discard','page','dirty'].includes(action.kind)) throw stale()
-    if (this.dirty && (action.kind === 'apply' || action.kind === 'page')) throw stale()
+    if ((this.preview || this.dirty) && !['simulate','apply','discard','page','groupPage','dirty'].includes(action.kind)) throw stale()
+    if (this.dirty && (action.kind === 'apply' || action.kind === 'groupPage' || action.kind === 'page')) throw stale()
     if (action.kind === 'goal') {
-      if (!Object.hasOwn(goals, action.goal)) throw stale()
+      if (typeof action.goal !== 'string' || !Object.hasOwn(goals, action.goal)) throw stale()
+      const previous = this.run?.columns ?? this.grouped?.columns
+      const crossing = (this.goal === 'totals') !== (action.goal === 'totals')
+      if (crossing && previous && action.restart !== true) throw stale()
       this.goal = action.goal
+      if (crossing) {
+        this.clear()
+        if (this.ranking) {
+          this.selecting = true
+          return {view:'keys',previews:this.previews(),previous,choices:this.choices()}
+        }
+      }
+      if (this.grouped) { this.selecting = false; return this.show() }
       if (this.goal !== 'lookup') this.selection = undefined
       if (this.ranking && this.goal === 'lookup') {
         this.selecting = true
-        return { view:'keys', previews:this.previews(), previous:this.run?.columns, choices:this.choices(), selection:this.selection }
+        return { view:'keys', previews:this.previews(), previous:this.run?.columns, active:!!this.run, choices:this.choices(), selection:this.selection }
       }
       if (this.run) {
         this.selecting = false
@@ -124,12 +149,35 @@ export class Session {
     if (action.kind === 'rank') {
       if (!this.sources.L?.input || !this.sources.R?.input) throw stale()
       this.selecting = true
-      return { view: 'keys', previews: this.previews(), previous: this.run?.columns, selection: this.selection, choices: this.choices() }
+      return { view: 'keys', previews: this.previews(), previous: this.run?.columns ?? this.grouped?.columns, active:!!(this.run || this.grouped), previousAmount:this.grouped?.column, selection: this.selection, choices: this.choices() }
+    }
+    if (action.kind === 'profile') {
+      const c = action.column
+      if (!this.selecting || this.goal !== 'totals' || !Number.isInteger(c) || c<0 || c>=this.tables()[1].names.length) throw stale()
+      this.amount = undefined
+      this.amount = await amountColumn(this.tables()[1],this.sources.R!.bytes,c)
+      return {profile:this.amount.profile}
     }
     if (action.kind === 'confirm') {
       const tables = this.tables(), columns = action.columns
       requireValid(this.ranking && Array.isArray(columns) && columns.length === 2 && columns.every((c, i) => Number.isInteger(c) && c >= 0 && c < tables[i].names.length))
       if (!this.selecting) throw stale()
+      if (this.goal === 'totals') {
+        const column = action.amount, checked = this.amount
+        if (action.selection !== undefined || !checked || column !== checked.column || column === columns[1]) throw stale()
+        if (this.grouped && this.grouped.column === column && columns.every((c,i) => c === this.grouped!.columns[i])) {
+          this.selecting = false
+          return this.show()
+        }
+        if (this.grouped && action.restart !== true) throw stale()
+        this.clear()
+        this.amount = checked
+        const input = {tables,columns,column,tokens:checked.tokens}
+        const b = calculateGroups(input,defaults)
+        this.grouped = {...input,baseline:b,approved:b}
+        return this.show()
+      }
+      if (action.amount !== undefined) throw stale()
       const chosen = selection(action.selection,tables[1].names.length)
       if (this.goal === 'lookup' ? !chosen : action.selection !== undefined) throw stale()
       if (this.run && columns.every((c,i) => c === this.run!.columns[i])) {
@@ -145,11 +193,46 @@ export class Session {
       return this.show()
     }
     const run = this.run
-    if (this.selecting || !run) throw stale()
+    const group = this.grouped
+    if (this.selecting || !(run || group)) throw stale()
     if (action.kind === 'dirty') {
       this.dirty = true
       return { dirty: true }
     }
+    if (action.kind === 'simulate') {
+      if (!Array.isArray(action.policy?.enabled) || action.policy.enabled.some(r => !rules.includes(r)) ||
+        new Set(action.policy.enabled).size !== action.policy.enabled.length ||
+        !Array.isArray(action.policy.placeholders) || action.policy.placeholders.some(v => typeof v !== 'string' || /[\r\n]/.test(v))) throw stale()
+      this.dirty = false
+      this.preview = this.revision
+      const policy = { enabled:rules.filter(r => action.policy.enabled.includes(r)), placeholders:[...action.policy.placeholders] }
+      if (group) this.impact = compareGroups(group.approved,calculateGroups(group,policy))
+      else this.draft = propose(run!,policy)
+      return this.show()
+    }
+    if (group) {
+      if (action.kind === 'groupPage') {
+        return groupPage(group,presentation(this.names(),group.tables,group.columns),this.impact,action.filter,action.offset)
+      }
+      if (action.kind === 'export' && action.book === 'totals' && !this.preview) return groupWorkbook(group,this.names())
+      if (action.kind === 'apply') {
+        if (!this.impact || action.preview !== this.preview) throw stale()
+        const next = this.impact.proposed
+        assertGroups(group,group.approved)
+        assertGroups(group,next)
+        const check = compareGroups(group.approved,next)
+        if (check.switches.size) throw new InputError({code:'switch'})
+        if (check.lost && action.acknowledgeLoss !== true) throw new InputError({code:'loss'})
+        this.history.push(group.approved.policy)
+        group.approved = next
+      } else if (action.kind === 'undo' && this.history.length && !this.preview) {
+        group.approved = calculateGroups(group,this.history.pop()!)
+      } else if (action.kind !== 'discard') throw stale()
+      this.dirty = false
+      this.impact = this.preview = undefined
+      return this.show()
+    }
+    if (!run) throw stale()
     if (action.kind === 'page') {
       const { filter, offset } = action
       if (!Number.isInteger(offset) || offset < 0 || offset % 50 ||
@@ -169,19 +252,10 @@ export class Session {
       if (action.book !== 'audit' && (action.book !== 'merged' || this.goal === 'audit' || action.format !== this.goal)) {
         throw new InputError({ code: 'output' })
       }
-      return workbook(run, this.names(), action)
+      if (action.book === 'audit' || action.book === 'merged') return workbook(run, this.names(), action)
+      throw stale()
     }
-    if (action.kind === 'simulate') {
-      if (!Array.isArray(action.policy?.enabled) || action.policy.enabled.some(r => !rules.includes(r)) ||
-        new Set(action.policy.enabled).size !== action.policy.enabled.length ||
-        !Array.isArray(action.policy.placeholders) || action.policy.placeholders.some(v => typeof v !== 'string' || /[\r\n]/.test(v))) throw stale()
-      this.dirty = false
-      this.draft = undefined
-      this.preview = this.revision
-      const enabled = rules.filter(r => action.policy.enabled.includes(r))
-      this.draft = propose(run, { enabled, placeholders: action.policy.placeholders })
-      return this.show()
-    }
+    if (action.kind === 'groupPage') throw stale()
     if (action.kind === 'apply') this.promote(action.preview, action.acknowledgeLoss === true)
     else if (action.kind === 'undo') {
       requireValid(!this.draft && !this.preview && this.history.length)
@@ -203,7 +277,7 @@ export class Session {
     try {
       const data = await this.execute(action)
       if ('view' in data) data.goal = this.goal
-      if ('view' in data || 'dirty' in data) this.version = revision
+      if ('view' in data || 'dirty' in data || 'profile' in data) this.version = revision
       return reply(data)
     } catch (error) {
       if (error instanceof AccountingError) this.failedCheck = true

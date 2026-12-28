@@ -144,8 +144,20 @@ export function keyView(page: Page, files: Files, dispatch: Dispatch): HTMLEleme
   const names = sides.map(s => page.previews[s]!.columns.map(column))
   const selects = names.map((values, i) => select('ID column in ' + labels[i], values, page.previous?.[i] ?? -1))
   const fields = selects.map(s => s.querySelector('select')!)
+  const grouped = page.goal === 'totals'
   const list = el('fieldset', 'choices', el('legend', '', 'Why this choice?'),
-    el('p', 'muted', 'We look first for shared IDs that occur exactly once in each file. If two choices have the same number of these IDs, we compare overlap, then repeated rows.'))
+    el('p', 'muted', grouped ? 'Most shared IDs first, then coverage in both files, then main coverage. Repeated transactions count separately. Check broad categories such as Region.' : 'We look first for shared IDs that occur exactly once in each file. If two choices have the same number of these IDs, we compare overlap, then repeated rows.'))
+  const amountLabel = select('Amount column in ' + labels[1],names[1],-1)
+  const amount = amountLabel.querySelector('select')!
+  amount.id = 'amount'
+  amount.onchange = () => {
+    validate()
+    dispatch({kind:'profile',column:amount.selectedIndex},amount)
+  }
+  const profile = el('p','muted','Choose a different column from the lookup ID. Stored 0.25 displayed as 25% contributes 0.25.')
+  profile.id = 'profile'
+  const calculation = el('fieldset','stack',el('legend','','Sum and count'),amountLabel,profile,
+    el('p','','Are these amounts in the same unit or currency? Separate mixed units first. Repeated transactions count separately.'))
   const bring = page.goal === 'lookup'
   const options = el('fieldset','stack',el('legend','','Columns to bring over from ' + labels[1]))
   const missing = el('textarea')
@@ -166,14 +178,14 @@ export function keyView(page: Page, files: Files, dispatch: Dispatch): HTMLEleme
   const selected = () => bring ? selection({fields:checks.flatMap((f,i) => f.checked ? [i] : []),missing:missing.value},checks.length) : undefined
   function validate() {
     const chosen = selected()
-    confirm.disabled = fields.some(f => f.selectedIndex < 0) || (bring && !chosen)
+    confirm.disabled = fields.some(f => f.selectedIndex < 0) || (bring && !chosen) || (grouped && (amount.selectedIndex < 0 || amount.selectedIndex === fields[1].selectedIndex))
     order.textContent = chosen ? 'After all main columns · ' + chosen.fields.map(i => names[1][i]).join(' · ') :
       'Choose at least one column and keep missing text to one line of up to 32,767 characters after Excel escaping.'
   }
   const confirm = button('Confirm matching columns', () => {
     const columns = [fields[0].selectedIndex, fields[1].selectedIndex] as const
-    const commit = () => dispatch({kind:'confirm', columns, selection:selected(), restart: true})
-    if (page.previous?.some((c,i) => c !== columns[i])) decide('This clears approved changes and Undo. Your files stay open.', 'Start new comparison', 'Go back', commit)
+    const commit = () => dispatch({kind:'confirm', columns, selection:selected(), amount:grouped ? amount.selectedIndex : undefined, restart: true})
+    if (page.active && (page.previous?.some((c,i) => c !== columns[i]) || grouped && page.previousAmount !== amount.selectedIndex)) decide('This clears approved changes and Undo. Your files stay open.', 'Start new comparison', 'Go back', commit)
     else commit()
   }, 'primary')
   validate()
@@ -195,17 +207,17 @@ export function keyView(page: Page, files: Files, dispatch: Dispatch): HTMLEleme
     radio.id = 'suggestion-' + index
     const title = slots.map(i => labels[i] + ' · ' + names[i][s.columns[i]]).join(' ↔ ')
     const card = el('div', 'candidate', el('label', '', radio, el('strong', '', title)))
-    if (!index && choices[1] && s.tiedCount === 1) {
+    if (!grouped && !index && choices[1] && s.tiedCount === 1) {
       const next = choices[1].score
       card.append(el('p', 'lead', s.unique > next.unique ? 'This choice has more one-to-one pairs.'
         : minimum(s) > minimum(next) ? 'This choice has higher overlap in the file with lower coverage.'
         : 'This choice has fewer rows with repeated IDs.'))
     }
-    card.append(el('p', '', s.unique + ' of ' + s.shared + ' shared IDs occur once in each file.'))
+    card.append(el('p', '', grouped ? s.shared + ' shared eligible IDs.' : s.unique + ' of ' + s.shared + ' shared IDs occur once in each file.'))
     for (const i of slots) card.append(el('p', 'muted', el('strong', '', labels[i] + ' · ' + names[i][s.columns[i]]),
       el('br'), s.hits[i] + ' of ' + counts[i] + ' rows share an ID with ' + labels[1-i] +
-      ' (' + (100 * s.hits[i] / counts[i]).toFixed(1) + '%). ' + s.singletons[i] + ' of ' + counts[i] +
-      ' rows have an eligible ID that occurs once in this file.'))
+      ' (' + (100 * s.hits[i] / counts[i]).toFixed(1) + '%). ' + (grouped ? s.repeatedRows![i] + ' rows with repeated IDs.' : s.singletons[i] + ' of ' + counts[i] +
+      ' rows have an eligible ID that occurs once in this file.')))
     card.append(el('p', 'muted', s.repeated + ' rows across both files have repeated eligible IDs. Hits include repeats.'))
     if (examples.length >= 2 && examples.every(pair => pair.every((row, i) =>
       raw(row.cells[s.columns[i]]) === String(row.record - page.previews[sides[i]]!.selection.header)))) {
@@ -217,14 +229,14 @@ export function keyView(page: Page, files: Files, dispatch: Dispatch): HTMLEleme
     if (s.probe) card.append(el('p', 'warning', 'Possible after ' + ruleName(s.probe) + '. Confirming starts with exact values.'))
     if (s.tiedCount > 1) card.append(el('p', 'warning', 'These choices have equal evidence. ' +
       s.tiedCount + ' choices tied, including any outside the top three.'))
-    if (examples.length) card.append(el('details', '', el('summary', '', 'Check example pairs'),
-      table('Known record check', slots.flatMap(i => [labels[i] + ' ' + units[i], labels[i] + ' fields']),
-        examples.map(pair => pair.flatMap(r => [String(r.record), r.cells.map(raw).join(' · ')])))))
+    if (examples.length) card.append(el('details', '', el('summary', '', grouped ? 'Check example groups' : 'Check example pairs'),
+      table(grouped ? 'Sample records and group sizes' : 'Known record check', slots.flatMap(i => [labels[i] + ' ' + units[i], labels[i] + ' fields']),
+        examples.map((pair,j) => pair.flatMap((r,i) => [String(r.record) + (grouped ? ' · ' + s.sizes![j][i] + ' rows' : ''), r.cells.map(raw).join(' · ')])))))
     list.append(card)
   }
-  if (!choices.length) list.append(el('p', 'warning', 'No shared ID evidence. Choose both columns manually.'))
-  else if (!choices[0].score.unique) list.append(el('p', 'warning', 'Shared IDs repeat. No one-to-one pairs were found.'))
-  return el('div', '', heading('Confirm matching columns', 'Which columns identify the same record in both files? Check a known record against another field. Even perfect overlap can be misleading.'),
-    el('div', 'key-grid', list, el('div', 'panel stack', el('h2', '', 'Choose columns manually'), ...selects, bring && options, compareHeaders(page, labels),
-      el('p', 'muted', goals[page.goal!].role + ' A missing partner leaves a blank. Repeats, collisions and excluded IDs are held for review.'), confirm)))
+  if (!choices.length) list.append(el('p', 'warning', grouped ? 'No shared IDs yet. Choose both columns to review possible fixes.' : 'No shared ID evidence. Choose both columns manually.'))
+  else if (!grouped && !choices[0].score.unique) list.append(el('p', 'warning', 'Shared IDs repeat. No one-to-one pairs were found.'))
+  return el('div', '', heading('Confirm matching columns', 'Which columns identify the same ' + (grouped ? 'group' : 'record') + ' in both files? Check a known record against another field. Even perfect overlap can be misleading.'),
+    el('div', 'key-grid', list, el('div', 'panel stack', el('h2', '', 'Choose columns manually'), ...selects, bring && options, grouped && calculation, compareHeaders(page, labels),
+      el('p', 'muted', grouped ? 'Repeated IDs are allowed. Different IDs that collapse during cleanup are blocked.' : goals[page.goal!].role + ' A missing partner leaves a blank. Repeats, collisions and excluded IDs are held for review.'), confirm)))
 }

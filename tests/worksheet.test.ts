@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx'
 import { expect, test, vi } from 'vitest'
+import { amountColumn } from '../src/io/amounts'
 import { baseline } from '../src/engine/match'
 import { suggest } from '../src/engine/suggest'
 import { workbook, measure, ledgers } from './fixtures/workbooks'
@@ -145,4 +146,13 @@ test('reject inconsistent ZIP data descriptors without logging file-derived size
     expect(result).toMatchObject({ ok: false, error: { code: 'archive' } })
     expect((await openTable(withDescriptor(false), 'xlsx', 'L')).ok).toBe(true)
   } finally { log.mockRestore() }
+})
+
+test('numeric evidence follows the relocated relationship and rejects a fraction rounded during parsing', async () => {
+  const bytes = relocateSheet(worksheet('<c r="A2"><v>2.5E-1</v></c>', '<c r="A3"><v>0.100000000000000001</v></c>'))
+  const input = await openTable(bytes,'xlsx','R')
+  if (!input.ok) throw new Error('fixture')
+  const result = await amountColumn(input.data.table,bytes,0)
+  expect([...result.tokens]).toEqual([[2,'2.5E-1'],[3,'0.100000000000000001']])
+  expect(result.profile).toEqual({number:1,invalid:1,blank:0})
 })
