@@ -5,9 +5,9 @@ import process from 'node:process'
 import console from 'node:console'
 import { performance } from 'node:perf_hooks'
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, execFileSync } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtemp, readFile, readdir, rm, unlink } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm, unlink, rename } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
@@ -148,7 +148,9 @@ async function exercise(send) {
     await ready('#J02')
   }
   const rows = sheet => XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' }).slice(1)
-  const download = async (kind, count) => {
+  const sampleTabs = ['Main · erp-export.csv', 'Lookup · app-export.csv']
+  const sampleFiles = ['erp-export.csv (main file)', 'app-export.csv (lookup file)']
+  const download = async (kind, count, tabs = sampleTabs, excelCopy) => {
     const selector = '#' + kind, before = completed
     await press(selector)
     await ready(selector)
@@ -159,23 +161,66 @@ async function exercise(send) {
     await waitFor(() => completed === before + 1, 'Chrome to finish writing the workbook')
     const bytes = await readFile(path)
     const book = XLSX.read(bytes, { type: 'buffer' })
-    await unlink(path)
+    if (excelCopy && process.env.JOINDOCTOR_EXCEL === '1') await rename(path, join(profile, excelCopy + '.xlsx'))
+    else await unlink(path)
     assert.deepEqual(book.SheetNames, kind === 'merged' ? ['Summary', 'Merged', 'Not merged'] :
-      ['Summary', 'Matched', 'Main · erp-export.csv', 'Lookup · app-export.csv', 'Findings'])
+      ['Summary', 'Matched', ...tabs, 'Findings'])
     assert.equal(rows(book.Sheets.Summary).find(r => r[0] === 'Approved pairs')[1], count)
-    assert.equal(book.Sheets.Summary.B1.v, 'Sample data')
+    assert.equal(book.Sheets.Summary.B1.v, tabs === sampleTabs ? 'Sample data' : 'Private data')
     return book.Sheets
   }
   const checkSample = async (count, auditFirst = false) => {
+    const details = new Map()
+    for (const filter of ['exact', 'cleaned', 'excluded', 'ambiguous', 'leftOnly', 'rightOnly']) {
+      const selector = '#filter-' + filter
+      if (await evaluate('document.querySelector("' + selector + '").disabled')) continue
+      await press(selector)
+      await ready('#rows h3')
+      const displayed = await evaluate(`Array.from(document.querySelectorAll('#rows tbody tr'), tr => {
+        const cells = tr.cells
+        return [tr.querySelector('summary').textContent, {
+          fields: Array.from(cells[0].querySelectorAll('p'), p => p.textContent.split(' · ').at(-1)),
+          partner: cells[3].textContent, status: cells[4].textContent, evidence: cells[5].textContent
+        }]
+      })`)
+      for (const [id, row] of displayed) {
+        assert.ok(!details.has(id))
+        details.set(id, row)
+      }
+      await press('#rows button')
+    }
+    assert.equal(details.size, 80)
     await press('#continue')
     await ready('#merged')
     assert.equal(await evaluate('document.querySelector("#matched").checked'), true)
     const rest = 80 - count * 2
     assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".preview-counts"), p => p.textContent)'),
       [count, 40].map(n => 'Merged · ' + n + ' rows   |   Not merged · ' + rest + ' rows'))
-    const first = auditFirst && await download('audit', count)
-    const only = await download('merged', count)
+    const first = auditFirst && await download('audit', count, sampleTabs, 'audit')
+    const only = await download('merged', count, sampleTabs, auditFirst && 'matched')
     const audit = first || await download('audit', count)
+    for (const [i, tab] of sampleTabs.entries()) {
+      const ledger = rows(audit[tab])
+      assert.deepEqual(ledger.map(r => r[0]), Array.from({ length: 40 }, (_, j) => j + 2))
+      for (const row of ledger) {
+        const id = sampleFiles[i] + ' · record ' + row[0]
+        const shown = details.get(id)
+        assert.deepEqual(shown.fields, row.slice(14))
+        assert.equal(shown.partner, row[9] ? sampleFiles[1 - i] + ' · record ' + row[9] : '—')
+        assert.equal(shown.status, row[8])
+        if (!row[9]) {
+          assert.ok(shown.evidence.includes(row[10] + ' ' + row[11] + ' Affected file · ' + row[12]))
+          const exception = rows(only['Not merged']).find(r => r[0] === sampleFiles[i] && r[1] === row[0])
+          assert.deepEqual(exception.slice(4, 7), row.slice(10, 13))
+        }
+      }
+    }
+    for (const pair of rows(only.Merged)) {
+      const main = details.get(sampleFiles[0] + ' · record ' + pair[0])
+      const lookup = details.get(sampleFiles[1] + ' · record ' + pair[1])
+      assert.equal(main.partner, sampleFiles[1] + ' · record ' + pair[1])
+      assert.deepEqual(pair.slice(2), [main.status, ...main.fields, ...lookup.fields])
+    }
     assert.deepEqual(rows(only.Merged), rows(audit.Matched))
     assert.equal(rows(audit.Matched).length, count)
     assert.equal(rows(only['Not merged']).length, rest)
@@ -184,10 +229,15 @@ async function exercise(send) {
     assert.equal(rows(audit.Matched).some(r => r[0] === 22 && r[1] === 22), count === 23)
     await press('#matched', true)
     await key('ArrowDown', 'ArrowDown', 40)
-    const all = await download('merged', count)
+    const all = await download('merged', count, sampleTabs, auditFirst && 'allMain')
     assert.deepEqual(rows(all.Merged).map(r => r[0]), Array.from({length: 40}, (_, i) => i+2))
     assert.deepEqual(rows(all.Merged).filter(r => r[1]), rows(audit.Matched))
     assert.deepEqual(rows(all['Not merged']), rows(only['Not merged']))
+    for (const row of rows(all.Merged).filter(r => !r[1])) {
+      const main = details.get(sampleFiles[0] + ' · record ' + row[0])
+      assert.ok(main.evidence.includes(row[2]))
+      assert.deepEqual(row.slice(3), [...main.fields, '', '', '', ''])
+    }
     assert.equal(rows(all.Merged).find(r => r[0] === 31)[2], 'This ID occurs more than once in app-export.csv (lookup file).')
     await press('#back')
     await ready('#J02')
@@ -257,6 +307,45 @@ async function exercise(send) {
   await press('#reset')
   await ready('.sample')
   await layout(640, 360, 2)
+  for (const side of ['L', 'R']) {
+    const book = XLSX.utils.book_new()
+    const data = side === 'L' ? [['ID', 'Name'], ['A', '=1+1'], ['B', 'Main']]
+      : [['ID', 'State'], ['C', 'Unused'], ['A', '@SUM(A1)']]
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(data), 'Projects')
+    const bytes = XLSX.write(book, { type: 'base64', bookType: 'xlsx' })
+    await evaluate(`(() => {
+      const transfer = new DataTransfer()
+      const data = Uint8Array.from(atob('${bytes}'), ch => ch.charCodeAt(0))
+      transfer.items.add(new File([data], 'Projects.xlsx'))
+      const picker = document.querySelector('#file${side}')
+      picker.files = transfer.files
+      picker.dispatchEvent(new Event('change'))
+    })()`)
+    await ready('#header' + side)
+  }
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".controls div.control"), c => c.textContent)'),
+    Array(2).fill('Sheet inside this Excel fileProjects'))
+  assert.equal(await evaluate('document.querySelectorAll(".controls select").length'), 0)
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".controls label,.controls button"), c => c.textContent)'),
+    ['main', 'lookup'].flatMap(role => ['Row that contains the column names in ', 'Update ']
+      .map(prefix => prefix + 'Projects.xlsx (' + role + ' file)')))
+  await press('#rank')
+  await chooseKey()
+  await press('#continue')
+  await ready('#merged')
+  const tabs = ['Main · Projects.xlsx', 'Lookup · Projects.xlsx']
+  const projects = await download('merged', 1, tabs)
+  const report = await download('audit', 1, tabs)
+  const expected = [[2, 3, 'Exact match', 'A', '=1+1', 'A', '@SUM(A1)']]
+  assert.deepEqual(rows(projects.Merged), expected)
+  assert.deepEqual(rows(report.Matched), expected)
+  assert.deepEqual(rows(projects['Not merged']).map(r => r.slice(0, 2)),
+    [['Projects.xlsx (main file)', 3], ['Projects.xlsx (lookup file)', 2]])
+  assert.equal(projects.Merged.E2.f, undefined)
+  assert.equal(report.Matched.G2.f, undefined)
+  await press('#reset')
+  await ready('.sample')
+  console.log('Two single-sheet XLSX files, plain sheet names and both downloads verified')
   await upload('L', 'inventory-L.xlsx')
   await press('#menuL', true)
   await key('ArrowDown', 'ArrowDown', 40)
@@ -459,6 +548,10 @@ async function exercise(send) {
   assert.equal(await evaluate('Array.from(document.querySelectorAll("input[type=file]")).every(i => !i.files.length)'), true)
   assert.equal(await evaluate('document.querySelector("#context").textContent'), '')
   console.log('Reload returned to empty file selection')
+  if (process.env.JOINDOCTOR_EXCEL === '1') {
+    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-File', resolve('tests/verify-excel.ps1'), profile],
+      { windowsHide: true, stdio: 'inherit', timeout: 60000 })
+  }
 }
 
 try {
