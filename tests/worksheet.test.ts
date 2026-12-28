@@ -148,6 +148,28 @@ test('reject inconsistent ZIP data descriptors without logging file-derived size
   } finally { log.mockRestore() }
 })
 
+test.fails.each([
+  ['comment splits an integer ID', '<v>4<!-- note -->2</v>'],
+  ['second stored value', '<v>4</v><v>2</v>'],
+  ['commented-out cell', '<v>42</v>']
+])('reject ambiguous worksheet XML before it can introduce a false pair · %s', async (label, value) => {
+  const cell = '<c r="A2">' + value + '</c>'
+  const bytes = worksheet(label === 'commented-out cell' ? '<!--' + cell + '-->' : cell)
+  const result = await openTable(bytes, 'xlsx', 'R')
+  if (result.ok) {
+    const snapshot = baseline([table('L', [4, 42]), result.data.table], [0, 0])
+    expect(snapshot.pairs).toEqual([])
+  } else expect(result.error.code).toBe('fidelity')
+})
+
+test.fails('a spaced end tag must not turn a payment into a skipped blank', async () => {
+  const bytes = worksheet('<c r="A2"><v>42</v ></c>', '<c r="A3"><v>20</v></c>')
+  const result = await openTable(bytes, 'xlsx', 'R')
+  if (!result.ok) return expect(result.error.code).toBe('fidelity')
+  const { profile } = await amountColumn(result.data.table, bytes, 0)
+  expect(profile).toEqual({ number: 2, blank: 0, invalid: 0 })
+})
+
 test('numeric evidence follows the relocated relationship and rejects a fraction rounded during parsing', async () => {
   const bytes = relocateSheet(worksheet('<c r="A2"><v>2.5E-1</v></c>', '<c r="A3"><v>0.100000000000000001</v></c>'))
   const input = await openTable(bytes,'xlsx','R')
