@@ -119,3 +119,35 @@ for (const format of ['csv','xlsx'] as const) {
     expect(rowsOf(sheets['Main result']).slice(1).map(r=>r[8])).toEqual(main.map(k=>k==='0' ? '' : cases[k]?.length ?? 0))
   })
 }
+
+test('CSV Undo ignores column metrics learned from an unrelated styled read', async () => {
+  const session = new Session()
+  let revision = 0
+  const send = async (action: Action) => (await session.handle({state:session.state,revision:++revision,action})).data
+  await send({kind:'goal',goal:'totals'})
+  for (const side of ['L','R'] as const) {
+    const csv = side === 'L' ? 'ID\nA' : 'ID,Amount\nA,"1,200"'
+    await send({kind:'open',side,format:'csv',source:{name:'table.csv'},bytes:new TextEncoder().encode(csv).buffer})
+  }
+  await send({kind:'rank'})
+  await send({kind:'profile',column:1})
+  await send({kind:'confirm',columns:[0,0],amount:1})
+  const save = async () => await send({kind:'export',book:'totals'}) as Uint8Array
+  const before = await save()
+  const draft = (await send({kind:'simulate',policy:{...defaults,formatted:true}}) as Page).group!
+  await send({kind:'apply',preview:draft.preview!,acknowledgeLoss:false})
+  const other = XLSX.utils.book_new()
+  const sheet = XLSX.utils.aoa_to_sheet([['Unrelated']])
+  sheet['!cols'] = [{width:8.71484375}]
+  XLSX.utils.book_append_sheet(other,sheet,'Other')
+  XLSX.read(XLSX.write(other,{type:'array'}),{cellStyles:true})
+  await send({kind:'undo'})
+  const restored = await save()
+  const widths = (bytes:Uint8Array) => {
+    const zip = XLSX.CFB.read(bytes,{type:'buffer'})
+    const part = XLSX.CFB.find(zip,'/xl/worksheets/sheet1.xml')
+    return Buffer.from(part.content).toString().match(/<cols>.*?<\/cols>/)?.[0]
+  }
+  expect(widths(restored)).toEqual(widths(before))
+  expect(Buffer.compare(restored,before)).toBe(0)
+})

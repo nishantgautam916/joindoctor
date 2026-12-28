@@ -146,7 +146,8 @@ function serialize(sheets: Sheet[]) {
     }
     const sheet = XLSX.utils.aoa_to_sheet(grid, { dense: true })
     grid.length = 0
-    sheet['!cols'] = spec.widths.map(wch => ({ wch }))
+    // SheetJS otherwise uses the last digit width inferred by a styled read.
+    sheet['!cols'] = spec.widths.map(wch => ({ wch, MDW: 6 }))
     if (filtered(spec)) sheet['!autofilter'] = { ref: range(spec) }
     XLSX.utils.book_append_sheet(book, sheet, spec.name)
   }
