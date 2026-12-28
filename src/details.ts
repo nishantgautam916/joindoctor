@@ -1,4 +1,6 @@
 import { diagnose, newRepeat } from './engine/detectors'
+import { classifier } from './engine/merge'
+import { factText, findingReason, type Presentation } from './labels'
 import { members } from './engine/match'
 import type { Finding, Impact, ResultRow, RowId, Snapshot } from './engine/model'
 import { changes, outcomes, propose, visitFindings } from './engine/report'
@@ -9,26 +11,27 @@ function byId(snapshot: Snapshot): Map<RowId, ResultRow> {
   return new Map(snapshot.rows.map(r => [r.projection.id, r]))
 }
 
-function reader(run: Run) {
+function reader(run: Run, text: Presentation) {
   const inputs = new Map(run.tables.flatMap(t => t.rows.map(r => [r.id, r] as const)))
   const current = byId(run.approved)
   const old = members(run.approved.groups)
   return (impact?: Impact, finding?: Finding) => {
+    const classify = classifier(impact?.proposed ?? run.approved)
     const next = impact ? byId(impact.proposed) : current
     const index = impact ? members(impact.proposed.groups) : old
     return (id: RowId): Detail => {
       const row = inputs.get(id)!, a = current.get(id)!, p = next.get(id)!
       const g = index.get(id)
-      const group = g && [g.left.length + ' left × ' + g.right.length + ' right',
-        newRepeat(g.left, old) && 'new left repeat', newRepeat(g.right, old) && 'new right repeat',
-        g.collision && 'collision'].filter(Boolean).join(' · ')
+      const group = g && (g.left.length > 1 || g.right.length > 1) && !finding?.notes.get(id)
+        ? factText({ counts: [g.left.length, g.right.length], fresh: [newRepeat(g.left, old), newRepeat(g.right, old)],
+          agreement: ['', ''], collapsed: [] }, text) : undefined
       return { row, current: a, proposed: impact && p, change: impact?.changes.get(id),
-        note: finding?.notes.get(id), group, newExclusion: !!p.projection.excluded && !a.projection.excluded }
+        exception: classify(id), note: factText(finding?.notes.get(id), text), group, newExclusion: !!p.projection.excluded && !a.projection.excluded }
     }
   }
 }
 
-export function page(run: Run, draft: Impact | undefined, summaries: Summary[], filter: Filter, offset: number): Slice {
+export function page(run: Run, text: Presentation, draft: Impact | undefined, summaries: Summary[], filter: Filter, offset: number): Slice {
   let impact = draft, finding: Finding | undefined
   let ids: readonly RowId[]
   if (typeof filter === 'number') {
@@ -43,7 +46,7 @@ export function page(run: Run, draft: Impact | undefined, summaries: Summary[], 
   } else {
     ids = (draft?.proposed ?? run.approved).rows.filter(r => r.outcome === filter).map(r => r.projection.id)
   }
-  const get = reader(run)(impact, finding)
+  const get = reader(run, text)(impact, finding)
   return { filter, offset, count: ids.length, rows: ids.slice(offset, offset + 50).map(get) }
 }
 
@@ -58,22 +61,22 @@ function risks(run: Run, impact: Impact) {
   return { newExclusions, newRepeats, collisions }
 }
 
-export function report(run: Run, canUndo: boolean, draft?: Impact, preview?: number): Report {
+export function report(run: Run, text: Presentation, canUndo: boolean, draft?: Impact, preview?: number): Report {
   const summaries: Summary[] = []
-  const read = reader(run)
+  const read = reader(run, text)
   visitFindings(run, ({ finding: f, proposal, totals }, impact) => {
     const examples = f.rows.slice(0, 5).map(read(proposal ? impact : undefined, f))
-    summaries.push({ code: f.code, reason: f.reason, action: f.action, affected: f.affected,
+    summaries.push({ code: f.code, reason: findingReason(f.reason, text), action: f.action, affected: f.affected,
       distinct: f.distinct, avoided: f.avoided, examples, proposal, totals })
   }, draft)
-  const result: Report = { columns: run.columns, approved: run.approved.policy, canUndo, preview,
+  const result: Report = { text, columns: run.columns, approved: run.approved.policy, canUndo, preview,
     baseline: outcomes(run.baseline), current: outcomes(run.approved), switches: draft?.switches.length ?? 0, summaries }
   if (draft) {
     const totals = changes(draft)
     const filter = totals.atRisk[0] ? 'atRisk' : totals.recovered[0] ? 'recovered'
       : totals.unresolved.some(Boolean) ? 'unresolved' : 'kept'
     return { ...result, draft: draft.proposed.policy, proposed: outcomes(draft.proposed), changes: totals,
-      risks: risks(run, draft), initial: page(run, draft, summaries, filter, 0) }
+      risks: risks(run, draft), initial: page(run, text, draft, summaries, filter, 0) }
   }
   return result
 }

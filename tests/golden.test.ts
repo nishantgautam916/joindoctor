@@ -7,7 +7,8 @@ import { defaults } from '../src/engine/model'
 import type { Rule, Side, Tables } from '../src/engine/model'
 import { simulate } from '../src/engine/simulate'
 import { suggest } from '../src/engine/suggest'
-import { workbook } from '../src/io/export'
+import { cellText } from '../src/engine/model'
+import { workbook, rowsOf, measure, ledgers } from './fixtures/workbooks'
 import { readTable } from '../src/io/read'
 import expected from './fixtures/golden/expected.json'
 
@@ -68,31 +69,58 @@ function check(name: string, tables: Tables, reverse: boolean) {
     }
   }
 
-  if (reverse) return
   const book = XLSX.read(workbook(run), { type: 'array' })
-  expect(book.SheetNames).toEqual(['Summary', 'Matched', 'Left', 'Right', 'Findings'])
-  const { Summary, Matched, Left, Right, Findings } = book.Sheets
-  expect(Summary.B7.v).toBe('Rules ' + (enabled.join(', ') || 'none') +
-    ' · placeholders ["missing","n/a","-","0","null","#n/a"]')
-  expect(Summary.B9.v).toBe(pairs.length)
-  expect(Summary.D17.v).toBe(item.left.length)
-  expect(Summary.E17.v).toBe(item.right.length)
-  const data = (sheet: XLSX.WorkSheet) => XLSX.utils.sheet_to_json<string[]>(sheet, { header: 1, defval: '' }).slice(1)
-  expect(data(Matched).map(row => row.slice(0, 2))).toEqual(pairs)
-  expect([...data(Left), ...data(Right)].map(row => [row[0], row[8], row[9]])).toEqual(rows)
-  expect(data(Findings).filter(row => row[1] === 'Approved settings').map(row => row[0].slice(0, 3)))
+  expect(book.SheetNames).toEqual(['Summary', 'Matched', 'Main · main.csv', 'Lookup · lookup.csv', 'Findings'])
+  const { Summary, Matched, Findings } = book.Sheets
+  const { main: Left, lookup: Right } = ledgers(book.Sheets)
+  const policy = String(measure(Summary, 'Approved policy')[0])
+  expect(policy.match(/J\d\d/g) ?? []).toEqual(enabled)
+  expect(policy).toContain('["missing","n/a","-","0","null","#n/a"]')
+  expect(measure(Summary, 'Approved pairs')[0]).toBe(pairs.length)
+  expect(measure(Summary, 'Accounted rows').slice(0, 2)).toEqual(codes.map(c => c.length))
+  const data = (sheet: XLSX.WorkSheet) => rowsOf(sheet).slice(1)
+  const labels: Record<string, string> = { exact: 'Exact match', cleaned: 'Matched after approved changes',
+    excluded: 'Excluded', ambiguous: 'Needs review', leftOnly: 'No match in lookup.csv (lookup file)',
+    rightOnly: 'No match in main.csv (main file)' }
+  const expectedPairs = rows.filter(r => r[0].startsWith('L:') && r[2]).map(r => [Number(r[0].slice(2)), Number(r[2].slice(2))])
+  expect(data(Matched).map(row => row.slice(0, 2))).toEqual(expectedPairs)
+  expect([...data(Left), ...data(Right)].map(row => [row[0], row[8], row[9]])).toEqual(rows.map(([id, status, partner]) =>
+    [Number(id.slice(2)), labels[status], partner ? Number(partner.slice(2)) : '']))
+  expect(data(Findings).filter(row => row[1] === 'Found in the approved result').map(row => row[14]))
     .toEqual(findings.map(f => f.code))
+  const fields = (slot: number, record?: number) => record ? tables[slot].rows[record - 2].cells.map(c =>
+    cellText(c).replaceAll('\r\n', '\n')) : tables[slot].names.map(() => '')
+  for (const format of ['matched', 'allMain'] as const) {
+    const merged = XLSX.read(workbook(run, { book: 'merged', format }))
+    expect(merged.SheetNames).toEqual(['Summary','Merged','Not merged'])
+    const entries = data(merged.Sheets.Merged)
+    expect(entries.filter(r => r[1] !== '')).toEqual(data(Matched))
+    expect(entries.map(r => r[0])).toEqual(format === 'matched' ? expectedPairs.map(p => p[0]) : tables[0].rows.map(r => r.record))
+    for (const r of entries) {
+      expect(r.slice(3)).toEqual([...fields(0, Number(r[0])), ...fields(1, Number(r[1]))])
+      if (!r[1]) expect(r[2]).toEqual(data(Left)[Number(r[0]) - 2][10])
+    }
+    const exceptions = data(merged.Sheets['Not merged'])
+    expect(exceptions.map(r => r.slice(0, 2))).toEqual(rows.filter(r => !r[2]).map(([id]) =>
+      [id.startsWith('L:') ? 'main.csv (main file)' : 'lookup.csv (lookup file)', Number(id.slice(2))]))
+    for (const r of exceptions) {
+      const slot = String(r[0]).startsWith('main') ? 0 : 1
+      const n = Number(r[1])
+      expect(r.slice(4, 7)).toEqual(data(slot ? Right : Left)[n - 2].slice(10, 13))
+      expect(r.slice(7)).toEqual([...fields(0, slot ? 0 : n), ...fields(1, slot ? n : 0)])
+    }
+  }
   for (const sheet of Object.values(book.Sheets)) {
     for (const [ref, cell] of Object.entries(sheet)) {
       if (!ref.startsWith('!')) expect(cell.f || cell.l).toBeUndefined()
     }
   }
-  if (name === 'orders') {
+  if (name === 'orders' && !reverse) {
     expect(tables[0].rows[0].cells[1].value).toBe('ready;\r\n"hold"')
-    expect(Left.N2).toMatchObject({ t: 's', v: 'ready;\n"hold"' })
-    expect(Left.N4).toMatchObject({ t: 's', v: '=1+1' })
-    expect(Left.H2.v.split('\n').map((s: string) => s.slice(0, 3))).toEqual(['J11', 'J02'])
-    expect(Right.H3.v).toBe('J09 text "AB7" → text "ab7"')
+    expect(Left.P2).toMatchObject({ t: 's', v: 'ready;\n"hold"' })
+    expect(Left.P4).toMatchObject({ t: 's', v: '=1+1' })
+    expect(Left.H2.v.split('\n').map((s: string) => s.match(/J\d\d/)![0])).toEqual(['J11', 'J02'])
+    expect(Right.H3.v).toBe('Lowercase text (J09) text "AB7" → text "ab7"')
     // SheetJS normalizes CRLF on read. Verify the actual shared string as well.
     const archive = XLSX.CFB.read(workbook(run), { type: 'buffer' })
     const strings = XLSX.CFB.find(archive, '/xl/sharedStrings.xml')

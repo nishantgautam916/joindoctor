@@ -1,6 +1,6 @@
 import { labels } from './engine/detectors'
 import type { Exception, Reason, Slot } from './engine/merge'
-import type { Code, Outcome, Policy, RowId, Rule } from './engine/model'
+import type { Code, Columns, Fact, Outcome, Policy, RowId, Rule } from './engine/model'
 
 export type SourceInfo = { name: string, sample?: boolean }
 export type Sources = readonly [SourceInfo, SourceInfo]
@@ -53,6 +53,44 @@ export function findingName(code: Code, files: readonly string[]) {
     return 'Repeated ID in ' + (code === 'J13' ? files.join(' and ') : files[code === 'J04' ? 1 : 0])
   }
   return labels[code]
+}
+
+type ColumnSource = { names: readonly string[], sheet?: string }
+export function presentation(sources: Sources, tables: readonly ColumnSource[], columns: Columns) {
+  const files = slots.map(i => fileLabel(sources[i], i))
+  const full = slots.map(i => fileLabel(sources[i], i, true))
+  const units = tables.map(t => t.sheet ? 'row' : 'record')
+  const headings = tables.map((t, i) => t.names.map((name, j) => fieldName(files[i], name, j)))
+  const selected = slots.map(i => headings[i][columns[i]])
+  return { files, full, units, headings, selected }
+}
+export type Presentation = ReturnType<typeof presentation>
+
+export function reference(id: RowId, text: Presentation) {
+  const i = sideOf(id)
+  return text.files[i] + ' · ' + text.units[i] + ' ' + id.slice(2)
+}
+
+export function factText(fact: Fact | undefined, text: Presentation): string {
+  if (!fact || typeof fact === 'string') return fact ?? ''
+  if ('columns' in fact) {
+    const pair = slots.map(i => text.headings[i][fact.columns[i]]).join(' and ')
+    const examples = fact.samples.map(p => p.map(id => reference(id, text)).join(' ↔ '))
+    return ['Compare ' + pair, fact.unique + ' unique pairs', ...examples].join(' · ')
+  }
+  const { counts, fresh, agreement, collapsed } = fact
+  const parts = [slots.map(i => counts[i] + ' in ' + text.files[i]).join(' × ') +
+    ' = ' + (counts[0] * counts[1]) + ' potential pairs']
+  for (const i of slots) {
+    if (fresh[i]) parts.push('New repeat in ' + text.files[i])
+    if (agreement[i]) parts.push(text.files[i] + ' other fields ' + agreement[i])
+    if (collapsed.includes(i)) parts.push('Different original IDs collapse in ' + text.files[i])
+  }
+  return parts.join(' · ')
+}
+
+export function findingReason(reason: string, text: Presentation) {
+  return reason + ' Matching ' + text.selected.join(' with ') + '.'
 }
 
 const copy: Record<Exclude<Reason, 'repeat' | 'both' | 'miss'>, [string, string]> = {

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import * as XLSX from 'xlsx'
+import { measure, ledgers } from './fixtures/workbooks'
 import { Session } from '../src/session'
 import { defaults } from '../src/engine/model'
 import type { Action, Page, Slice } from '../src/protocol'
@@ -9,12 +10,44 @@ async function start(left: string, right: string) {
   let revision = 0
   const send = async (action: Action) => (await session.handle({ revision: ++revision, action })).data
   const csv = (values: string) => new TextEncoder().encode('ID\n' + values).buffer
-  await send({ kind: 'open', side: 'L', format: 'csv', bytes: csv(left) })
-  await send({ kind: 'open', side: 'R', format: 'csv', bytes: csv(right) })
+  await send({ kind: 'open', side: 'L', format: 'csv', bytes: csv(left), source: { name: 'main.csv' } })
+  await send({ kind: 'open', side: 'R', format: 'csv', bytes: csv(right), source: { name: 'lookup.csv' } })
   await send({ kind: 'rank' })
   const first = await send({ kind: 'confirm', columns: [0, 0] }) as Page
   return { send, first }
 }
+
+test('merged and audit downloads reject drafts, stale revisions and invalid requests without changing Undo', async () => {
+  const { send } = await start('07\n7\n003\nX', '7\n3\nX')
+  const request = { kind:'export', book:'merged', format:'allMain' } as const
+  const base = await send(request)
+  expect(base).toBeInstanceOf(Uint8Array)
+  const preview = () => send({ kind:'simulate', policy: { ...defaults, enabled:['J07'] } }) as Promise<Page>
+  await preview()
+  expect(await send(request)).toMatchObject({ failure:{ code:'stale' } })
+  await send({ kind:'discard' })
+  expect(await send(request)).toEqual(base)
+  await send({ kind:'apply', preview:(await preview()).report!.preview!, acknowledgeLoss:true })
+  expect(await send({ ...request, format:'unknown' } as unknown as Action)).toHaveProperty('failure')
+  expect(await send({ kind:'export', book:'unknown' } as unknown as Action)).toHaveProperty('failure')
+  const merged = XLSX.read(await send(request) as Uint8Array).Sheets.Merged
+  expect([merged.B2.v, merged.B3.v, merged.B4.v, merged.B5.v]).toEqual(['','',3,4])
+  expect([merged.D4.v, merged.E4.v]).toEqual(['003','3'])
+  expect(await send({ kind:'export', book:'audit' })).toBeInstanceOf(Uint8Array)
+  await send({ kind:'undo' })
+  expect(await send(request)).toEqual(base)
+  const fresh = new Session()
+  expect((await fresh.handle({ revision:0, action:request })).data).toMatchObject({ failure:{code:'stale'} })
+})
+
+test('an oversized audit field leaves the merge and approved state available', async () => {
+  const { send } = await start('A'.repeat(17000) + ' ', 'A'.repeat(17000))
+  const draft = await send({ kind:'simulate', policy:{ ...defaults, enabled:['J02'] } }) as Page
+  await send({ kind:'apply', preview:draft.report!.preview!, acknowledgeLoss:false })
+  expect(await send({ kind:'export', book:'audit' })).toMatchObject({ failure:{code:'output'} })
+  expect(await send({ kind:'export', book:'merged', format:'matched' })).toBeInstanceOf(Uint8Array)
+  expect(await send({ kind:'undo' })).toHaveProperty('report')
+})
 
 test('bind loss approval to one preview, prevent draft export and restore two approved policies', async () => {
   const { send, first } = await start('07\n7\n003\n0', '7\n3\n0')
@@ -23,7 +56,7 @@ test('bind loss approval to one preview, prevent draft export and restore two ap
   const initial = (await send(simulate) as Page).report!
   expect(initial.initial?.filter).toBe('atRisk')
   expect(initial.risks?.collisions).toBe(1)
-  expect(await send({ kind: 'export' })).toMatchObject({ failure: { code: 'stale' } })
+  expect(await send({ kind: 'export', book: 'audit' })).toMatchObject({ failure: { code: 'stale' } })
   const accept: Action = { kind: 'apply', acknowledgeLoss: true, preview: initial.preview! }
   expect(await send({ ...accept, acknowledgeLoss: false })).toMatchObject({ failure: { code: 'loss' } })
   const fresh = (await send(simulate) as Page).report!
@@ -33,7 +66,7 @@ test('bind loss approval to one preview, prevent draft export and restore two ap
   expect(await send({ ...accept, preview: second.report!.preview! })).toMatchObject({ report: { current: { cleaned: [2, 2] } } })
   expect(await send({ kind: 'undo' })).toMatchObject({ report: { approved: simulate.policy } })
   expect(await send({ kind: 'undo' })).toMatchObject({ report: { approved: defaults, canUndo: false } })
-  expect(await send({ kind: 'export' })).toBeInstanceOf(Uint8Array)
+  expect(await send({ kind: 'export', book: 'audit' })).toBeInstanceOf(Uint8Array)
 })
 
 test('partner switch remains blocked with acknowledgement, discard preserves approved matches', async () => {
@@ -62,12 +95,15 @@ test('a second approval swaps equal counts of gains and losses, preserving the e
   }
   const applied = await send({ kind: 'apply', preview: next.preview!, acknowledgeLoss: true }) as Page
   expect(applied.report?.current).toEqual(next.proposed)
-  const { Matched, Summary, Left, Right } = XLSX.read(await send({ kind: 'export' }) as Uint8Array).Sheets
-  expect([Summary.B8.v, Summary.B9.v, Summary.D17.v, Summary.E17.v]).toEqual([1, 2, 5, 4])
-  expect([Summary.D11.v, Summary.D12.v]).toEqual([0, 2])
+  const sheets = XLSX.read(await send({ kind: 'export', book: 'audit' }) as Uint8Array).Sheets
+  const { Matched, Summary } = sheets
+  const { main: Left, lookup: Right } = ledgers(sheets)
+  expect([measure(Summary, 'Baseline pairs')[0], measure(Summary, 'Approved pairs')[0],
+    ...measure(Summary, 'Accounted rows').slice(0, 2)]).toEqual([1, 2, 5, 4])
+  expect([measure(Summary, 'Exact pairs')[0], measure(Summary, 'Pairs after changes')[0]]).toEqual([0, 2])
   expect(XLSX.utils.sheet_to_json<string[]>(Matched, { header: 1 }).slice(1).map(r => r.slice(0, 2)))
-    .toEqual([['L:4', 'R:3'], ['L:5', 'R:4']])
-  for (const [sheet, partners] of [[Left, ['', '', 'R:3', 'R:4', '']], [Right, ['', 'L:4', 'L:5', '']]] as const) {
+    .toEqual([[4, 3], [5, 4]])
+  for (const [sheet, partners] of [[Left, ['', '', 3, 4, '']], [Right, ['', 4, 5, '']]] as const) {
     expect(partners.map((_, i) => sheet['J' + (i + 2)].v)).toEqual(partners)
   }
 })
@@ -78,7 +114,7 @@ test('J16 cannot claim a recovery belonging to a different group under the same 
   expect(collision.examples.map(r => r.row.id)).toEqual(['L:2', 'L:3', 'R:2'])
   expect(collision.examples.some(r => r.change === 'recovered')).toBe(false)
   expect(collision.totals?.recovered).toEqual([1, 1])
-  const { Findings } = XLSX.read(await send({ kind: 'export' }) as Uint8Array).Sheets
+  const { Findings } = XLSX.read(await send({ kind: 'export', book: 'audit' }) as Uint8Array).Sheets
   expect(Findings.K1.v).toBe('Recovered pairs across all rows')
   expect(Findings.L1.v).toBe('At-risk pairs across all rows')
 })
@@ -101,5 +137,5 @@ test('a rejected replacement clears just that side and cannot reuse a stale conf
   expect(input.previews.L).toBeUndefined()
   expect(input.previews.R?.count).toBe(1)
   expect(await send({ kind: 'rank' })).toHaveProperty('failure')
-  expect(await send({ kind: 'export' })).toHaveProperty('failure')
+  expect(await send({ kind: 'export', book: 'audit' })).toHaveProperty('failure')
 })

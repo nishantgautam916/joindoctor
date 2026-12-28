@@ -23,20 +23,20 @@ try {
   }
   const start = performance.now()
   for (const side of ['L', 'R']) {
-    const page = await send({ kind: 'open', side, format: 'csv', bytes: input.slice().buffer })
+    const page = await send({ kind: 'open', side, source: { name: side === 'L' ? 'main.csv' : 'lookup.csv' }, format: 'csv', bytes: input.slice().buffer })
     assert.equal(page.previews[side].count, 50000)
   }
   await send({ kind: 'rank' })
   const { report } = await send({ kind: 'confirm', columns: [0, 0] })
   assert.deepEqual(report.current.exact, [50000, 50000])
   const ready = performance.now()
-  const bytes = await send({ kind: 'export' })
+  const bytes = await send({ kind: 'export', book: 'audit' })
   const exported = performance.now()
   const book = XLSX.read(bytes, { type: 'array', cellHTML: false })
-  assert.equal(book.Sheets.Matched.A50001.v, 'L:50001')
-  assert.equal(book.Sheets.Matched.B50001.v, 'R:50001')
-  assert.equal(book.Sheets.Summary.D17.v, 50000)
-  assert.equal(book.Sheets.Summary.E17.v, 50000)
+  assert.equal(book.Sheets.Matched.A50001.v, 50001)
+  assert.equal(book.Sheets.Matched.B50001.v, 50001)
+  const totals = XLSX.utils.sheet_to_json(book.Sheets.Summary, { header: 1 }).filter(r => r[0] === 'Accounted rows').at(-1)
+  assert.deepEqual(totals.slice(1), [50000, 50000])
   const checked = performance.now()
   // The audit is wider than the source and can exceed the separate input budget.
   const auditImport = await readTable(bytes.buffer, 'xlsx', 'L', { header: 1, sheet: 'Matched' })

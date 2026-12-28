@@ -2,7 +2,7 @@ import * as XLSX from 'xlsx'
 import { expect, test, vi } from 'vitest'
 import { baseline } from '../src/engine/match'
 import { suggest } from '../src/engine/suggest'
-import { workbook } from '../src/io/export'
+import { workbook, measure, ledgers } from './fixtures/workbooks'
 import { openTable } from '../src/io/read'
 import { raw } from '../src/view/html'
 import { table } from './fixtures/tables'
@@ -57,9 +57,10 @@ test.each(['#SPILL!', '#CALC!', '#N/A'])('include a trailing %s error in preview
   const b = baseline(tables, columns)
   expect(b.pairs).toEqual([['L:2', 'R:2']])
   expect(b.rows[1]).toMatchObject({ outcome: 'excluded', projection: { id: 'L:3', original: { kind: 'error' } } })
-  const { Summary, Left } = XLSX.read(workbook({ tables, columns, baseline: b, approved: b, ranking: suggest(tables) })).Sheets
-  expect(Summary.D17.v).toBe(2)
-  expect([Left.A3.v, Left.C3.v, Left.D3.v, Left.I3.v, Left.M3.v]).toEqual(['L:3', error, error, 'excluded', error])
+  const sheets = XLSX.read(workbook({ tables, columns, baseline: b, approved: b, ranking: suggest(tables) })).Sheets
+  const { main: Left } = ledgers(sheets)
+  expect(measure(sheets.Summary, 'Accounted rows')[0]).toBe(2)
+  expect([Left.A3.v, Left.C3.v, Left.D3.v, Left.I3.v, Left.O3.v]).toEqual([3, error, error, 'Excluded', error])
 })
 
 test.each([

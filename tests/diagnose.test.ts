@@ -49,7 +49,7 @@ test('avoided pairs respect typed spelling and repeats compare non-key fields', 
   const t = tables([...Array(200).fill('MISSING'), '0'], [...Array(300).fill('MISSING'), 0])
   expect(findings(t).find(f => f.code === 'J06')?.avoided).toBe(60000)
   const f = findings(tables(['a'], [['a', 'x'], ['a', 'y']]))[0]
-  expect(f.notes.get('L:2')).toContain('conflict')
+  expect(f.notes.get('L:2')).toMatchObject({ agreement: ['', 'conflict'] })
   expect(f.distinct).toEqual([1, 1])
 })
 

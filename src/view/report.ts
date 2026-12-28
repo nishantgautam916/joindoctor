@@ -186,7 +186,7 @@ export function reportView(data: Report, dispatch: Dispatch): HTMLElement {
   const details = el('section', 'rows')
   details.id = 'rows'
   if (data.initial) showSlice(details, data.initial, data, dispatch)
-  const download = button('Download XLSX', () => dispatch({ kind: 'export' }), 'primary')
+  const download = button('Download XLSX', () => dispatch({ kind: 'export', book: 'audit' }), 'primary')
   download.id = 'download'
   download.disabled = preview
   const undo = button('Undo', () => dispatch({ kind: 'undo' }))

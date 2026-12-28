@@ -87,7 +87,7 @@ async function choose(side: Side, file: File) {
     if (active !== worker) return
     files[side] = { name: file.name, format, selection: { header: 1 } }
     pending(false, '')
-    dispatch({ kind: 'open', side, format, bytes })
+    dispatch({ kind: 'open', side, format, bytes, source: { name: file.name } })
   } catch {
     if (active === worker) {
       pending(false, '')
@@ -103,17 +103,17 @@ export function download(bytes: Uint8Array): void {
   downloads.add(url)
   const link = el('a')
   link.href = url
-  link.download = 'JoinDoctor.xlsx'
+  link.download = 'JoinDoctor-audit.xlsx'
   link.click()
   setTimeout(() => { URL.revokeObjectURL(url); downloads.delete(url) }, 1500)
 }
 
 function loadSample(side: Side) {
   loadingSamples = true
-  const name = side === 'L' ? 'ERP export.csv' : 'App export.csv'
+  const name = side === 'L' ? 'erp-export.csv' : 'app-export.csv'
   const bytes = new TextEncoder().encode(__SAMPLES__[side]).buffer
   files[side] = { name, format: 'csv', selection: { header: 1 } }
-  dispatch({ kind: 'open', side, format: 'csv', bytes })
+  dispatch({ kind: 'open', side, format: 'csv', bytes, source: { name, sample: true } })
 }
 
 function render(next: Page) {

@@ -1,4 +1,5 @@
-import { assertAccounted, baseline, evaluate, requireValid } from './engine/match'
+import { basename, presentation, type SourceInfo, type Sources } from './labels'
+import { AccountingError, assertAccounted, baseline, evaluate, requireValid } from './engine/match'
 import type { Impact, Policy, Ranking, Side, Tables } from './engine/model'
 import { rules } from './engine/model'
 import { assertImpact } from './engine/simulate'
@@ -13,7 +14,7 @@ import { InputError } from './io/types'
 import type { Format, TableSelection } from './io/types'
 import type { Action, Choice, Page, Reply, Report, RequestData } from './protocol'
 
-type Source = { bytes: ArrayBuffer, format: Format, input?: Input }
+type Source = { info: SourceInfo, bytes: ArrayBuffer, format: Format, input?: Input }
 
 export class Session {
   private sources: Partial<Record<Side, Source>> = {}
@@ -55,8 +56,12 @@ export class Session {
     }))
   }
 
+  private names(): Sources {
+    return [this.sources.L!.info, this.sources.R!.info]
+  }
+
   private show(): Page {
-    this.last = report(this.run!, !!this.history.length, this.draft, this.preview)
+    this.last = report(this.run!, presentation(this.names(), this.run!.tables, this.run!.columns), !!this.history.length, this.draft, this.preview)
     return { view: this.draft ? 'preview' : 'report', previews: this.previews(), report: this.last }
   }
 
@@ -81,7 +86,9 @@ export class Session {
         return { view: 'input', previews: this.previews(), error: { code: action.code, side: action.side } }
       }
       if (action.kind === 'input') return { view: 'input', previews: this.previews() }
-      if (action.kind === 'open') this.sources[action.side] = { bytes: action.bytes, format: action.format }
+      if (action.kind === 'open') this.sources[action.side] = {
+        bytes: action.bytes, format: action.format, info: { ...action.source, name: basename(action.source.name) }
+      }
       return this.load(action.side, action.kind === 'select' ? action.selection : undefined)
     }
     if (action.kind === 'rank') {
@@ -98,10 +105,13 @@ export class Session {
     }
     const run = this.run
     requireValid(run)
-    if (action.kind === 'page') return page(run, this.draft, this.last!.summaries, action.filter, action.offset)
+    if (action.kind === 'page') return page(run, this.last!.text, this.draft, this.last!.summaries, action.filter, action.offset)
     if (action.kind === 'export') {
       if (this.draft || this.preview) throw new InputError({ code: 'stale' })
-      return workbook(run)
+      if (action.book !== 'audit' && (action.book !== 'merged' || !['matched', 'allMain'].includes(action.format))) {
+        throw new InputError({ code: 'output' })
+      }
+      return workbook(run, this.names(), action)
     }
     if (action.kind === 'simulate') {
       this.draft = undefined
@@ -112,7 +122,7 @@ export class Session {
     }
     if (action.kind === 'apply') this.promote(action.preview, action.acknowledgeLoss)
     else if (action.kind === 'undo') {
-      requireValid(!this.draft && this.history.length)
+      requireValid(!this.draft && !this.preview && this.history.length)
       const previous = this.history[this.history.length - 1]
       run.approved = evaluate(run.tables, run.columns, run.baseline, previous)
       this.history.pop()
@@ -127,7 +137,7 @@ export class Session {
     try {
       return { revision, data: await this.execute(action) }
     } catch (error) {
-      const failure = error instanceof InputError ? error.detail : { code: action.kind === 'export' ? 'output' : 'check' }
+      const failure = error instanceof InputError ? error.detail : { code: action.kind === 'export' && !(error instanceof AccountingError) ? 'output' : 'check' }
       return { revision, data: { failure } }
     }
   }

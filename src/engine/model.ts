@@ -47,9 +47,12 @@ export type Score = {
 }
 export type Ranking = { candidates?: readonly Score[], exact: readonly Score[], tentative: readonly Score[] }
 
+export type Fact = string | Score | {
+  counts: [number, number], fresh: [boolean, boolean], agreement: [string, string], collapsed: (0 | 1)[]
+}
 export type Finding = {
   code: Code, rows: readonly RowId[], reason: string, action: string, probe?: Policy,
-  notes: ReadonlyMap<RowId, string>, affected: readonly [number, number],
+  notes: ReadonlyMap<RowId, Fact>, affected: readonly [number, number],
   distinct: readonly [number, number], avoided?: number
 }
 export type Context = { tables: Tables, columns: Columns, ranking: Ranking, baseline: Snapshot,
