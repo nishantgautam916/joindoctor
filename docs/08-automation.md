@@ -1,5 +1,22 @@
 # Stage 8 automation
 
+## Version 1.1 and 1.2 sessions
+
+The later sessions continued the local branch. Two sessions were interrupted by usage limits: the v1.1 review (session 12) was postponed so the combined review could cover both versions, and the combined review (session 17) resumed after its interruption. The v1.2 plan labels the document task 17; prompt 15 was used for the author's build amendments, so prompt/session numbering after that point is one higher.
+
+| Session | Model / effort | Purpose |
+|---|---|---|
+| 9 · v1.1 plan | gpt-6.3-astra / high | Plan the move from diagnosis to merge results. |
+| 10 · v1.1 build | gpt-6.3-astra / xhigh | Implement both v1.1 merge formats and audit. |
+| 11 · v1.1 test | gpt-6.2-sol / high | Test merge accounting, formats and workbook safety. |
+| 12 · v1.1 review | gpt-6.3-astra / xhigh | Begin independent review; postponed after usage-limit interruption. |
+| 13 · v1.2 plan | gpt-6.3-astra / high | Plan goal-first flow, lookups and per-ID totals. |
+| 14 · v1.2 build | gpt-6.3-astra / xhigh | Build the v1.2 goals and first join behavior. |
+| 15 · v1.2 build amendments | gpt-6.3-astra / high | Add shared partners, partial totals and formatted-number opt-in. |
+| 16 · v1.2 test | gpt-6.2-sol / high | Test the amended v1.2 behavior. |
+| 17 · combined review | gpt-6.3-astra / xhigh | Review v1.1 and v1.2 together and fix findings. |
+| 18 · document | gpt-6-luna / medium | Rewrite public documentation from verified behavior. |
+
 ## Continuous integration and deployment
 
 `.github/workflows/ci.yml` runs for every push and pull request. It installs the committed dependency tree with `npm ci`, then runs lint, the single-worker test suite, and the type-checked production build. Actions are pinned to full commit hashes, and the job has read-only repository access with npm dependency caching.

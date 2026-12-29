@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx'
 import { expect, test } from 'vitest'
-import { workbook } from '../src/io/export'
+import { workbook, measure, ledgers } from './fixtures/workbooks'
 import { readTable } from '../src/io/read'
 import { defaults } from '../src/engine/model'
 import type { Side, Tables } from '../src/engine/model'
@@ -31,15 +31,16 @@ test.each([['csv', 'csv'], ['csv', 'xlsx'], ['xlsx', 'csv'], ['xlsx', 'xlsx']] a
   'approved %s and %s read back as five literal, reconciled sheets', async (l, r) => {
     const bytes = workbook(audit([await input('L', l), await input('R', r)]))
     const book = XLSX.read(bytes, { type: 'array' })
-    expect(book.SheetNames).toEqual(['Summary', 'Matched', 'Left', 'Right', 'Findings'])
-    const { Matched, Summary, Left, Right, Findings } = book.Sheets
-    expect(Summary.B7.v).toContain('J02')
+    expect(book.SheetNames).toEqual(['Summary', 'Matched', 'Main · main.csv', 'Lookup · lookup.csv', 'Findings'])
+    const { Matched, Summary, Findings } = book.Sheets
+    const { main: Left, lookup: Right } = ledgers(book.Sheets)
+    expect(measure(Summary, 'Approved policy')[0]).toContain('J02')
     expect(Matched.D1.v).toContain('=header')
     expect([Matched.D2.v, Matched.E2.v, Matched.D3.v]).toEqual(['00123', '=1+1', '123456789012345678'])
-    expect([Matched.A4.v, Matched.B4.v, Matched.C4.v]).toEqual(['L:4', 'R:4', 'cleaned'])
-    expect(Left.I5.v).toBe('excluded')
-    expect(Right.J4.v).toBe('L:4')
-    expect(Findings.A2.v).toContain('J06')
+    expect([Matched.A4.v, Matched.B4.v, Matched.C4.v]).toEqual([4, 4, 'Matched after approved changes'])
+    expect(Left.I5.v).toBe('Excluded')
+    expect(Right.J4.v).toBe(4)
+    expect(Findings.O2.v).toContain('J06')
     for (const sheet of Object.values(book.Sheets)) for (const [key, cell] of Object.entries(sheet)) {
       if (!key.startsWith('!')) expect(cell.f || cell.l).toBeUndefined()
     }
@@ -54,7 +55,9 @@ test('refuse overlong fields and inconsistent partners before export', () => {
 test('XML-like literal strings survive Excel escape syntax and entity decoding', () => {
   const values = ['_x0041_', 'a &amp; b', '_x005F_', 'x&#42;', '_x000d_']
   const bytes = workbook(audit(tables(values, values)))
-  const { Left, Right, Matched } = XLSX.read(bytes, { type: 'array' }).Sheets
+  const { Sheets } = XLSX.read(bytes, { type: 'array' })
+  const { Matched } = Sheets
+  const { main: Left, lookup: Right } = ledgers(Sheets)
   values.forEach((text, i) => {
     for (const sheet of [Left, Right, Matched]) expect(sheet['D' + (i + 2)]).toMatchObject({ t: 's', v: text })
   })
@@ -68,12 +71,13 @@ test('all audit columns keep formula-shaped input literal, including metadata an
   const run = audit([source(0), source(1)])
   const bytes = workbook(run)
   const book = XLSX.read(bytes)
-  const { Summary, Matched, Left, Right, Findings } = book.Sheets
-  expect(book.SheetNames).toEqual(['Summary', 'Matched', 'Left', 'Right', 'Findings'])
-  expect(Summary.B2).toMatchObject({ t: 's', v: '=Source' })
+  const { Summary, Matched, Findings } = book.Sheets
+  const { main: Left, lookup: Right } = ledgers(book.Sheets)
+  expect(book.SheetNames).toEqual(['Summary', 'Matched', 'Main · main.csv', 'Lookup · lookup.csv', 'Findings'])
+  expect(measure(Summary, 'Sheet or delimiter')[0]).toBe('=Source')
   expect(Left.E2.v).toBe('=shown')
   expect(Right.F2.v).toBe('@fmt')
-  expect(Findings.A2.v).toContain('J02')
+  expect(Findings.O2.v).toContain('J02')
   for (const [index, value] of values.entries()) {
     const n = index + 2
     expect(Matched['E' + n].v).toBe(value)

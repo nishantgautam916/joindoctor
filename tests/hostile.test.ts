@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx'
 import { expect, test } from 'vitest'
 import { inspect, readTable } from '../src/io/read'
-import { workbook } from '../src/io/export'
+import { workbook, ledgers } from './fixtures/workbooks'
 import { baseline } from '../src/engine/match'
 import { suggest } from '../src/engine/suggest'
 import { tables } from './fixtures/tables'
@@ -58,9 +58,11 @@ function audit(values: string[]) {
 
 test('T08 · formula-like prefixes and links stay literal in every exported source and pair', () => {
   const values = ['=1+1', '+123', '-42', '@SUM(A1)', 'https://example.invalid', '<script>0</script>']
-  const { Matched, Left, Right } = XLSX.read(audit(values), { type: 'array' }).Sheets
+  const { Sheets } = XLSX.read(audit(values), { type: 'array' })
+  const { Matched } = Sheets
+  const { main: Left, lookup: Right } = ledgers(Sheets)
   for (const [i, value] of values.entries()) {
-    for (const cell of [Left['N' + (i + 2)], Right['N' + (i + 2)], Matched['E' + (i + 2)], Matched['G' + (i + 2)]]) {
+    for (const cell of [Left['P' + (i + 2)], Right['P' + (i + 2)], Matched['E' + (i + 2)], Matched['G' + (i + 2)]]) {
       expect(cell).toMatchObject({ t: 's', v: value })
       expect(cell.f || cell.l).toBeUndefined()
     }
@@ -73,7 +75,7 @@ test('T08 · preserve 32767 characters and refuse the next character or excessiv
   const columns = [0, 0] as const
   const b = baseline(data, columns)
   const book = XLSX.read(workbook({ tables: data, columns, ranking: suggest(data), baseline: b, approved: b }))
-  expect(book.Sheets.Left.N2.v).toBe(value)
+  expect(ledgers(book.Sheets).main.P2.v).toBe(value)
   expect(() => audit([value + 'x'])).toThrow('output')
   expect(() => audit(['_x0041_' + 'x'.repeat(32754)])).toThrow('output')
 })

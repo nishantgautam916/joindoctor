@@ -72,7 +72,7 @@ test('T02 · a collision without an opposite row still requires review', () => {
   const result = diagnoseWith(data, rules).find(f => f.code === 'J16')!
   expect(result.rows).toEqual(['L:2', 'L:3', 'L:4', 'L:5', 'L:6', 'L:7', 'R:2', 'R:3'])
   expect(result.distinct).toEqual([6, 2])
-  expect(result.notes.get('L:2')).toContain('0 potential pairs')
+  expect(result.notes.get('L:2')).toMatchObject({ counts: [2, 0] })
 })
 
 test('T04 · every placeholder stays excluded across all policies, including newly exposed tokens', () => {
@@ -95,7 +95,7 @@ test('T04 · every placeholder stays excluded across all policies, including new
 test('T05 · six potential pairs, five ambiguous rows and no multiplication', () => {
   const data = tables(['X', 'X'], ['X', 'X', 'X'])
   const f = diagnoseWith(data, []).find(f => f.code === 'J13')!
-  expect(f.notes.get('R:4')).toContain('6 potential pairs')
+  expect(f.notes.get('R:4')).toMatchObject({ counts: [2, 3] })
   expect(baseline(data, columns).rows.map(row => row.outcome)).toEqual(Array(5).fill('ambiguous'))
   expect(baseline(data, columns).pairs).toEqual([])
 })
@@ -103,10 +103,11 @@ test('T05 · six potential pairs, five ambiguous rows and no multiplication', ()
 async function session(left: string, right: string) {
   const instance = new Session()
   let revision = 0
-  const send = async (action: Action) => (await instance.handle({ revision: ++revision, action })).data
+  await instance.handle({ state: 0, revision: ++revision, action: { kind: 'goal', goal: 'matched' } })
+  const send = async (action: Action) => (await instance.handle({ state: instance.state, revision: ++revision, action })).data
   for (const side of ['L', 'R'] as const) {
     const bytes = new TextEncoder().encode('ID\n' + (side === 'L' ? left : right)).buffer
-    await send({ kind: 'open', side, format: 'csv', bytes })
+    await send({ kind: 'open', side, source: { name: side === 'L' ? 'main.csv' : 'lookup.csv' }, format: 'csv', bytes })
   }
   await send({ kind: 'rank' })
   const first = await send({ kind: 'confirm', columns }) as Page
@@ -138,7 +139,7 @@ test('T04 · allowing zero is a reversible policy change', async () => {
 
 test('T06/T07 · every rule mask, both placeholder policies, complete report and export restored by undo', async () => {
   const { first, send, preview, apply } = await session('07\n7\n003\nX\n A\u200b\u00a0\n0\nB\nb', '7\n3\nX\na\n0\nB')
-  const baselineBytes = await send({ kind: 'export' })
+  const baselineBytes = await send({ kind: 'export', book: 'audit' })
   for (let mask = 0; mask < 64; ++mask) {
     for (const placeholders of [defaults.placeholders, []]) {
       const enabled = rules.filter((_, i) => mask & (1 << i))
@@ -149,23 +150,23 @@ test('T06/T07 · every rule mask, both placeholder policies, complete report and
       expect(await send({ kind: 'undo' })).toEqual(first)
     }
   }
-  expect(await send({ kind: 'export' })).toEqual(baselineBytes)
+  expect(await send({ kind: 'export', book: 'audit' })).toEqual(baselineBytes)
 })
 
 test('T02 · boundary evidence names the problem and the next action for each detector', () => {
   const checks: [string, Tables, Rule[], string, string][] = [
     ['J02', tables([' A '], ['A']), ['J02'], 'ordinary spaces', 'edge spaces'],
     ['J03', tables([-999999999999999], ['-999999999999999']), ['J03'], 'integer', 'unpadded'],
-    ['J04', tables(['Y'], [['X', 1], ['X', 1]]), [], 'right ID', 'agree'],
+    ['J04', tables(['Y'], [['X', 1], ['X', 1]]), [], 'lookup ID', 'agree'],
     ['J05', tables(['\u0085\u2060'], [null]), [], 'whitespace', 'real ID'],
     ['J06', tables(['\u202f#N/A'], ['#n/a']), [], 'placeholder', 'legitimate'],
     ['J07', tables(['0001'], ['01']), ['J07'], 'digit strings', 'fixed widths'],
     ['J08', tables(['A'], ['B']), [], 'overlap', 'known record'],
     ['J09', tables(['İ'], ['i\u0307']), ['J09'], 'Lowercasing', 'case'],
-    ['J10', tables([['X', 1], ['X', 2]], ['Y']), [], 'left ID', 'transactions'],
+    ['J10', tables([['X', 1], ['X', 2]], ['Y']), [], 'main ID', 'transactions'],
     ['J11', tables(['A\u00a0\u202fB'], ['A  B']), ['J11'], 'nonbreaking', 'edge spaces'],
     ['J12', tables(['A\u200b\u200c\u200d\u2060\ufeffB'], ['AB']), ['J12'], 'invisible', 'Joiners'],
-    ['J13', tables(['Z', 'Z'], ['Z', 'Z']), [], 'Both sides', 'specific ID'],
+    ['J13', tables(['Z', 'Z'], ['Z', 'Z']), [], 'Both files', 'specific ID'],
     ['J16', tables(['7', '07'], ['7']), ['J07'], 'Distinct original', 'cannot pair'],
     ['J17', tables(['1e255'], ['1' + '0'.repeat(255)]), [], 'Exponent text', 'original text']
   ]
@@ -173,8 +174,8 @@ test('T02 · boundary evidence names the problem and the next action for each de
     const finding = diagnoseWith(data, enabled).find(f => f.code === code)!
     expect(finding.reason, code).toContain(reason)
     expect(finding.action, code).toContain(action)
-    if (code === 'J04') expect(finding.notes.get('R:2')).toContain('other fields agree')
-    if (code === 'J10') expect(finding.notes.get('L:2')).toContain('other fields conflict')
+    if (code === 'J04') expect(finding.notes.get('R:2')).toMatchObject({ agreement: ['', 'agree'] })
+    if (code === 'J10') expect(finding.notes.get('L:2')).toMatchObject({ agreement: ['conflict', ''] })
     if (code === 'J17') expect(finding.notes.get('L:2')).toContain('possible opposite value')
     if (code === 'J07') expect(finding.rows).toEqual(['L:2', 'R:2'])
   }
@@ -184,11 +185,11 @@ test('T07 · preserve a nonbaseline approval across a second apply and both undo
   const { send, first, preview, apply } = await session('A \nB\n0', 'A\nb\n0')
   const one = await preview({ ...defaults, enabled: ['J02'] })
   const approved = await apply(one.preview!)
-  const exportOne = await send({ kind: 'export' })
+  const exportOne = await send({ kind: 'export', book: 'audit' })
   const two = await preview({ enabled: ['J02', 'J09'], placeholders: [] })
-  expect(two.changes).toEqual({ kept: [1, 1], atRisk: [0, 0], recovered: [2, 2], unresolved: [0, 0] })
+  expect(two.changes).toEqual({ pairCounts:{kept:1,atRisk:0,recovered:2,unresolved:0}, kept: [1, 1], atRisk: [0, 0], recovered: [2, 2], unresolved: [0, 0] })
   expect((await apply(two.preview!)).report?.current.cleaned).toEqual([3, 3])
   expect(await send({ kind: 'undo' })).toEqual(approved)
-  expect(await send({ kind: 'export' })).toEqual(exportOne)
+  expect(await send({ kind: 'export', book: 'audit' })).toEqual(exportOne)
   expect(await send({ kind: 'undo' })).toEqual(first)
 })

@@ -1,8 +1,9 @@
 import * as XLSX from 'xlsx'
 import { expect, test, vi } from 'vitest'
+import { amountColumn } from '../src/io/amounts'
 import { baseline } from '../src/engine/match'
 import { suggest } from '../src/engine/suggest'
-import { workbook } from '../src/io/export'
+import { workbook, measure, ledgers } from './fixtures/workbooks'
 import { openTable } from '../src/io/read'
 import { raw } from '../src/view/html'
 import { table } from './fixtures/tables'
@@ -57,9 +58,10 @@ test.each(['#SPILL!', '#CALC!', '#N/A'])('include a trailing %s error in preview
   const b = baseline(tables, columns)
   expect(b.pairs).toEqual([['L:2', 'R:2']])
   expect(b.rows[1]).toMatchObject({ outcome: 'excluded', projection: { id: 'L:3', original: { kind: 'error' } } })
-  const { Summary, Left } = XLSX.read(workbook({ tables, columns, baseline: b, approved: b, ranking: suggest(tables) })).Sheets
-  expect(Summary.D17.v).toBe(2)
-  expect([Left.A3.v, Left.C3.v, Left.D3.v, Left.I3.v, Left.M3.v]).toEqual(['L:3', error, error, 'excluded', error])
+  const sheets = XLSX.read(workbook({ tables, columns, baseline: b, approved: b, ranking: suggest(tables) })).Sheets
+  const { main: Left } = ledgers(sheets)
+  expect(measure(sheets.Summary, 'Accounted rows')[0]).toBe(2)
+  expect([Left.A3.v, Left.C3.v, Left.D3.v, Left.I3.v, Left.O3.v]).toEqual([3, error, error, 'Excluded', error])
 })
 
 test.each([
@@ -144,4 +146,70 @@ test('reject inconsistent ZIP data descriptors without logging file-derived size
     expect(result).toMatchObject({ ok: false, error: { code: 'archive' } })
     expect((await openTable(withDescriptor(false), 'xlsx', 'L')).ok).toBe(true)
   } finally { log.mockRestore() }
+})
+
+test.each([
+  ['comment splits an integer ID', '<v>4<!-- note -->2</v>'],
+  ['second stored value', '<v>4</v><v>2</v>'],
+  ['commented-out cell', '<v>42</v>']
+])('reject ambiguous worksheet XML before it can introduce a false pair · %s', async (label, value) => {
+  const cell = '<c r="A2">' + value + '</c>'
+  const bytes = worksheet(label === 'commented-out cell' ? '<!--' + cell + '-->' : cell)
+  const result = await openTable(bytes, 'xlsx', 'R')
+  if (result.ok) {
+    const snapshot = baseline([table('L', [4, 42]), result.data.table], [0, 0])
+    expect(snapshot.pairs).toEqual([])
+  } else expect(result.error.code).toBe('fidelity')
+})
+
+test('a spaced end tag must not turn a payment into a skipped blank', async () => {
+  const bytes = worksheet('<c r="A2"><v>42</v ></c>', '<c r="A3"><v>20</v></c>')
+  const result = await openTable(bytes, 'xlsx', 'R')
+  if (!result.ok) return expect(result.error.code).toBe('fidelity')
+  const { profile } = await amountColumn(result.data.table, bytes, 0)
+  expect(profile).toEqual({ number: 2, blank: 0, invalid: 0 })
+})
+
+function styledDate(path: string, from: string, to: string) {
+  const book = XLSX.utils.book_new()
+  const sheet = XLSX.utils.aoa_to_sheet([['ID'], [42]])
+  sheet.A2.z = 'm/d/yy'
+  XLSX.utils.book_append_sheet(book, sheet, 'Data')
+  const zip = XLSX.CFB.read(XLSX.write(book, { type: 'buffer' }), { type: 'buffer' })
+  const part = XLSX.CFB.find(zip, '/xl/' + path + '.xml')
+  const xml = Buffer.from(part.content).toString()
+  expect(xml).toContain(from)
+  part.content = Buffer.from(xml.replace(from, to))
+  part.size = part.content.length
+  return Uint8Array.from(XLSX.CFB.write(zip, { type: 'buffer', fileType: 'zip' })).buffer
+}
+
+test('an ordinary built-in date style stays readable and ineligible', async () => {
+  const bytes = styledDate('worksheets/sheet1', 's="1"', 's="1"')
+  const result = await openTable(bytes, 'xlsx', 'R')
+  expect(result).toMatchObject({ ok: true, data: { table: { rows: [{ cells: [{ kind: 'date' }] }] } } })
+})
+
+test.each([
+  ['worksheets/sheet1', 's="1"', 's="01"'],
+  ['worksheets/sheet1', 's="1"', 's=\n"1"'],
+  ['worksheets/sheet1', 's="1"', 's="99"'],
+  ['styles', 'numFmtId="14"', 'numFmtId=\n"14"'],
+  ['styles', '<xf numFmtId="14"', '<xf\tnumFmtId="14"']
+])('a lost date style cannot create a pair or payment · %s %s to %j', async (path, from, to) => {
+  const bytes = styledDate(path, from, to)
+  const result = await openTable(bytes, 'xlsx', 'R')
+  if (!result.ok) return expect(result.error.code).toBe('fidelity')
+  const { pairs } = baseline([table('L', [42]), result.data.table], [0, 0])
+  const { profile } = await amountColumn(result.data.table, bytes, 0)
+  expect({ pairs, profile }).toEqual({ pairs: [], profile: { number: 0, blank: 0, invalid: 1 } })
+})
+
+test('numeric evidence follows the relocated relationship and rejects a fraction rounded during parsing', async () => {
+  const bytes = relocateSheet(worksheet('<c r="A2"><v>2.5E-1</v></c>', '<c r="A3"><v>0.100000000000000001</v></c>'))
+  const input = await openTable(bytes,'xlsx','R')
+  if (!input.ok) throw new Error('fixture')
+  const result = await amountColumn(input.data.table,bytes,0)
+  expect([...result.tokens]).toEqual([[2,'2.5E-1'],[3,'0.100000000000000001']])
+  expect(result.profile).toEqual({number:1,invalid:1,blank:0})
 })

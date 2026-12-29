@@ -1,5 +1,7 @@
 # Sample walkthrough
 
+This is the original diagnosis walkthrough. For current v1.2 examples of all four goals, see [v1.2 worked examples](18-walkthrough-v1.2.md).
+
 The figures below come from the bundled `erp-export.csv` and `app-export.csv` run through `Session`, the same engine path used by the page. Each file has 40 data rows and four fields. Row references include the header: the first data row is `L:2` or `R:2`.
 
 ## 1. Load the sample files

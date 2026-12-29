@@ -15,6 +15,10 @@ export function button(label: string, click: (button: HTMLButtonElement) => void
   b.onclick = () => click(b)
   return b
 }
+export function figures(items: [number,string][]) {
+  return el('div','figures',...items.map(([n,label])=>el('div','',el('strong','',String(n)),el('span','',label))))
+}
+
 export function heading(title: string, hint: string): HTMLElement {
   const h = el('h1', '', title)
   h.tabIndex = -1
@@ -29,12 +33,13 @@ export function select(label: string, values: string[], value: number): HTMLLabe
 export function table(caption: string, headings: string[], rows: (string | Node)[][]): HTMLElement {
   const head = el('tr')
   for (const text of headings) {
-    const th = el('th', '', text)
+    const th = el('th', text.startsWith('Partial total (') ? 'partial' : '', text)
     th.scope = 'col'
     head.append(th)
   }
   const body = el('tbody')
-  for (const fields of rows) body.append(el('tr', '', ...fields.map(field => el('td', '', field))))
+  const partial = headings.findIndex(h=>h.startsWith('Partial total ('))
+  for (const fields of rows) body.append(el('tr', '', ...fields.map((field,i) => el('td', i === partial ? 'partial' : '', field))))
   const region = el('div', 'scroll', el('table', '', el('caption', '', caption), el('thead', '', head), body))
   region.setAttribute('role', 'region')
   region.setAttribute('aria-label', caption)
@@ -42,8 +47,8 @@ export function table(caption: string, headings: string[], rows: (string | Node)
   return region
 }
 export const sides = ['L', 'R'] as const
-export const sideName = (s: Side): string => s === 'L' ? 'Left' : 'Right'
-export const column = (name: string, i: number): string => (i + 1) + ' · ' + (name || '(blank)')
+export const sideName = (s: Side): string => s === 'L' ? 'Main file' : 'Lookup file'
+export { columnName as column } from '../labels'
 export { cellText as raw } from '../engine/model'
 export const typed = (key: Key): string => key[0] + ' ' + visible(String(key[1]))
 export function visible(text: string): string {

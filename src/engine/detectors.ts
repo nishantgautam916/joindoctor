@@ -1,13 +1,14 @@
 import { rules } from './model'
-import type { Code, Context, Finding, Group, Policy, Projection, Row, RowId, Rule, Snapshot } from './model'
+import type { Code, Context, Finding, Fact, Group, Policy, Projection, Row, RowId, Rule, Snapshot } from './model'
 import { scientific } from './keys'
+import { collapsing } from './merge'
 import { members } from './match'
 import { warning } from './suggest'
 
 export const labels: Readonly<Record<Code, string>> = Object.freeze({
-  J02: 'Trim outer spaces', J03: 'Write numbers as text', J04: 'Repeated right ID',
+  J02: 'Trim outer spaces', J03: 'Write numbers as text', J04: 'Repeated lookup ID',
   J05: 'Missing ID', J06: 'Placeholder ID', J07: 'Strip leading zeros',
-  J08: 'Check column choice', J09: 'Lowercase text', J10: 'Repeated left ID',
+  J08: 'Check column choice', J09: 'Lowercase text', J10: 'Repeated main ID',
   J11: 'Replace nonbreaking spaces', J12: 'Remove invisible marks',
   J13: 'Many-to-many group', J16: 'Cleanup collision', J17: 'Scientific notation'
 })
@@ -15,17 +16,17 @@ export const labels: Readonly<Record<Code, string>> = Object.freeze({
 const advice: Readonly<Record<Code, readonly [string, string]>> = {
   J02: ['Removing outer ordinary spaces helps align different IDs.', 'Check whether edge spaces matter.'],
   J03: ['A stored integer and text can share a decimal spelling.', 'Confirm that the unpadded number identifies the record.'],
-  J04: ['The right ID occurs more than once.', 'Check whether the other fields agree. Resolve conflicts at source.'],
+  J04: ['The lookup ID occurs more than once.', 'Check whether the other fields agree. Repeated lookup rows can share a unique main row when keeping every lookup row or everything from both files.'],
   J05: ['Only whitespace, invisible marks or controls remain.', 'Supply a real ID. Blanks cannot pair.'],
   J06: ['The placeholder list also catches IDs with hidden marks or controls.', 'Edit the list only for legitimate IDs and check for repeats.'],
   J07: ['Removing zeros from digit strings helps align IDs.', 'Check fixed widths and review any collisions.'],
   J08: ['There is no exact overlap or other columns give more unique pairs.', 'Check a known record. More matches can still mean the wrong ID.'],
   J09: ['Lowercasing text helps align different IDs.', 'Check that case is insignificant in both systems.'],
-  J10: ['The left ID occurs more than once.', 'Check the level of detail and keep legitimate transactions.'],
+  J10: ['The main ID occurs more than once.', 'Check for separate transactions. Repeated main rows can share a unique lookup row unless you choose Keep every lookup-file row.'],
   J11: ['Replacing nonbreaking spaces helps align IDs.', 'Check for edge spaces that also need trimming.'],
   J12: ['Removing invisible marks helps align IDs.', 'Review each character. Joiners can change meaning.'],
-  J13: ['Both sides repeat this ID. Every member stays in review.', 'Choose a more specific ID or reconcile the groups at source.'],
-  J16: ['Distinct original IDs on one side collapse into one group.', 'Keep distinguishing characters or correct the source. This group cannot pair.'],
+  J13: ['Both files repeat this ID. Every member stays in review.', 'Choose a more specific ID or reconcile the groups at source.'],
+  J16: ['Distinct original IDs within a file collapse into one group.', 'Keep distinguishing characters or correct the source. This group cannot pair.'],
   J17: ['Exponent text is held. Numeric display formatting alone does not change the stored ID.', 'Request original text if digits are uncertain. Expansions are for inspection only.']
 }
 
@@ -41,7 +42,7 @@ function duplicateNote(ids: readonly RowId[], index: Map<RowId, Row>, column: nu
   const signature = (id: RowId) => JSON.stringify(index.get(id)!.cells.map((cell, i) =>
     i === column ? null : [cell.kind, cell.value, cell.formula]))
   const first = signature(ids[0])
-  return ids[0][0] + ' other fields ' + (ids.every(id => signature(id) === first) ? 'agree' : 'conflict')
+  return ids.every(id => signature(id) === first) ? 'agree' : 'conflict'
 }
 
 export function newRepeat(ids: readonly RowId[], previous: ReadonlyMap<RowId, Group>): boolean {
@@ -49,7 +50,7 @@ export function newRepeat(ids: readonly RowId[], previous: ReadonlyMap<RowId, Gr
   return ids.length > 1 && (!first || ids.some(id => previous.get(id) !== first))
 }
 
-type Add = (code: Code, id: RowId, note?: string) => void
+type Add = (code: Code, id: RowId, note?: Fact) => void
 
 function grouped(context: Context, projected: Map<RowId, Projection>, add: Add): void {
   const { tables, columns, impact, approved } = context
@@ -60,9 +61,9 @@ function grouped(context: Context, projected: Map<RowId, Projection>, add: Add):
     const ids = [...g.left, ...g.right]
     if (l > 1 || r > 1) {
       const code = l > 1 ? (r > 1 ? 'J13' : 'J10') : 'J04'
-      const note = [l + ' left × ' + r + ' right = ' + l * r + ' potential pairs',
-        newRepeat(g.left, prior) && 'new left repeat', newRepeat(g.right, prior) && 'new right repeat',
-        duplicateNote(g.left, inputs, columns[0]), duplicateNote(g.right, inputs, columns[1])].filter(Boolean).join(' · ')
+      const note: Fact = { counts: [l, r], fresh: [newRepeat(g.left, prior), newRepeat(g.right, prior)],
+        agreement: [duplicateNote(g.left, inputs, columns[0]), duplicateNote(g.right, inputs, columns[1])],
+        collapsed: collapsing(g, id => projected.get(id)!.original) }
       for (const id of ids) {
         add(code, id, note)
         if (g.collision) add('J16', id, note)
@@ -126,7 +127,7 @@ export type Detector = (context: Context) => readonly Finding[]
 export function diagnose(context: Context): readonly Finding[] {
   const { impact: { proposed }, ranking, columns } = context
   const projected = new Map(proposed.rows.map(r => [r.projection.id, r.projection]))
-  const findings = new Map<Code, Map<RowId, string>>()
+  const findings = new Map<Code, Map<RowId, Fact>>()
   const add: Add = (code, id, note = '') => {
     let notes = findings.get(code)
     if (!notes) findings.set(code, notes = new Map())
@@ -137,9 +138,7 @@ export function diagnose(context: Context): readonly Finding[] {
   const check = warning(ranking, columns)
   if (check) {
     const alt = check.alternative
-    const note = alt ? 'Compare columns L' + (alt.columns[0] + 1) + ' and R' + (alt.columns[1] + 1) +
-      ' · ' + alt.unique + ' unique pairs' + (alt.samples.length ?
-        ' · sample rows ' + alt.samples.map(pair => pair.join(' ↔ ')).join(', ') : '') : 'No shared exact IDs'
+    const note = alt ?? 'No shared exact IDs'
     for (const id of projected.keys()) add('J08', id, note)
   }
   return Array.from(findings, ([code, notes]) => {

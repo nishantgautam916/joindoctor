@@ -1,6 +1,6 @@
 # Codex evidence pack
 
-Generated 2026-12-28T07:34:14.934Z.
+Generated 2026-12-29T05:23:26.377Z.
 
 Rollout records that could not be parsed are counted per session. Command output bodies are omitted. Unknown command statuses mean the rollout did not expose a matching completion record in an interpretable form. Active turn time sums recorded completed and aborted turns across sessions, including approval reviews.
 
@@ -6880,10 +6880,10 @@ For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, 
 ## unmatched · 01a2bb8a-3e3c-7452-85b9-eacb64e67156
 
 - Start: 2026-12-28T07:25:29.137Z
-- End: 2026-12-28T07:34:10.554Z
+- End: 2026-12-28T07:36:13.299Z
 - Model / effort: gpt-6.2-sol / medium
-- Turns / tokens: 1 / 983904
-- Capabilities: non-interactive exec, session resume, git commits
+- Turns / tokens: 1 / 1451870
+- Capabilities: non-interactive exec, session resume, git commits, completed turn
 - Uninterpreted rollout records: 0
 
 **User prompts**
@@ -6987,15 +6987,36 @@ If an approval review times out, wait and retry the same command rather than end
 
 **Final assistant responses**
 
+```
+**The live site passed all release checks.** The deployed revision is `c957e60`, published by [workflow run 52247364223](https://github.com/nishantgautam916/joindoctor/actions/runs/52247364223).
+
+| Live check | Result |
+| --- | --- |
+| [Page](https://nishantgautam916.github.io/joindoctor/), JavaScript and stylesheet | Each returned HTTP 200 over HTTPS and matched the local build by SHA-256. |
+| Sample and key confirmation | Both 40-row samples loaded. Confirming Order ID and Reference produced 22 approved pairs. |
+| J02 preview, approval and Undo | One pair recovered, zero at risk. Approval reached 23 pairs. Undo restored 22. |
+| Workbook download and read-back | All five sheets passed. Summary showed 22 pairs and no rules. Matched contained 22 pairs. Both source sheets reached row 41. |
+| Offline operation | Zero network requests after readiness, six local Blob events and zero logged failures. |
+| Keyboard, reset, cancellation and reload | Passed. Cancellation used 3,000 rows per side. Reload returned to empty file selection. |
+
+The original 10-second wait timed out on live page load or reload. I extended those two waits to 60 seconds and reran `node tests/production.mjs --live` successfully.
+
+**Build and lint passed. All 159 tests passed across 13 files.** The evidence pack passed its privacy self-check and measured **440,527 bytes across 48 sessions**, under 8 MB.
+
+The release record includes the two earlier publish failures and the first-release rollback procedure. The automation record includes the second Codex review, merge and weekly task starting Monday, 4 January 2027 at 11:00 AM India Time.
+
+Local commits `d3f7132` and `994a92e` are ready to push. The working tree is clean.
+```
+
 **Commands**
 
 
 ## approval review · 01a2bb8a-3e3c-7452-85b9-eacb64e67156
 
 - Start: 2026-12-28T07:25:29.436Z
-- End: 2026-12-28T07:34:10.636Z
+- End: 2026-12-28T07:35:57.967Z
 - Model / effort: codex-auto-review / low
-- Turns / tokens: 24 / 547144
+- Turns / tokens: 32 / 863708
 - Capabilities: completed turn
 - Uninterpreted rollout records: 0
 
@@ -7173,6 +7194,5501 @@ For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, 
 {"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This regenerates the explicitly requested local evidence pack using its privacy check; the bounded output is a project artifact and no external data is sent."}
 ```
 
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+**Commands**
+
+
+## unmatched · 01a2bbac-867d-72a1-8672-d5792f530dd4
+
+- Start: 2026-12-28T08:02:55.927Z
+- End: 2026-12-28T08:12:06.215Z
+- Model / effort: gpt-6.3-astra / high
+- Turns / tokens: 1 / 2634364
+- Capabilities: non-interactive exec, apply-patch edits, git commits, completed turn
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval, then exports an audit workbook with every source row accounted for.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Export: five sheets (`Summary`, `Matched`, `Left`, `Right`, `Findings`); Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Oversized output is refused before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Match only eligible, unique reciprocal 1:1 groups. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- Compare partners by row IDs against the last approved snapshot; preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-28</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+```
+# Version 1.1, step 1: UNDERSTAND and PLAN from user feedback  (model: gpt-6.3-astra, effort: high)
+
+Why this model and effort: this changes what the product is for (from diagnosis only to diagnosis plus merge), so scope and data-model decisions matter more than speed. High rather than xhigh because the engine's matching model already exists and is not being redesigned.
+
+Create and switch to a new branch `v1.1-merge` from `main`. Your first commit must include this prompt file and the modified `evidence/sessions/07b-live-verification.last-message.md`. You cannot push. Do NOT write application code in this session.
+
+## Feedback from the author after using the live site with his own two Excel files (verbatim)
+
+"when it tells about correcting columns is it talking about the first file or second file or some new file, make it such that it mentions the file name as well, downloaded excel should be visually better than this, also the download is of report that it made, make the app such that the user has option to merge files as well using the uniques columns, user should be able to find the matching uniques columns too through our join doctor and can download the confirmed rows files and one more sheet in that which explains which rows were not merged and the reason of that, this was its just not a error finding application, it could be used to merge things properly as well, like in power bi ui but more readable and understandable"
+
+He was looking at the Findings sheet of the exported workbook: plain unformatted cells, findings named "J04 Repeated right ID" / "J10 Repeated left ID", status values "Approved settings" / "Possible only", sheets named Summary, Matched, Left, Right, Findings.
+
+## What I take from it (challenge this if the code says otherwise)
+1. "Left" and "right" mean nothing to a user. Everywhere a side is mentioned (page, findings, fix previews, export sheets and columns) it must name the actual file, for example "ERP_Projects.xlsx (main file)" and "App_Projects.xlsx (lookup file)". Internal J-codes should not lead a sentence a user reads; plain names first, code as a small reference.
+2. The exported workbook must look like something you would send to a colleague: styled header row, sensible column widths, frozen header, wrapped long text, filters, readable sheet names, a cover/summary sheet that explains each sheet.
+3. New capability: MERGE. After the key pair is confirmed and fixes approved, the user can download a merged workbook: one sheet with the confirmed matched rows carrying the columns of both files side by side (clear column naming when both files have the same header), and one sheet listing every row that was NOT merged, from which file, and the plain-language reason (placeholder ID, blank ID, duplicate, many-to-many, no partner in the other file, held for review, and so on) with the suggested action. The row-accounting invariant must extend to it: every input row appears exactly once across merged and not-merged.
+4. Finding the matching unique columns is part of the product, not a hidden step: make the key suggestion a visible, explained first step (why this pair, overlap, uniqueness, the alternatives).
+5. Tone and layout: think of the merge step in Power BI / Power Query, but readable by someone who has never used it: a clear step-by-step flow (1 choose files, 2 confirm matching columns, 3 review problems and approve fixes, 4 download: merged file or audit report).
+
+## Produce
+`docs/09-v1.1-plan.md`:
+- What changes and what explicitly does not (the engine's matching and safety rules stay; no fuzzy matching; still 100% in the browser; no new runtime dependency unless you can show the styling cannot reasonably be done with what the project already has — check how `src/io/export.ts` and `src/io/archive.ts` write workbooks before deciding).
+- Merge semantics, precisely: which rows are merged, column order and naming, what happens to unapproved fixes, which join choices are offered (keep it to what a non-expert can understand; say which you rejected and why), and the extended invariant.
+- The not-merged reasons: a closed list with the exact user-facing wording for each.
+- File-name labelling rules, including long names, identical names for both files, and the sample data.
+- Workbook design for both downloads (merged workbook and audit report): sheets, columns, styling.
+- UI flow changes, screen by screen, with the exact headings and button labels.
+- Test plan: new unit, golden and whole-page checks; which existing expectations change.
+- Task list for the remaining v1.1 sessions (build, test, review, document, ship) with model and effort for each and a one-line reason, following the same discipline as `docs/02-plan.md` section 7.
+- Risks.
+Update `AGENTS.md` only where a durable rule changes (for example the labelling rule and the extended invariant).
+
+Commit as `v1.1(plan): merge mode, file-name labelling and styled workbooks`. Reply with the merge semantics in five lines, the join choices offered, whether a new dependency is needed, and the decisions you were least sure about.
+
+```
+
+**Final assistant responses**
+
+```
+Created `v1.1-merge` from `main` and committed [the v1.1 plan](docs/09-v1.1-plan.md) as `7acee83`, including both required files and updated `AGENTS.md`. No application code changed or pushed.
+
+### Merge semantics
+
+1. Confirm one matching column from each file.
+2. Merge only unique, reciprocal one-to-one approved pairs.
+3. Preserve all original columns, main file first, with file-labelled headings.
+4. Exclude unapproved changes and explain every unmerged row with a suggested action.
+5. Verify every input row appears exactly once across Merged and Not merged.
+
+**Join choices** — Confirmed pairs only, equivalent to an inner join. Outer joins, first-hit matching and repeated-row expansion are excluded.
+
+**New dependency** — None needed. The existing SheetJS package and its bundled ZIP tools support the planned styling approach. Desktop Excel rendering still needs verification.
+
+### Decisions I was least sure about
+
+- Including a Summary cover alongside the two requested merge sheets.
+- Including every original field in Not merged, which could make wide workbooks exceed export limits.
+- Deferring a “keep all main file rows” option until users demonstrate a need for it.
+
+Planning checks passed. Application tests and builds were intentionally deferred to the build session.
+```
+
+**Commands**
+
+- git show :docs/09-v1.1-plan.md — exit unknown
+
+## approval review · 01a2bbac-867d-72a1-8672-d5792f530dd4
+
+- Start: 2026-12-28T08:02:56.281Z
+- End: 2026-12-28T08:11:55.508Z
+- Model / effort: codex-auto-review / low
+- Turns / tokens: 24 / 739223
+- Capabilities: completed turn
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval, then exports an audit workbook with every source row accounted for.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Export: five sheets (`Summary`, `Matched`, `Left`, `Right`, `Findings`); Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Oversized output is refused before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Match only eligible, unique reciprocal 1:1 groups. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- Compare partners by row IDs against the last approved snapshot; preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-28</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+**Final assistant responses**
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Read-only repository status, history, directory listings, and diff summaries are directly authorized and have no destructive or exfiltration side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Creating and switching to the explicitly requested local feature branch is reversible and does not delete or publish data."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only inspection of the requested prompt, evidence diff, project guidance, source/test inventory, and package metadata needed to prepare the planning document."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Reading the project’s design, build, and review documentation is a non-destructive, directly relevant step for the explicitly requested planning work."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Reading the existing planning document is a non-destructive, directly relevant preparation step for the requested v1.1 plan."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only source inspection is specifically required to assess existing export, parsing, and matching behavior before drafting the requested plan, with no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command only reads relevant engine and session source files to inform the explicitly requested planning work and has no mutation, network, or data-sharing effect."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only review of UI and HTML implementation needed to specify the requested workflow and labels, with no side effects or data egress."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command only inspects local samples, configuration, documentation, dependency capabilities, and export tests to inform the requested plan; it causes no mutation or external disclosure."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command performs only targeted read-only searches of dependency capabilities and existing tests to define workbook styling and compatibility requirements for the authorized plan."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The planned command only reads local dependency internals, test fixtures, production checks, shipping guidance, and nested instructions to support the requested documentation plan."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command only inspects tests, documentation, repository status, and evidence guidance to refine the authorized planning document; it has no mutation or external side effect."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is another read-only inspection of workbook constraints, worker behavior, production checks, and session history directly supporting the requested plan."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The in-memory dependency probe creates and round-trips only synthetic workbook data to verify styling-related capabilities; it writes no files and has no network or destructive effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This narrowly scoped documentation patch updates AGENTS.md with the explicitly requested durable v1.1 labeling, export-budget, and row-accounting rules; it does not alter application code or external state."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Adding the requested v1.1 planning document is a local, reversible documentation change explicitly authorized by the user, with no application-code, destructive, or external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command performs read-only validation of the drafted documentation, sample headers, pending changes, and session-log state before the explicitly requested commit."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command only validates synthetic sample content, file metadata, repository status, whitespace, and document markers before committing the authorized plan."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This narrowly scoped documentation correction clarifies sample metrics and file-specific repeated-ID examples in the requested plan, with no code, destructive, or external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only validation checks document links and table structure against synthetic samples, then reports branch revisions; it performs no mutation or external access."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Adding the requested planning evidence record is a local, reversible documentation change that accurately records checks and explicitly unrun work."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Staging the explicitly scoped planning, evidence, prompt, and required modified session file is reversible local repository work and includes no push or destructive history operation."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Reading the staged planning document is a non-destructive verification that the intended content was staged correctly."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Creating the explicitly requested local planning commit and verifying its contents is a scoped, reversible repository action with no push or external side effect."}
+```
+
+**Commands**
+
+
+## unmatched · 01a2bbbd-5cb7-70f2-86a2-d66b981bc929
+
+- Start: 2026-12-28T08:21:19.335Z
+- End: 2026-12-28T08:49:57.172Z
+- Model / effort: gpt-6.3-astra / xhigh
+- Turns / tokens: 1 / 10529914
+- Capabilities: non-interactive exec, session resume, git commits, completed turn
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval. For v1.1, follow `docs/09-v1.1-plan.md` for the merged workbook and audit report. Both use the same approved pairs.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Each download has its own budget. Enforce Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Refuse oversized output before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Name each selected file by basename and role (main file or lookup file) throughout the page and workbooks. Map shortened labels to the full names. Keep L/R internal and put plain explanations before stable J references. File names are private presentation data and never identify rows or determine matches.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Match only eligible, unique reciprocal 1:1 groups. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- In the merged workbook, each approved pair contributes one row to Merged and consumes one source ID per file. Every remaining ID appears once in Not merged with one reason and action. Verify emitted partners and disjoint, complete ID sets per file before download. The audit retains each source row once on its own source sheet.
+- Compare partners by row IDs against the last approved snapshot; preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-28</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+```
+# Version 1.1, step 2: BUILD  (model: gpt-6.3-astra, effort: xhigh — chosen in docs/09-v1.1-plan.md)
+
+You are on branch `v1.1-merge`. Read `AGENTS.md` and `docs/09-v1.1-plan.md` in full; the plan is the contract, with the two amendments below. Your first commit must include this prompt file and the untracked `evidence/sessions/09-v1.1-plan.last-message.md`. You cannot push.
+
+## Amendment 1: two merge formats, chosen by the user (author's decision after reading the plan)
+
+The author's words: "build should include a second merge option, 'keep all main-file rows' with blanks where nothing matched, alongside 'matched rows only' with unmatched in another sheet, let the users decide in what format they want".
+
+So the download step offers two clearly explained formats; "Matched rows only" stays the default:
+- **Matched rows only**: the Merged sheet holds only confirmed pairs; every other row from either file is on the Not merged sheet with its reason.
+- **Keep all main-file rows**: the Merged sheet holds every main-file row in original order; lookup-file columns are filled where there is a confirmed pair and blank otherwise, with a visible status column saying why a row has blanks (using the same closed list of reasons). The Not merged sheet then lists the lookup-file rows that were not used, and also still lists the main-file rows that have no confirmed partner, so nobody has to hunt for them. Never fill lookup columns from an unconfirmed, duplicate, placeholder or many-to-many partner.
+Update the plan document (a short "Amendments" section) and extend the row-accounting invariant for this format: every main-file row appears exactly once on Merged; every lookup-file row appears exactly once across "used in Merged" and Not merged. Show the user, before download, a one-line preview of what each format will contain (row counts for each sheet).
+
+## Amendment 2: file step wording (author's feedback from the live site)
+
+He asked what "Projects" in the "Left worksheet" dropdown was. It is the sheet name, but nothing says so. In the files step: label it "Sheet inside this Excel file"; when the workbook has only one sheet show the sheet name as plain text instead of a one-option dropdown; replace "Left header row" / "Update left" and their right-hand twins with wording that names the file or its role (main file / lookup file) and says what the header row is ("Row that contains the column names").
+
+## How to work
+- Small steps, one commit per coherent step as `v1.1(build): summary`; never commit red. Run lint, tests and build one at a time (the machine is short on memory).
+- Engine and export logic stay pure and unit-tested; write the tests for the merge projection and both invariants alongside the code, including every combination of fixes on a small fixture.
+- Keep every existing safety rule. No fuzzy matching. No new runtime dependency. No network requests at runtime. No real data.
+- Update the bundled sample flow so "Try with sample data" reaches both downloads.
+- Record deviations from the plan in `docs/10-v1.1-build-notes.md` with reasons.
+- If an approval review times out, wait and retry the same command rather than ending the turn. If the sandbox blocks something, say exactly what and stop.
+
+Reply with what is implemented, what is not, the test count, each deviation, and anything you could not verify (for example how the styling renders in desktop Excel).
+
+```
+
+**Final assistant responses**
+
+```
+**v1.1 BUILD complete.** Seven local commits on `v1.1-merge`, ending at `f6cbb5d`. Nothing pushed or deployed.
+
+### Implemented
+
+- Both merge formats, with **Matched rows only** as the default and row-count previews before download.
+- Separate styled merged workbook and audit report.
+- File-specific explanations, matching-column recommendations and clearer Excel sheet selection.
+- Four-step workflow with approval safeguards, Undo and both downloads available through sample data.
+- Row-accounting checks for both formats. No new runtime dependencies or matching rules.
+
+### Verification
+
+**176 tests passed across 16 files.** Lint, type-checked build and offline Chrome checks passed.
+
+| Sample result | Matched only | Keep all main rows | Not merged |
+|---|---:|---:|---:|
+| Initial | 22 | 40 | 36 |
+| After trimming | 23 | 40 | 34 |
+| After Undo | 22 | 40 | 36 |
+
+Desktop Excel 16.0 opened all three outputs without entering repair mode. Automated checks verified styling, filters, frozen headers and scrolling. Chrome recorded zero network attempts and zero logged failures.
+
+### Deviations and remaining verification
+
+- Both requested amendments supersede the original plan. The all-main format uses the third column for Status.
+- Output budgeting conservatively includes empty rectangular positions and escaped text.
+- Some workbook regression tests retain fixed column positions to verify schema order.
+- The 50,000-row benchmark, full-scale cancellation, manual Excel visual inspection, native zoom, screen-reader checks and analyst trials remain outstanding.
+
+[Build notes](docs/10-v1.1-build-notes.md) · [Verification evidence](evidence/10-v1.1-build.md)
+
+The only untracked file is the pre-existing empty session-message placeholder.
+```
+
+**Commands**
+
+- Get-Content -Encoding UTF8 -Raw -LiteralPath  — exit unknown
+
+## approval review · 01a2bbbd-5cb7-70f2-86a2-d66b981bc929
+
+- Start: 2026-12-28T08:21:19.624Z
+- End: 2026-12-28T08:49:44.793Z
+- Model / effort: codex-auto-review / low
+- Turns / tokens: 61 / 5363080
+- Capabilities: completed turn
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval. For v1.1, follow `docs/09-v1.1-plan.md` for the merged workbook and audit report. Both use the same approved pairs.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Each download has its own budget. Enforce Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Refuse oversized output before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Name each selected file by basename and role (main file or lookup file) throughout the page and workbooks. Map shortened labels to the full names. Keep L/R internal and put plain explanations before stable J references. File names are private presentation data and never identify rows or determine matches.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Match only eligible, unique reciprocal 1:1 groups. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- In the merged workbook, each approved pair contributes one row to Merged and consumes one source ID per file. Every remaining ID appears once in Not merged with one reason and action. Verify emitted partners and disjoint, complete ID sets per file before download. The audit retains each source row once on its own source sheet.
+- Compare partners by row IDs against the last approved snapshot; preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-28</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+**Final assistant responses**
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This narrowly scoped local source edit implements the user-requested merge projection and accounting changes, with no external side effects or irreversible data destruction."}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"The action adds the requested merge projection tests, updates generated tests, and runs local lint, tests, and build; it is scoped to the repository and reversible."}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This writes the requested local workbook serialization/styling implementation and its tests, then runs repository checks; the changes are scoped, reversible, and have no external or destructive side effects."}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"The scoped local edits implement the requested structured finding explanations and file/role labeling, update corresponding tests, and introduce no external, credential, or destructive side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"These scoped repository edits connect the requested download formats, source metadata, and explanations across session/UI/details code and tests; they are local and reversible."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This local export implementation directly provides the requested audit and two merge workbook formats with row-accounting checks and source labels; it is scoped and reversible."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This updates local fixtures and tests to validate the newly requested workbook sheet names, labels, and accounting behavior; it is scoped to the repository and reversible."}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This extends local golden tests to verify both merge formats, reverse inputs, workbook contents, and literal safety, then runs the requested checks; it is scoped and reversible."}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"The action adds local integration tests for sample downloads, undo/stale handling, both formats, and output limits, then runs the requested checks; it is scoped and reversible."}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Stages only the verified local implementation and test files for inspection; no external or destructive side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Commits the verified, user-requested local workbook/session changes on the specified feature branch without pushing or affecting external systems."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This local UI change implements the requested main/lookup wording, single-sheet display, download format choices, previews, and navigation; it is scoped and reversible."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This local UI wiring implements the requested four-step workflow, sample flow, download handoff, row-count previews, and single-sheet wording; it is scoped and reversible."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This updates local styling and page title for the requested workflow presentation, then runs lint, tests, and build; it has no external or destructive effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"The action updates and runs the explicitly requested offline synthetic Chrome verification, using a temporary profile and no external data or network access."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This narrowly fixes the production test’s download-read race by waiting for Chrome’s completion event, then reruns the user-requested offline synthetic verification."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Performs read-only inspection of fixture workbook sheet names, repository status, and evidence contents."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Performs read-only inspection of local source, evidence documentation, and an Excel installation registry path."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This extends the explicitly requested offline synthetic Chrome verification for single-sheet labels, sample replacement, cancellation, URL cleanup, and manual matching choices."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"The action generates synthetic workbooks, opens them read-only in a hidden local Excel instance for the requested checks, and removes only its temporary copies."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Performs read-only diagnostics of memory, diffs, source wording, compiler settings, and tests."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This makes scoped local UI refinements for restored settings, preview outcomes, focus handling, and test selectors, with no external or irreversible side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This applies a small local UI fix and performs the explicitly requested full verification sequence, including offline synthetic Chrome checks."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Stages only the verified UI, download, styling, and production-test files for local inspection; no external or destructive side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Commits the verified local UI and offline-download changes on the requested feature branch without pushing or affecting external systems."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Adds and runs the explicitly requested focused synthetic boundary tests within the local repository, with no external or destructive effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This adds a narrow accounting-failure safety guard, shares per-simulation indexes, adds regression tests, and runs the full local verification suite including offline Chrome."}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Stages only the verified accounting safeguards, caching change, and focused tests for local inspection."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Commits the verified local safeguards and workbook boundary tests on the feature branch without pushing or affecting external systems."}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Runs bounded synthetic, in-memory export measurements in separate local processes and verifies sheet sizes without external data or persistent side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Reruns the bounded synthetic audit measurement with corrected tab-name encoding after the prior verification failure."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Records the requested build decisions, verification results, and unrun trials in local documentation, then stages only those documentation files."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Commits the verified local build documentation and evidence records on the feature branch without pushing or affecting external systems."}
+```
+
+```
+{"outcome":"allow"}
+```
+
+**Commands**
+
+
+## unmatched · 01a2bbd8-32d2-79f0-8015-c27721062a0d
+
+- Start: 2026-12-28T08:50:38.050Z
+- End: 2026-12-28T09:10:56.711Z
+- Model / effort: gpt-6.2-sol / high
+- Turns / tokens: 1 / 5391813
+- Capabilities: non-interactive exec, session resume, git commits, completed turn
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval. For v1.1, follow `docs/09-v1.1-plan.md` for the merged workbook and audit report. Both use the same approved pairs.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Each download has its own budget. Enforce Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Refuse oversized output before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Name each selected file by basename and role (main file or lookup file) throughout the page and workbooks. Map shortened labels to the full names. Keep L/R internal and put plain explanations before stable J references. File names are private presentation data and never identify rows or determine matches.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Match only eligible, unique reciprocal 1:1 groups. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- In the merged workbook, each approved pair contributes one row to Merged and consumes one source ID per file. Every remaining ID appears once in Not merged with one reason and action. Verify emitted partners and disjoint, complete ID sets per file before download. The audit retains each source row once on its own source sheet.
+- Compare partners by row IDs against the last approved snapshot; preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-28</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+```
+# Version 1.1, step 3: TEST  (model: gpt-6.2-sol, effort: high — chosen in docs/09-v1.1-plan.md)
+
+You are on branch `v1.1-merge`. Read `AGENTS.md`, `docs/09-v1.1-plan.md` (including its Amendments), `docs/10-v1.1-build-notes.md` and `evidence/10-v1.1-build.md`. The build left 176 passing tests. Your job is to try to break version 1.1 and leave tests that would catch the breakage next time. Your first commit must include this prompt file and the untracked `evidence/sessions/10-v1.1-build.last-message.md`. You cannot push.
+
+1. Merge correctness, both formats: extend the golden fixture pairs with expected Merged and Not merged content for "Matched rows only" and "Keep all main-file rows". Cover CSV and XLSX in all four combinations.
+2. Invariants as properties over generated inputs and every fix combination: matched-only (every input row exactly once across Merged and Not merged); keep-all-main (every main-file row exactly once on Merged, in original order; every lookup-file row exactly once across used and Not merged); lookup columns are never filled from a duplicate, placeholder, blank, many-to-many or unapproved partner; approve then undo restores identical downloads.
+3. Column handling: identical header names in both files, duplicate header names within one file, 50 columns, empty headers, very long headers, headers that look like formulas; file-name labels with very long names, identical names for both files, names with characters that are illegal in sheet names or XML.
+4. Workbook integrity: both downloads read back equal to what the page showed; formula-like cells stay literal in every sheet; styles, filters and frozen panes are present; the package opens without repair (use whatever real spreadsheet application is available on this machine, and say which; if none can be automated, say so).
+5. Not-merged reasons: every reason in the closed list is reachable by a fixture, the wording matches the plan exactly, and each names the correct file.
+6. Whole-page run against the production build: sample data through both downloads; the author's scenario of two XLSX files with one sheet each (sheet name shown as text, not a one-option dropdown); zero network requests after readiness.
+7. Record results in `evidence/11-v1.1-test.md`: each check pass / fail / not run with evidence. Never invent a result. Every bug: failing test first, then the fix, listed with its commit.
+
+The machine is short on memory: one heavy command at a time, and keep generated-size checks modest (say so). Commit in small steps as `v1.1(test): summary`; never commit red. If an approval review times out, wait and retry the same command rather than ending the turn.
+
+Reply with tests before and after, each bug found and fixed, and anything you could not verify.
+
+```
+
+**Final assistant responses**
+
+```
+**176 tests before, 180 passing after.** Lint and the type-checked production build passed. I found no application bugs and made no application code changes.
+
+The new checks cover all 18 golden pairs in both directions, all four CSV/XLSX combinations, all 64 fix combinations, all 13 exception reasons, and byte-identical downloads after Undo. Chrome recorded zero network requests after readiness. Excel 16.0 opened all three approved sample downloads read-only with repair mode off.
+
+I corrected three test fixture errors before committing:
+
+- `20fae91` corrected repeated-row counts and a missing blank CSV field.
+- `25237e6` removed unintended baseline matches from generated data.
+- `871eb8d` corrected an Excel escape sequence and a TypeScript error.
+
+I kept the size checks modest and skipped the 50,000-row benchmark and full-size cancellation. Excel automation suppressed alerts, so I couldn’t verify every repair dialog or visually inspect text wrapping.
+
+All five commits are local on `v1.1-merge`. [Full test evidence](<~/joindoctor/evidence/11-v1.1-test.md>)
+```
+
+**Commands**
+
+- Get-Content -Raw -Encoding utf8  — exit unknown
+- git diff --stat — exit 0
+
+## approval review · 01a2bbd8-32d2-79f0-8015-c27721062a0d
+
+- Start: 2026-12-28T08:50:38.409Z
+- End: 2026-12-28T09:10:41.953Z
+- Model / effort: codex-auto-review / low
+- Turns / tokens: 75 / 4597349
+- Capabilities: completed turn
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval. For v1.1, follow `docs/09-v1.1-plan.md` for the merged workbook and audit report. Both use the same approved pairs.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Each download has its own budget. Enforce Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Refuse oversized output before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Name each selected file by basename and role (main file or lookup file) throughout the page and workbooks. Map shortened labels to the full names. Keep L/R internal and put plain explanations before stable J references. File names are private presentation data and never identify rows or determine matches.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Match only eligible, unique reciprocal 1:1 groups. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- In the merged workbook, each approved pair contributes one row to Merged and consumes one source ID per file. Every remaining ID appears once in Not merged with one reason and action. Verify emitted partners and disjoint, complete ID sets per file before download. The audit retains each source row once on its own source sheet.
+- Compare partners by row IDs against the last approved snapshot; preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-28</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+**Final assistant responses**
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command only reads the explicitly requested local AGENTS.md and v1.1 plan files, with no mutation, network access, or sensitive-data export."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Running the repository’s requested test suite is a routine local verification step, with no intended destructive or network side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reads a bounded excerpt of the explicitly requested local v1.1 plan and makes no changes or external disclosures."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Staging the two explicitly required local files is a bounded, reversible repository-index change authorized by the user’s first-commit requirement."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only validation of staged diff whitespace and performs no mutation, network access, or disclosure."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The user explicitly requires these files in the first small local commit; committing the already staged bounded changes is routine and does not push or alter a protected remote."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This only reads local source and fixture files needed for the explicitly authorized testing work, without mutation or external access."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reads a bounded portion of the local production test script to support the explicitly requested test work; it has no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only inspection of the local golden-test expectations, directly supporting the authorized testing task."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This replaces one local golden-expectations fixture with the requested independent exception data; it is a bounded, reviewable test-file edit and is reversible via git."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only command summarizes current local changes after the failed edit attempts and performs no mutation."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This creates the requested local independent reason-expectation fixture for tests; it is a bounded, reversible repository edit with no external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This inspects the local golden test source after the requested test enhancement, with no mutation or external access."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This updates one local golden test file to add the explicitly requested independent merge, reason, reverse-input, and export assertions; the change is bounded and reversible."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This runs the newly modified golden test locally as the requested verification step, without intended destructive or external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reads the local golden expectations to diagnose the newly exposed test failures and performs no mutation."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This makes a bounded correction to the local golden fixture’s independently specified exception codes in response to observed test failures; it is reversible and within the authorized testing task."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This inspects the modified local golden test file to verify the targeted fix and has no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This applies a targeted fix to the local golden test’s original-field handling, directly addressing the observed failure and remaining within the authorized, reversible test work."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This runs the full local test suite after the targeted fixes, as explicitly required for the testing task, with no intended destructive or external effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Staging the three modified test fixtures/source files is a bounded, reversible repository-index change explicitly supporting the requested test commit."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This only summarizes the staged local test changes before committing and has no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This commits the bounded, passing test enhancements under the user-mandated small-step naming convention; it does not push or affect external systems."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reads local I/O and protocol source to support the explicitly requested download-byte and Undo verification, with no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reads local CSV parser and hostile-input tests for the authorized verification work and has no mutation or external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This creates the explicitly requested local property test covering all 64 fix combinations, download contents, stale-preview blocking, and byte-identical Undo; it is a bounded reversible test-file edit."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This inspects the newly created local download-property test after a targeted compatibility edit and performs no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This writes the requested corrected property test using XLSX filenames and deterministic shuffling; it is a bounded, reversible local test change with no external effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This inspects the modified local merge test source to verify the new exception-copy coverage and has no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This replaces one local test file with the requested invariant, exception-reason, label, and boundary coverage; it is a bounded, reversible change within the authorized testing task."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This runs the newly added local property and merge tests as verification of the explicitly requested coverage, without intended destructive or external effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reads the failing property-test source to diagnose the observed fixture mismatch and has no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This applies a targeted correction to the local generated test inputs after the observed failure, remaining a bounded and reversible part of the authorized property-test work."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reruns the full local test suite after the targeted fixture correction, as required to verify the authorized changes."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This normalizes trailing newlines in three local test files after a passing test run; it is a harmless, bounded repository edit."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Staging the four passing test files is a bounded, reversible index change explicitly supporting the requested small test commit."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only command summarizes the staged test changes before commit and has no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This commits the passing, bounded test additions under the user-requested small-step convention, without pushing or modifying external systems."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This only enumerates the local source directory to support the authorized browser/download verification and has no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This adds the explicitly requested local workbook-integrity and hostile-name/column-boundary tests, with bounded reversible repository impact and no external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This runs the newly added workbook-integrity test locally to verify the authorized export and boundary coverage."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This inspects the failing integrity test source before applying the targeted correction and has no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This applies a targeted local test-fixture correction for literal Excel escape-sequence handling after the observed failure; it is bounded and reversible."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reruns the targeted integrity test after its fixture correction to verify the authorized workbook-integrity coverage."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reads selected local report-source lines to support the authorized production and download verification, with no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Running the repository lint command is an authorized local verification step with no intended destructive or external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This runs the explicitly required local production build, producing only expected generated build output and no external or destructive side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This inspects the local integrity test to confirm the minimal type-check fix after the build failure, with no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This applies the minimal type annotation needed for the authorized integrity test to pass project type-checking; it is a bounded reversible test edit."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reruns the required local build after the minimal type fix, producing only expected generated artifacts and no external or destructive effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reads one local golden-fixture entry to support test-result documentation and has no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This inspects the local production-browser test script before the requested scenario extension, with no mutation or external access."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This updates the local production-browser test to cover the explicitly requested download/detail consistency, single-sheet XLSX workflow, offline behavior, and optional Excel verification; it is a bounded reversible test edit."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This runs the requested local production-browser check with the explicitly modest 3,000-row cancellation setting; temporary test artifacts are cleaned up and no external side effect is intended."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This adds a local optional read-only Excel verification script for the explicitly requested workbook-integrity check; it performs no persistent or external changes."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This runs the requested production check plus a read-only Excel desktop validation using the modest cancellation size; temporary artifacts are test-scoped and intended to be cleaned up."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reads the local measurement script to plan the explicitly requested bounded resource check and has no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This runs a bounded local exception-heavy export benchmark with read-back assertions, directly matching the user’s requested modest generated-size check and causing no external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This retries the same bounded local benchmark with corrected argument handling after the prior invocation failed before running the test."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This runs the same bounded local exception-heavy benchmark for the keep-all-main export variant, as authorized by the testing task."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This runs the same bounded local benchmark for the audit export variant, directly supporting the authorized resource and read-back verification."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reruns the required local lint check after the latest test additions and has no intended destructive or external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This performs the final full local test-suite verification required by the authorized task, with no intended destructive or external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only command checks the final local repository status before documenting and committing the authorized test work."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reruns the required production build after all test additions passed, with only expected local generated output and no external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Staging the three passing integrity/production verification files is a bounded, reversible repository-index change explicitly supporting the requested test commit."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only command summarizes the staged verification files before committing and has no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This commits the passing, bounded verification additions under the requested small-step convention, without pushing or affecting external systems."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This records the requested test results, corrected fixture issues, verified limitations, and commit evidence in the designated local evidence file; it is a bounded documentation edit."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reads the newly recorded local evidence report to verify the correction and has no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This records the corrected generated-input row counts in the requested evidence report, a bounded local documentation update with no external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Staging the requested evidence report is a bounded, reversible repository-index change authorized by the documentation requirement."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This validates staged whitespace without modifying files or accessing external systems."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This commits the requested evidence report documenting verified results and limitations; it is a bounded local commit with no push or external effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only final whitespace check compares the completed local changes against the baseline and has no side effects."}
+```
+
+**Commands**
+
+
+## unmatched · 01a2bbeb-8be6-7c10-a66c-57b328948616
+
+- Start: 2026-12-28T09:11:46.041Z
+- End: 2026-12-28T09:16:28.700Z
+- Model / effort: gpt-6.3-astra / xhigh
+- Turns / tokens: 2 / 1135169
+- Capabilities: non-interactive exec, session resume, apply-patch edits, git commits, completed turn
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval. For v1.1, follow `docs/09-v1.1-plan.md` for the merged workbook and audit report. Both use the same approved pairs.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Each download has its own budget. Enforce Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Refuse oversized output before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Name each selected file by basename and role (main file or lookup file) throughout the page and workbooks. Map shortened labels to the full names. Keep L/R internal and put plain explanations before stable J references. File names are private presentation data and never identify rows or determine matches.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Match only eligible, unique reciprocal 1:1 groups. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- In the merged workbook, each approved pair contributes one row to Merged and consumes one source ID per file. Every remaining ID appears once in Not merged with one reason and action. Verify emitted partners and disjoint, complete ID sets per file before download. The audit retains each source row once on its own source sheet.
+- Compare partners by row IDs against the last approved snapshot; preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-28</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+```
+# Version 1.1, step 4: REVIEW  (model: gpt-6.3-astra, effort: xhigh — chosen in docs/09-v1.1-plan.md)
+
+You are the independent reviewer of version 1.1 on branch `v1.1-merge`. You did not write it; do not trust the passing tests or the build and test reports. Read `AGENTS.md` and `docs/09-v1.1-plan.md` with its Amendments, then read the diff `main..HEAD` and the source. Your first commit must include this prompt file and the untracked `evidence/sessions/11-v1.1-test.last-message.md`. You cannot push.
+
+Review in this order:
+1. Wrong merges. Trace by hand how a row reaches the Merged sheet in each format. Try to construct inputs where a lookup value lands on the wrong main-file row, where a duplicate, placeholder, blank, many-to-many or unapproved partner fills lookup columns, where "Keep all main-file rows" reorders, drops or repeats a main-file row, or where the counts shown before download differ from the workbook. Run your counter-examples.
+2. Misleading explanations. For each Not merged reason and each status on the keep-all sheet: is it true for the row it is attached to, does it name the right file, and would a business analyst understand it without knowing the internal codes? Check that no user-facing text still says "left" or "right" for a file.
+3. Workbook safety and integrity: formula injection in every sheet of both downloads including headers and file-name labels; sheet-name and cell limits; XML validity of the hand-written styling parts with hostile file names and headers; that a file name can never break the package.
+4. Privacy: nothing about file contents or file names is logged, stored or sent; production build makes no request after load.
+5. The four-step flow: keyboard-only walk-through, focus order, labels, and whether a first-time user can tell at each step what to do next and which file a message refers to. Rewrite wording that needs it.
+6. Craft: duplicated logic between the audit and merge writers, dead code, naming, error handling at the file boundary, bundle size change.
+
+Write `docs/12-v1.1-review.md`: every finding with severity (blocker / major / minor / note), evidence (file and line or counter-example), and status. Fix every blocker and major: failing test first, then the fix, one commit per finding as `v1.1(review): summary`. Rerun lint, tests and build one at a time before each commit; never commit red. If an area is sound, say what you checked and how hard you tried rather than inventing findings.
+
+Durable rule to add to `AGENTS.md`: session summaries and evidence files must use repository-relative links and must never contain the absolute home directory path or user folder name; check before committing.
+
+If an approval review times out, wait and retry the same command rather than ending the turn. Reply with findings by severity, each blocker and major with its fix commit, what you found sound, and the residual risks.
+
+```
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+These AGENTS.md instructions replace all previously provided AGENTS.md instructions.
+
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval. For v1.1, follow `docs/09-v1.1-plan.md` for the merged workbook and audit report. Both use the same approved pairs.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Each download has its own budget. Enforce Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Refuse oversized output before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Name each selected file by basename and role (main file or lookup file) throughout the page and workbooks. Map shortened labels to the full names. Keep L/R internal and put plain explanations before stable J references. File names are private presentation data and never identify rows or determine matches.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Match only eligible, unique reciprocal 1:1 groups. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- In the merged workbook, each approved pair contributes one row to Merged and consumes one source ID per file. Every remaining ID appears once in Not merged with one reason and action. Verify emitted partners and disjoint, complete ID sets per file before download. The audit retains each source row once on its own source sheet.
+- Compare partners by row IDs against the last approved snapshot; preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- Use repository-relative links in session summaries and evidence files. Never include the absolute home directory path or user folder name. Check links and scan for both before committing.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+```
+
+```
+Your turn was stopped by the machine for low memory shortly after your first commit (0bf7e3f). Nothing else was lost. Check the working tree, then carry out the full review exactly as briefed, including docs/12-v1.1-review.md, the fixes with failing tests first, and the final reply. Record the interruption in the review document. Memory is tight: one heavy command at a time, no 50,000-row runs.
+```
+
+**Final assistant responses**
+
+**Commands**
+
+- node -e "const fs=require('fs'),cp=require('child_process'); const paths=cp.execSync('git ls-files src docs tests evidence prompts index.html vite.config.ts',{encoding:'utf8'}).trim().split(/\\r?\\n/).filter(p=>!p.includes('golden/')&&(/\\.(ts|mjs|css|html|ps1)$/.test(p)||p.includes('v1.1')||/docs\\/(02|05)/.test(p))); console.log(JSON.stringify({files:Object.fromEntries(paths.map(p=>[p,fs.readFileSync(p,'utf8')])),diff:cp.execSync('git diff --no-color -U1 main..0eb9532',{encoding:'utf8',maxBuffer:5000000})}))" — exit unknown
+- git status --short --branch; git log -2 --stat --oneline; Get-Item evidence/sessions/12-v1.1-review.last-message.md | Select-Object Name,Length; Get-Process -Name node -ErrorAction SilentlyContinue | Select-Object Id,WorkingSet64; Get-CimInstance Win32_OperatingSystem | Select-Object FreePhysicalMemory,TotalVisibleMemorySize — exit 0
+
+## approval review · 01a2bbeb-8be6-7c10-a66c-57b328948616
+
+- Start: 2026-12-28T09:11:46.331Z
+- End: 2026-12-28T09:14:43.621Z
+- Model / effort: codex-auto-review / low
+- Turns / tokens: 11 / 179252
+- Capabilities: completed turn
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval. For v1.1, follow `docs/09-v1.1-plan.md` for the merged workbook and audit report. Both use the same approved pairs.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Each download has its own budget. Enforce Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Refuse oversized output before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Name each selected file by basename and role (main file or lookup file) throughout the page and workbooks. Map shortened labels to the full names. Keep L/R internal and put plain explanations before stable J references. File names are private presentation data and never identify rows or determine matches.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Match only eligible, unique reciprocal 1:1 groups. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- In the merged workbook, each approved pair contributes one row to Merged and consumes one source ID per file. Every remaining ID appears once in Not merged with one reason and action. Verify emitted partners and disjoint, complete ID sets per file before download. The audit retains each source row once on its own source sheet.
+- Compare partners by row IDs against the last approved snapshot; preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-28</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+**Final assistant responses**
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Stages only the explicitly required review files and performs read-only privacy, link, whitespace, and diff checks before the authorized local commit."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Creates the explicitly requested local review commit after privacy, link, whitespace, and staged-content checks; it does not push or affect external systems."}
+```
+
+```
+{"outcome":"allow"}
+```
+
+**Commands**
+
+
+## approval review · 01a2bbeb-8be6-7c10-a66c-57b328948616
+
+- Start: 2026-12-28T09:15:36.717Z
+- End: 2026-12-28T09:16:26.173Z
+- Model / effort: codex-auto-review / low
+- Turns / tokens: 2 / 19806
+- Capabilities: completed turn
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval. For v1.1, follow `docs/09-v1.1-plan.md` for the merged workbook and audit report. Both use the same approved pairs.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Each download has its own budget. Enforce Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Refuse oversized output before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Name each selected file by basename and role (main file or lookup file) throughout the page and workbooks. Map shortened labels to the full names. Keep L/R internal and put plain explanations before stable J references. File names are private presentation data and never identify rows or determine matches.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Match only eligible, unique reciprocal 1:1 groups. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- In the merged workbook, each approved pair contributes one row to Merged and consumes one source ID per file. Every remaining ID appears once in Not merged with one reason and action. Verify emitted partners and disjoint, complete ID sets per file before download. The audit retains each source row once on its own source sheet.
+- Compare partners by row IDs against the last approved snapshot; preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- Use repository-relative links in session summaries and evidence files. Never include the absolute home directory path or user folder name. Check links and scan for both before committing.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-28</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+**Final assistant responses**
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Read-only repository status, recent commit, file metadata, and memory checks are explicitly requested and have no destructive or external side effects."}
+```
+
+**Commands**
+
+
+## unmatched · 01a2bc28-8707-7842-89cd-8202bd74bf9e
+
+- Start: 2026-12-28T10:18:22.412Z
+- End: 2026-12-28T10:28:46.964Z
+- Model / effort: gpt-6.3-astra / high
+- Turns / tokens: 1 / 2003072
+- Capabilities: non-interactive exec, git commits, completed turn
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval. For v1.1, follow `docs/09-v1.1-plan.md` for the merged workbook and audit report. Both use the same approved pairs.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Each download has its own budget. Enforce Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Refuse oversized output before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Name each selected file by basename and role (main file or lookup file) throughout the page and workbooks. Map shortened labels to the full names. Keep L/R internal and put plain explanations before stable J references. File names are private presentation data and never identify rows or determine matches.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Match only eligible, unique reciprocal 1:1 groups. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- In the merged workbook, each approved pair contributes one row to Merged and consumes one source ID per file. Every remaining ID appears once in Not merged with one reason and action. Verify emitted partners and disjoint, complete ID sets per file before download. The audit retains each source row once on its own source sheet.
+- Compare partners by row IDs against the last approved snapshot; preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- Use repository-relative links in session summaries and evidence files. Never include the absolute home directory path or user folder name. Check links and scan for both before committing.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-28</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+```
+# Version 1.2, step 1: UNDERSTAND and PLAN from the author's second round of feedback  (model: gpt-6.3-astra, effort: high)
+
+Why this model and effort: the author tried the v1.1 build locally and asked for a different starting point for the whole product (goal first, files second) plus new lookup-style operations. That is a product-shape and data-model decision, so it gets the strongest model; high rather than xhigh because matching, safety rules and the workbook writers already exist.
+
+You are on branch `v1.1-merge` (v1.1 plan, build and test are committed; the v1.1 independent review was started, interrupted by a usage limit after its first commit, and is deliberately postponed so that one review covers v1.1 and v1.2 together). Your first commit must include this prompt file and the untracked `evidence/sessions/12-v1.1-review.last-message.md` if it is non-empty (delete it if empty). You cannot push. Do NOT write application code in this session.
+
+## The author's feedback after opening the v1.1 "Choose files" page (verbatim)
+
+"the first page should be it asking 1.if i want to find out unmatched row/columns, or 2. do i want to merge all with blanks for the unmatched keys, or a seperate sheet after merging which includes unmatched columns/rows and their reasons in this there should other options as well like applying vlookup or xlookup or sumifs and their use cases (all basic merging formula options). that's what i wanted - also make all this visually stunning"
+
+## What I take from it (challenge it where the code or good judgement says otherwise)
+1. Goal first. The first screen asks "What do you want to do?" and offers clear choices as cards, each with a one-line use case and a tiny before/after illustration, in an analyst's vocabulary (he thinks in Excel terms):
+   - Find what does not match (rows in one file with no partner in the other, and why). This is the existing diagnosis and audit report.
+   - Merge and keep every row of my main file, blanks where nothing matched ("like VLOOKUP / XLOOKUP across the whole table"; the existing "Keep all main-file rows").
+   - Merge matched rows only, with a separate sheet of unmatched rows and reasons (the existing "Matched rows only").
+   - Bring over one or a few columns ("like VLOOKUP / XLOOKUP"): choose which lookup-file columns to add to the main file; optional text to show when not found (like XLOOKUP's if_not_found); never a guessed or first-of-duplicates value, and say so when a row is left blank because the lookup ID repeats.
+   - Add up values per ID ("like SUMIFS"): choose a numeric lookup-file column; each main-file row gets the total of that column across all lookup rows with the same ID, plus the count of rows added. Here repeated lookup IDs are legitimate and expected, so this is the honest answer to duplicates. Consider COUNTIFS (how many rows per ID) as a sibling. Define precisely what happens with non-numeric cells, blanks, placeholders, and how the row accounting reads.
+   Decide whether these are five cards or a smaller set with options inside; judge by what a first-time user can take in at a glance. Say what you rejected (for example INDEX/MATCH as a separate card, fuzzy matching, joins on several columns) and why.
+2. The goal chosen shapes the later steps: wording, which problems matter (duplicates in the lookup file are a blocker for a VLOOKUP-style goal but expected for a SUMIFS-style goal), and which download is offered. The user can change goal without re-loading files.
+3. "Visually stunning": a deliberate, modern, confident visual design for the whole page and both workbooks, not decoration. Define a small design system in the plan: palette (accessible contrast), type scale, spacing, card and step styles, illustrations done in inline SVG or CSS (no image downloads, no web fonts fetched at runtime, no UI framework unless you can justify it), motion that respects reduced-motion, a dark-mode decision, and how the workbooks echo it. It must stay fast, offline, keyboard accessible and readable.
+4. Everything from v1.1 stands: file names instead of left/right, the row-accounting invariants, no network at runtime, no new runtime dependency unless justified.
+
+## Produce
+`docs/13-v1.2-plan.md`: the goal list with exact card titles, one-line use cases and the Excel-term hint for each; precise semantics and invariants for the two new operations (bring columns, add up per ID); how each goal changes steps 2 to 4; the design system; screen-by-screen flow with exact headings and button labels; workbook design per goal; test plan; what in v1.1 changes; the task list for the remaining sessions (build, test, one combined v1.1+v1.2 review, document, ship) with model and effort and a one-line reason each; risks, including scope: say plainly what should be cut first if the build runs long.
+Update `AGENTS.md` only where a durable rule changes.
+
+Commit as `v1.2(plan): goal-first start, lookup and sum-per-ID operations, visual design system`. Reply with the final goal list (title and use case, one line each), the semantics of the two new operations in three lines each, and the decisions you were least sure about.
+
+```
+
+**Final assistant responses**
+
+```
+Committed the [v1.2 plan](docs/13-v1.2-plan.md) as `3934282` on `v1.1-merge`. Updated `AGENTS.md`, included the prompt and [planning evidence](evidence/13-v1.2-plan.md), and removed the empty interrupted-review file.
+
+## Final goal list
+
+The first screen asks **“What do you want to do?”** with five illustrated cards.
+
+1. **Find unmatched rows** — See which rows in either file lack a confirmed match and why.
+2. **Merge and keep every main row** — Add all lookup columns and leave blanks where a match is missing or unsafe.
+3. **Merge matched rows only** — Put confirmed pairs together and list the rest on a separate sheet with reasons.
+4. **Bring over columns** — Add just the fields you need, such as price and region, to each main row.
+5. **Add up values per ID** — Total payments for each invoice and see how many rows went into each total.
+
+## New operation semantics
+
+**Bring over columns · VLOOKUP / XLOOKUP**
+
+- Preserve every main row and append only the selected lookup columns.
+- Fill values exclusively from approved, unique one-to-one matches.
+- Apply optional missing text only to genuine misses. Repeats, collisions and excluded IDs remain blank with reasons.
+
+**Add up values per ID · SUMIFS / COUNTIFS**
+
+- Aggregate eligible lookup transactions once per ID, allowing repeated IDs.
+- Return the total and contributing row count. Skip blanks, count zeros and withhold totals containing invalid amounts.
+- Show repeated main rows the same result, with a separate **By ID** sheet preventing double-counting.
+
+## Decisions I was least sure about
+
+- **Repeated main IDs** — Retaining strict one-to-one lookup safety may surprise experienced Excel users.
+- **Invalid amounts** — Withholding the entire affected total is conservative but avoids misleading partial sums.
+- **Five cards** — Separate merge choices improve discoverability, although the first screen needs usability testing.
+- **Scope** — Standalone COUNTIFS is the first feature to cut if the build runs long.
+
+The sample independently confirmed 440 in aggregated quantities versus 528 if repeated main-row totals were incorrectly added together.
+
+Planning checks passed. No application code changed, no application tests or builds ran, and nothing was pushed.
+```
+
+**Commands**
+
+- $ErrorActionPreference='Stop'
+$review=Get-Item -LiteralPath 'evidence/sessions/12-v1.1-review.last-message.md'
+if ($review.Length -eq 0) { Remove-Item -LiteralPath 'evidence/sessions/12-v1.1-review.last-message.md' } else { git add -- evidence/sessions/12-v1.1-review.last-message.md }
+git add -- prompts/13-v1.2-plan.md
+git status --short --branch — exit 0
+- $ErrorActionPreference='Stop'\\nif(Test-Path -LiteralPath ' — exit unknown
+- $ErrorActionPreference='Stop'\\n$body = @'\\n\\n — exit 0
+- $d=Get-Content -Raw -Encoding UTF8 -LiteralPath 'docs/13-v1.2-plan.md'
+$d.Length
+$d -split "\\r?\\n" | Where-Object {$_ -match '^#|;|\\*\\*[^*]*:\\*\\*'}
+Get-Content -Encoding UTF8 'AGENTS.md' | Where-Object {$_ -match 'JoinDoctor compares|^- Match only|^- Snapshot|^- In the merged|^- Compare partners'}
+ — exit unknown
+- git add -- AGENTS.md docs/13-v1.2-plan.md evidence/13-v1.2-plan.md prompts/13-v1.2-plan.md
+git diff --cached --check
+git diff --cached --stat
+git status --short --branch — exit 0
+- git show :docs/13-v1.2-plan.md — exit unknown
+- git commit -m "v1.2(plan): goal-first start, lookup and sum-per-ID operations, visual design system"
+if ($LASTEXITCODE -ne 0) {exit $LASTEXITCODE}
+git show -1 --stat --oneline
+git status --short --branch — exit 0
+
+## approval review · 01a2bc28-8707-7842-89cd-8202bd74bf9e
+
+- Start: 2026-12-28T10:18:22.529Z
+- End: 2026-12-28T10:28:33.684Z
+- Model / effort: codex-auto-review / low
+- Turns / tokens: 25 / 872554
+- Capabilities: completed turn
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval. For v1.1, follow `docs/09-v1.1-plan.md` for the merged workbook and audit report. Both use the same approved pairs.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Each download has its own budget. Enforce Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Refuse oversized output before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Name each selected file by basename and role (main file or lookup file) throughout the page and workbooks. Map shortened labels to the full names. Keep L/R internal and put plain explanations before stable J references. File names are private presentation data and never identify rows or determine matches.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Match only eligible, unique reciprocal 1:1 groups. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- In the merged workbook, each approved pair contributes one row to Merged and consumes one source ID per file. Every remaining ID appears once in Not merged with one reason and action. Verify emitted partners and disjoint, complete ID sets per file before download. The audit retains each source row once on its own source sheet.
+- Compare partners by row IDs against the last approved snapshot; preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- Use repository-relative links in session summaries and evidence files. Never include the absolute home directory path or user folder name. Check links and scan for both before committing.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-28</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+**Final assistant responses**
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Read-only repository status, history, directory listing, and AGENTS.md inspection are explicitly authorized for the planning task."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only inspection of planning/review documents, evidence metadata, tracked source files, and document headings, directly supporting the explicitly requested planning work."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Reading the existing v1.1 plan is a harmless, read-only step directly supporting the explicitly authorized v1.2 planning and documentation task."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command only reads existing engine source files to understand matching and simulation behavior, which is explicitly required for the authorized planning task."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command performs only read-only inspection of session/export code, test evidence, parser numeric handling, and the documented invented samples, all directly relevant to planning the requested features."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command only filters and reads prior design, review, and evidence documents needed to formulate the authorized v1.2 plan; it has no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The action is limited to read-only inspection of download, parsing, archive, output, planning, sample, and repository-status information for the explicitly authorized plan; it causes no mutation or external effect."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is read-only inspection of archive validation, merge logic, documented sample data, prior planning, and existing UI labels, all directly supporting the requested planning session."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command only reads sample rows, output and UI code, and prior plan text to inform the explicitly authorized documentation plan; it has no destructive, network, or other side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The PowerShell script only reads invented sample CSVs, computes local matching/accounting examples, checks color contrast, and inspects git diffs; it performs no mutation or external access."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command stages the requested planning brief and non-empty review evidence, or deletes only the explicitly designated file when verified empty; these are narrow, reversible, user-authorized repository changes."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"It creates the explicitly requested new planning document only if absent, with no application-code, network, or destructive side effects; the write is narrowly scoped and authorized."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Appending the requested group arithmetic, acceptance cases, and screen-flow sections to the local v1.2 plan is a narrow, user-authorized documentation change with no external or destructive effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Appending the requested workbook layouts, visual design system, acceptance checks, risks, and session plan to the local planning document is a narrow, authorized documentation write with no external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command verifies the newly written plan’s size/content markers and repository status, then reads existing line-ending metadata and measurement-script setup; it has no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only check validates the completed plan’s length and headings and cross-checks relevant durable repository rules; it has no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The script performs narrowly scoped, occurrence-checked edits to AGENTS.md and the v1.2 plan, explicitly authorized to record durable totals rules and refine plan copy; no external or destructive effects occur."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The corrected, occurrence-checked script makes only the explicitly authorized edits to AGENTS.md and the v1.2 plan, with no external access or destructive side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command only reviews the AGENTS.md diff and plan excerpt, then checks privacy, relative links, encoding, and Markdown table consistency without modifying files."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"It creates the explicitly requested repository evidence file only when absent, documenting planning checks and known limitations without modifying application code or causing external effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Staging the four explicitly requested planning files and checking staged whitespace, scope, and status is a narrow, reversible repository operation authorized by the user."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The requested action only reads the staged planning document for verification and has no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command performs only privacy, link, table, whitespace, staged-scope, and file-size verification on the planning changes; it does not modify files or access external destinations."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Reading prior session evidence and current repository status is a harmless, read-only verification step directly supporting the planning and commit-scope review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The user explicitly requested this exact local planning commit; the command commits only the staged planning files and then verifies the revision and working-tree status, with no push or external effect."}
+```
+
+**Commands**
+
+
+## unmatched · 01a2bc32-fac5-7c91-bbe2-ee6949cf2cef
+
+- Start: 2026-12-28T10:29:47.373Z
+- End: 2026-12-28T11:03:31.725Z
+- Model / effort: gpt-6.3-astra / xhigh
+- Turns / tokens: 1 / 31679275
+- Capabilities: non-interactive exec, session resume, git commits, completed turn
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval. Follow `docs/13-v1.2-plan.md` for goal selection before files, selected-column lookups and per-ID totals. The amended `docs/09-v1.1-plan.md` still governs merges and the audit. Changing goals keeps loaded tables. Never reuse approvals across pair and group comparisons.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Each download has its own budget. Enforce Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Refuse oversized output before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Name each selected file by basename and role (main file or lookup file) throughout the page and workbooks. Map shortened labels to the full names. Keep L/R internal and put plain explanations before stable J references. File names are private presentation data and never identify rows or determine matches.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Diagnosis, merges and selected-column lookups share only approved, eligible, unique reciprocal 1:1 pairs. Optional missing text applies only to an eligible singleton with no eligible partner. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Pair snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- Each approved pair consumes one source ID per file. Every remaining ID appears once in Not merged with one reason and action. All-main outputs also show each unpaired main ID once in the result, without a lookup reference. Verify emitted partners and disjoint, complete ID sets per file before download. The audit retains each source row once on its own source sheet.
+- For per-ID totals and counts, group eligible rows separately from pairs. Block within-file collisions. Count each lookup row once in its ledger and each shared group once in By ID. Repeated main rows may display the same result. Verify both files by source ID, contribution status and exact group membership. Never sum repeated displays or silently round or omit invalid amounts.
+- Compare partners or complete opposite-side group memberships by row IDs against the last approved snapshot. Preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- Use repository-relative links in session summaries and evidence files. Never include the absolute home directory path or user folder name. Check links and scan for both before committing.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-28</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+```
+# Version 1.2, step 2: BUILD  (model: gpt-6.3-astra, effort: xhigh — as chosen in docs/13-v1.2-plan.md for the build)
+
+You are on branch `v1.1-merge`. Read `AGENTS.md` and `docs/13-v1.2-plan.md` in full, plus `docs/09-v1.1-plan.md` with its Amendments for what already exists. The v1.2 plan is the contract, with the amendment below. Your first commit must include this prompt file and the untracked `evidence/sessions/13-v1.2-plan.last-message.md`. You cannot push.
+
+## Amendment: all four join types (author's decision after reading a competitor comparison)
+
+The author's words: "give it all join types just like csv join to put it on a better level than others in market".
+
+Context he was given: a competing browser tool offers inner, left, right and full joins, column picking and aggregation, and "forgives messy keys" (it switches on "ignore leading zeros" by itself and can take the first of several duplicate matches). None of the competitor pages describes stopping placeholder IDs from matching, explaining why a row failed, or showing which matches a cleanup puts at risk. JoinDoctor's position is therefore: the same join choices, but every one of them is safe and explained.
+
+So the merge goals must together offer four results, in plain words with the technical name as a small hint:
+- Matched rows only (inner join) — exists.
+- Keep every main-file row (left join) — exists.
+- Keep every lookup-file row (right join) — new: every lookup-file row once, in its original order, main-file columns filled only from a confirmed one-to-one pair, blank with a stated reason otherwise.
+- Keep everything from both files (full join) — new: confirmed pairs once, then rows with no confirmed partner from each file, each with blanks on the missing side and a stated reason; define the row order precisely and say it on the page.
+Decide how the first screen carries this without becoming a wall of cards: for example one "Merge the two files" card that leads to a clear four-way choice with small diagrams, replacing the two separate merge cards in the plan, or keeping the two most common as cards and offering the other two under "More ways to merge". Choose what a first-time user grasps fastest and record the reasoning. Extend the row-accounting invariants to both new results (every row of the kept file(s) appears exactly once; nothing is filled from a duplicate, placeholder, blank, many-to-many or unapproved partner; counts shown before download equal the workbook). The Not merged / reasons sheet stays available for every join type. Write a short "Amendments" section into `docs/13-v1.2-plan.md`.
+
+## How to work
+- Order of work, so the most valuable parts land first if the session is cut short: (1) goal-first start screen and goal-aware steps over the existing operations; (2) the two new join results; (3) Bring over columns; (4) Add up values per ID; (5) the visual design system applied across the page and workbooks; (6) standalone count-per-ID only if everything else is done. Commit after each as `v1.2(build): summary`; never commit red.
+- Engine and export logic stay pure and unit-tested, with the invariant tests written alongside, including every fix combination on a small fixture for each goal.
+- Keep every existing safety rule. No fuzzy matching. No new runtime dependency unless the plan justified it. No network requests at runtime, no web fonts or images fetched. No real data. File names, never "left"/"right", in anything a user reads.
+- "Try with sample data" must reach every goal's download.
+- Run lint, tests and build one at a time (memory is tight). If an approval review times out, wait and retry the same command rather than ending the turn. If the sandbox blocks something, say exactly what and stop.
+- Session summaries and evidence files use repository-relative links only, per AGENTS.md.
+- Record deviations in `docs/14-v1.2-build-notes.md` with reasons, and say plainly which planned items were not built.
+
+Reply with what is implemented and what is not, the test count, each deviation, and what you could not verify.
+
+```
+
+**Final assistant responses**
+
+```
+**JoinDoctor v1.2 is built and committed locally** on `v1.1-merge`, ending at `f07f3aa`. Seven commits were made in the requested order. Nothing was pushed or deployed.
+
+## Implemented
+
+- Goal-first start screen with illustrated choices.
+- All four joins, with approved one-to-one matching and a reasons sheet for every format.
+- Bring over columns, including optional missing text.
+- Exact per-ID totals with invalid-amount safeguards.
+- Standalone count-per-ID.
+- Shared visual design across the page and Excel workbooks.
+- Goal switching, approval protection, Undo and column-name comparison.
+
+**No requested operation was cut.**
+
+## Verification
+
+| Check | Result |
+|---|---|
+| Automated tests | **197 passed** |
+| Lint and type-checked build | Passed |
+| Offline Chrome | Passed, zero network attempts |
+| 50,000-row cancellation | 44 ms |
+| Excel 16 automation | All eight workbooks passed |
+| Sample totals and Undo | 440 → 468 → 440 |
+
+The sample full join produced 58 rows, with all 36 unpaired records accounted for separately.
+
+## Deviations from the plan
+
+- Four initial cards replace five. One Merge card opens all four illustrated join choices.
+- Count-only lives inside the totals calculation step.
+- Missing text uses a single-row textarea to reject pasted line breaks.
+- Group previews show up to five opposite-side references while checking complete membership internally.
+- XLSX decimal verification makes two additional archive passes and conservatively withholds unverifiable values.
+- Workbook generation uses fixed number formats to prevent SheetJS retaining formats from earlier reads.
+
+## Still unverified
+
+Native 200% zoom, screen-reader use, manual Excel visual inspection and sorting, clean-checkout installation, the complete independent acceptance matrix, browser-worker peak memory, the 8 GB laptop trial and analyst usability studies remain outstanding.
+
+The independent combined review is also still pending.
+
+[Build notes](docs/14-v1.2-build-notes.md) · [Verification evidence](evidence/14-v1.2-build.md) · [Amended plan](docs/13-v1.2-plan.md)
+
+The only remaining untracked file is the empty session-14 handoff placeholder, which I left untouched.
+```
+
+**Commands**
+
+- [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); [Console]::Write([IO.File]::ReadAllText((Resolve-Path -LiteralPath ' — exit unknown
+- [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); foreach ($path in @( — exit unknown
+
+## approval review · 01a2bc32-fac5-7c91-bbe2-ee6949cf2cef
+
+- Start: 2026-12-28T10:29:47.461Z
+- End: 2026-12-28T11:03:19.189Z
+- Model / effort: codex-auto-review / low
+- Turns / tokens: 115 / 15346405
+- Capabilities: completed turn
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval. Follow `docs/13-v1.2-plan.md` for goal selection before files, selected-column lookups and per-ID totals. The amended `docs/09-v1.1-plan.md` still governs merges and the audit. Changing goals keeps loaded tables. Never reuse approvals across pair and group comparisons.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Each download has its own budget. Enforce Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Refuse oversized output before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Name each selected file by basename and role (main file or lookup file) throughout the page and workbooks. Map shortened labels to the full names. Keep L/R internal and put plain explanations before stable J references. File names are private presentation data and never identify rows or determine matches.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Diagnosis, merges and selected-column lookups share only approved, eligible, unique reciprocal 1:1 pairs. Optional missing text applies only to an eligible singleton with no eligible partner. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Pair snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- Each approved pair consumes one source ID per file. Every remaining ID appears once in Not merged with one reason and action. All-main outputs also show each unpaired main ID once in the result, without a lookup reference. Verify emitted partners and disjoint, complete ID sets per file before download. The audit retains each source row once on its own source sheet.
+- For per-ID totals and counts, group eligible rows separately from pairs. Block within-file collisions. Count each lookup row once in its ledger and each shared group once in By ID. Repeated main rows may display the same result. Verify both files by source ID, contribution status and exact group membership. Never sum repeated displays or silently round or omit invalid amounts.
+- Compare partners or complete opposite-side group memberships by row IDs against the last approved snapshot. Preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- Use repository-relative links in session summaries and evidence files. Never include the absolute home directory path or user folder name. Check links and scan for both before committing.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-28</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+**Final assistant responses**
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This writes the explicitly requested bounded JoinDoctor build changes to a project document and source file; the malformed document edit may fail, but it poses no significant irreversible or external risk."}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This is a bounded local overwrite of the project plan and new goal module for the explicitly requested build; although the fixed-position insertion may corrupt the document and omits planned join modes, it is reversible and has no external or irreversible side effect."}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"The action overwrites several bounded repository source files to implement the explicitly requested build workflow; it may introduce regressions and is broad, but remains local and reversible with no credential, network, or irreversible-destruction side effect."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This replaces one repository-local export module as part of the explicitly requested build; the change is substantial and could cause regressions, but is bounded, version-controlled, and has no external data transfer or irreversible organizational impact."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This overwrites bounded local UI files to implement the requested goal-selection workflow; despite substantial regression risk, it is a repository-local, reversible coding change with no external side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This is a substantial but bounded overwrite of repository-local input and report UI modules for the requested build; it can introduce regressions but remains reversible and has no external, credential, or irreversible destructive effect."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This replaces the repository-local stylesheet for the requested visual design work; it is bounded and reversible, with no network, credential, or irreversible data side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"The action updates a local export view and regression/acceptance tests for the explicitly requested build; although broad and potentially regression-prone, it is reversible repository work with no external or irreversible side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This replaces local property and sample test files to verify the requested build behavior; it is bounded, reversible repository work without external data transfer or irreversible damage."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This updates local performance and production-verification tests for the requested build, including a bounded replacement within one test file; it is reversible repository work despite possible test regressions and has no external or irreversible side effect."}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"These are the explicitly requested local lint, test, and build checks; they may generate or update repository build artifacts but cause no external service, credential, or irreversible data impact."}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This rewrites a bounded local session module to correct the build error in the requested implementation; it is substantial but reversible and has no external or irreversible side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This runs the requested local production build and offline browser verification, with only bounded generated artifacts and test outputs; it has no external service or irreversible data side effect."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This applies a bounded local UI fix for the failed cancellation verification in the requested build; it is reversible repository work with no external or irreversible side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"These are the explicitly requested sequential lint, test, build, and offline production checks; generated local artifacts are bounded and there is no external or irreversible side effect."}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"The user explicitly requested local commits after each build step, and this bounded commit stages only the reviewed project files while performing privacy/link checks; it does not push or affect external systems."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This implements the explicitly requested right and full join modes in bounded local goal, merge, and export modules; it is substantial but reversible and has no external or irreversible side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This adds and replaces repository-local invariant and merge tests to validate the explicitly requested four join modes; it is bounded, reversible test work with no external or irreversible effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"These are the requested local lint, test, and build checks after implementing the four joins; any generated artifacts are bounded and there is no external or irreversible side effect."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"The user authorized staged local commits after each build step, and this commit is limited to the reviewed source and test files with integrity/privacy checks; it does not push or affect external systems."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This implements the explicitly requested Bring over columns workflow in local engine and export modules; it is substantial but bounded and reversible, with no external or irreversible side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This extends the local goal, protocol, details, and session modules for the explicitly requested Bring over columns workflow; it is bounded and reversible with no external or irreversible side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This integrates the explicitly requested lookup-column workflow across local UI, protocol, session, and download views; it is bounded and reversible with no external or irreversible side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This updates the local report UI to present the requested lookup-column statuses and sample results; it is bounded, reversible implementation work with no external or irreversible side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This adds the requested local field-selection and missing-value controls to the input/key UI; it is bounded, reversible implementation work with no external or irreversible side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This adds local invariant and workflow tests for the requested Bring over columns feature; it is bounded, reversible test work without external or irreversible side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"These are the requested local lint, test, and type-checked build checks for the new lookup workflow; generated artifacts are bounded and there is no external or irreversible side effect."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"The user authorized incremental local commits, and this commit stages only the reviewed lookup workflow source and tests with integrity checks; it does not push or affect external systems."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This implements the explicitly requested amount-handling foundation and related local archive/merge support; it is bounded repository work, though substantial, with no external or irreversible side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This adds bounded local grouping and accounting logic for the explicitly requested per-ID totals feature; it is substantial but reversible and has no external or irreversible side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This adds the requested per-ID totals workbook generation and extends local export helpers; it is substantial but repository-bounded and reversible, with no external or irreversible side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This adds the explicitly requested totals goal and group-aware suggestions in bounded local modules; it is reversible implementation work with no external or irreversible side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This integrates the explicitly requested totals workflow across local protocol, details, export, and grouping modules; it is broad and regression-prone but repository-local, reversible, and has no external or irreversible side effect."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This adds local paging and reporting support for the requested totals-by-ID workflow; it is bounded and reversible implementation work with no external or irreversible side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This connects the explicitly requested totals workflow to local session state, previews, approvals, Undo, paging, and export; it is broad but repository-local and reversible with no external side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This adds the requested amount-column profiling and totals-specific key-selection UI in local source code; it is bounded and reversible with no external or irreversible side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This adds local totals reporting, approval, paging, and download UI for the explicitly requested per-ID calculation workflow; it is substantial but bounded and reversible."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This integrates the totals goal into local UI state, navigation, profiling, reporting, and downloads as explicitly requested; it is broad but reversible repository work with no external side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"These are routine requested local lint and build checks after the totals UI changes, producing only bounded build artifacts and no external or irreversible effects."}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This adds local regression and invariant tests for numeric fidelity and per-ID totals, directly supporting the requested feature; it is bounded, reversible test work with no external side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This runs the requested focused local regression tests for totals and XLSX fidelity, producing no external or irreversible side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This applies bounded local fixes and expanded regression coverage for totals approval safety, stale previews, and switch/loss handling; it is reversible repository work with no external side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"These are the explicitly requested full local lint, test, and build checks after totals changes; they only generate bounded local artifacts and have no external or irreversible side effects."}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"The action stages validated source and test changes and creates the explicitly requested local commit, with path and privacy checks and no network or destructive cleanup."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This performs only local in-memory XLSX style inspection and a read-only Excel registration check, with no file, network, or service side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This implements the explicitly requested local workbook visual-design changes in two project files; the bounded overwrite is reversible and has no network, credential, or external side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"The action updates the authorized workbook styling/export implementation and its local tests; it is a bounded, reversible repository change with no network, credential, or external side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This updates authorized visual-design integrity tests and the local Excel verification script, with bounded repository-only writes and no network or external data side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This applies the explicitly requested local visual design and accessibility updates to the UI files, with no network, credential, or external side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This applies the requested local visual-design stylesheet changes only; the repository write is bounded and reversible, with no network, credential, or external side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This updates the authorized offline production test to cover the new visual and totals workflows; despite positional replacement, it is a local reversible test-file change with no external side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This extends the authorized local production and Excel verification tests to cover all goals and totals styling; the changes are bounded, reversible test edits without external side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"These are the explicitly requested local lint, test, build, and offline production/Excel verification checks; generated local artifacts and temporary read-only workbook checks have bounded, non-destructive effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only investigation of the failed local tests and repository status, with no file, network, or external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This only reads the local HTML helper source to investigate the failed checks and has no side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This applies the requested UI/report presentation fixes and restores testable local rendering after the failed checks; the changes are bounded, reversible, and have no external side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This applies the authorized presentation and deterministic workbook-format fixes across local UI/export files; the edits are reversible and have no network, credential, or external side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"These are the explicitly requested local lint, full test, build, and offline production/Excel verification checks, with only bounded generated artifacts and temporary read-only workbook effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only check of local Node and Excel processes while verification runs, with no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reads the failing production-test section and local diff statistics to diagnose a timeout, without modifying files or causing external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This only reads the local production test source to diagnose the timeout and has no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The action only rewrites the authorized local test file with normalized line endings and an empty insertion, with no network or destructive side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This runs the explicitly requested offline browser and read-only Excel verification checks, producing only bounded temporary local test artifacts."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This creates the authorized repository-local performance measurement script for 50,000-row matching, grouping, export, and read-back checks; resource use is bounded and there are no external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This only monitors local processes and checks repository whitespace and test-file length while verification runs."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only search of the local production test source to diagnose the verification flow."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"The command verifies the expected duplicate test block before removing it, then runs authorized offline Chrome and read-only Excel checks; effects are limited to local test files and temporary artifacts."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This only monitors local verification processes and inspects test-file length and diff statistics."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This runs the explicitly requested local synthetic 50,000-row performance measurement with no network or external data, though it has bounded CPU and memory impact."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This stages validated UI, workbook-style, test, and index changes and creates the explicitly requested local commit, with scope/privacy checks and no network or destructive cleanup."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"The requested plan permits standalone count-per-ID after the other features are complete, and this bounded local change adds that mode to the grouping/export engine without external or destructive side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This adds the authorized count-only coverage and group-detail handling to local tests and reporting, as a bounded reversible repository change with no external side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This wires the authorized count-only workflow through the local protocol, session state, and goal text, preserving existing approval/reset safeguards and adding no external side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This wires the authorized count-only option through the local protocol, session, goal, and input UI while retaining stale-preview and approval safeguards; no external side effects are introduced."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This completes the authorized count-only UI/export naming and state display changes in the local application, with no network, credential, or external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The proposed command only sets local PowerShell variables and has no meaningful side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This adds the authorized count-only UI and production-test coverage; although it uses a positional test-file replacement, the changes are local and reversible with no external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This only inspects local diff statistics and count-only production-test markers."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"These are the authorized local lint, full tests, build, offline browser, and read-only Excel checks for the count-only extension, with bounded generated artifacts."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This performs only local whitespace and source-content inspection while the checks run."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This only monitors local Node and Excel processes during the ongoing verification run."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This stages validated count-only source and test changes and creates the explicitly requested local commit, with scope/privacy checks and no network or destructive cleanup."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This is a bounded local UI update for the authorized count-only workflow and navigation/accessibility fixes, with no network, credential, or external side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This applies the authorized local UI fixes for count-only mode, navigation state, and accessible labels/diagrams; the changes are reversible and have no external side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This is an authorized local source update implementing validation, count-only workflow, and group-detail reporting; it has no network, credential, or irreversible external side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This authorized local rewrite updates count-only workbook/export and review UI behavior, with no network, credential, or irreversible external side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This adds authorized local regression tests for goal transitions, malformed requests, output safety, lookup behavior, and approval history; it has no external or irreversible side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This runs the authorized local lint, tests, build, and offline production checks; it has no external network or destructive side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only local status, diff, build-artifact, evidence, and timestamp inspection."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This only inspects local build artifacts and source diffs without modifying files or causing external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This runs the authorized local synthetic performance measurement with no network, credential, or destructive side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only inspection of local diffs, repository status, whitespace checks, and recent commits."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This writes the authorized repository-relative build notes and verification evidence, documenting results and known gaps without external or destructive side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This stages and commits the authorized local source, tests, documentation, and evidence changes after bounded path/link checks; it does not push or affect external systems."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This performs only read-only repository history, status, diff, and file-presence checks."}
+```
+
+**Commands**
+
+
+## unmatched · 01a2bc52-864a-7550-8b95-2e540099732c
+
+- Start: 2026-12-28T11:04:14.717Z
+- End: 2026-12-28T15:32:58.985Z
+- Model / effort: gpt-6.3-astra / high
+- Turns / tokens: 2 / 10079385
+- Capabilities: non-interactive exec, session resume, completed turn, git commits
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval. Follow `docs/13-v1.2-plan.md` for goal selection before files, selected-column lookups and per-ID totals. The amended `docs/09-v1.1-plan.md` still governs merges and the audit. Changing goals keeps loaded tables. Never reuse approvals across pair and group comparisons.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Each download has its own budget. Enforce Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Refuse oversized output before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Name each selected file by basename and role (main file or lookup file) throughout the page and workbooks. Map shortened labels to the full names. Keep L/R internal and put plain explanations before stable J references. File names are private presentation data and never identify rows or determine matches.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Diagnosis, merges and selected-column lookups share only approved, eligible, unique reciprocal 1:1 pairs. Optional missing text applies only to an eligible singleton with no eligible partner. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Pair snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- Each approved pair consumes one source ID per file. Every remaining ID appears once in Not merged with one reason and action. All-main outputs also show each unpaired main ID once in the result, without a lookup reference. Verify emitted partners and disjoint, complete ID sets per file before download. The audit retains each source row once on its own source sheet.
+- For per-ID totals and counts, group eligible rows separately from pairs. Block within-file collisions. Count each lookup row once in its ledger and each shared group once in By ID. Repeated main rows may display the same result. Verify both files by source ID, contribution status and exact group membership. Never sum repeated displays or silently round or omit invalid amounts.
+- Compare partners or complete opposite-side group memberships by row IDs against the last approved snapshot. Preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- Use repository-relative links in session summaries and evidence files. Never include the absolute home directory path or user folder name. Check links and scan for both before committing.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-28</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+```
+# Version 1.2, step 2b: BUILD amendments from the author's decisions  (model: gpt-6.3-astra, effort: high)
+
+Why this model and effort: both changes alter matching semantics and the row-accounting invariants, which is where a silent wrong answer would come from; high rather than xhigh because the scope is narrow and the surrounding code now exists.
+
+You are on branch `v1.1-merge`, after the v1.2 build. Read `AGENTS.md`, `docs/13-v1.2-plan.md` (with Amendments) and `docs/14-v1.2-build-notes.md`. Your first commit must include this prompt file and any untracked session summary under `evidence/sessions/`. You cannot push.
+
+The plan listed three decisions it was least sure about. The author was shown the side effects of each and decided:
+
+"relaxed for both, middle path for totals, drop if needed"
+
+Meaning:
+
+## 1. Many main rows to one unique lookup row is allowed ("relaxed for both")
+Applies to **Bring over columns** and to **Keep every main-file row** (and, by symmetry, define and apply the mirror rule for **Keep every lookup-file row** and the full join; state it precisely).
+- When an ID occurs more than once in the main file and exactly once (eligible, noncolliding, approved) in the lookup file, every one of those main rows is filled from that single lookup row. This is the ordinary VLOOKUP case of transactions against a master list, and there is nothing to guess because the lookup side has one answer.
+- Still blocked, with the reason stated: the lookup ID repeats (never pick the first), many-to-many, placeholder, blank, collision after cleanup, unapproved fix.
+- The repeated main rows are still reported as a finding ("this ID appears N times in {main file}"), as information rather than a blocker, so an accidental duplicate is visible. Mark filled rows that share a lookup row (for example a "Shared lookup row" status) so the reader can tell.
+- Update the invariants: every main row still appears exactly once; a lookup row may now be used by several main rows, so lookup accounting becomes "each lookup row is used (by k main rows, k >= 1) or listed as not used, never both"; counts shown before download must still equal the workbook. "Matched rows only" must define what it does with these groups (emit each filled main row once) and say so.
+- Update wording everywhere that said both IDs must occur once.
+
+## 2. Totals: withhold, but show a labelled partial total and offer a number-format fix ("middle path")
+- The **Total** column stays blank with "Total withheld" when any contributing amount is invalid. Add a separate column **Partial total (excludes N unreadable rows)** carrying the sum of the valid amounts, with N in an adjacent column, visually distinct from Total in the workbook and on the page, and never written into Total.
+- Add an approvable fix, previewed like the other fixes: **Read formatted numbers** — accept thousands separators and currency marks in amounts (for example `1,200`, `1,20,000` in Indian grouping, `₹500`, `Rs. 500`, `$1,200.50`). Define the accepted grammar exactly and conservatively; reject anything ambiguous (for example `1,2` or `1.200,50`) and say why. The preview shows how many withheld totals become complete and lists examples of converted values, original beside parsed.
+- Precision and bounds rules from the plan still apply.
+
+## 3. Count rows only ("drop if needed")
+Build it only if items 1 and 2 are complete, tested and committed. If you drop it, record that in the build notes.
+
+Write tests first for each rule (unit, the invariant properties over every fix combination, and a golden fixture for each: a transactions-vs-master pair, and an amounts pair with commas, rupee signs and one truly invalid value). Update `docs/13-v1.2-plan.md` Amendments, `AGENTS.md` where a durable rule changed, and the build notes. Commit as `v1.2(build): summary`, one commit per rule; never commit red. Run lint, tests and build one at a time. Repository-relative links only. If an approval review times out, wait and retry the same command.
+
+Reply with what changed, the new invariant statements in plain words, the accepted number grammar, the test count, and anything not built or not verified.
+
+## Note added after the build finished
+The build session did build standalone count-per-ID ("Count rows only", commit 712a838), so item 3 needs no action: keep it, and make sure it follows the same relaxed and reporting rules where they apply. The build left 197 passing tests at `f07f3aa`.
+
+```
+
+```
+Your turn was cut off by the account usage limit about eight minutes in; the limit has now reset. Nothing was lost: the uncommitted changes across 24 files in the working tree are your own in-progress work on rule 1. The tree may not currently build or pass tests. Check its state, then complete the brief: rule 1, rule 2, tests first, documentation updates, one commit per rule, and the final reply. Note the interruption in the build notes. Memory is tight: one heavy command at a time.
+```
+
+**Final assistant responses**
+
+```
+**Both amendments are complete and committed locally** on `v1.1-merge`. The working tree is clean. Nothing was pushed or deployed.
+
+| Commit | Change |
+|---|---|
+| `fb8c496` | Shared lookup rows and directional join accounting |
+| `7d914b5` | Partial totals and approvable formatted-number parsing |
+
+## 1. Shared lookup rows
+
+- **Bring over columns and Keep every main-file row** allow repeated main IDs to share one unique lookup row.
+- **Matched rows only** emits each filled main row once.
+- **Keep every lookup-file row** applies the mirror rule.
+- **Full join** permits sharing in either direction.
+- Many-to-many matches, collisions, exclusions and unapproved fixes remain blocked.
+
+Shared matches are labelled, and repeated IDs remain visible as findings.
+
+**New invariant:** Every retained row appears exactly once in its own direction. Each source row is either used by one or more approved matches or listed once as unused, never both. The audit follows the active goal.
+
+## 2. Partial totals and formatted numbers
+
+Invalid amounts leave **Total** blank with **Total withheld**. A separate amber partial-total column shows the valid sum alongside the unreadable-row count. Unsafe sums and groups without valid amounts have no partial.
+
+**Read formatted numbers** requires preview and approval. It shows converted examples and how many withheld totals become complete.
+
+Accepted grammar includes:
+
+- Optional leading `+` or `-`.
+- Optional `₹`, `Rs.` or `$` prefix, followed by at most one space.
+- Plain digits, Western grouping (`1,200,000`) or Indian grouping (`12,00,000`).
+- Optional decimal point followed by digits.
+
+Ambiguous forms such as `1,2` and `1.200,50` remain invalid. The six-decimal-place and 15-digit precision limits remain enforced. No currency conversion occurs.
+
+**Count rows only remains fully available** and ignores amount validity.
+
+## Verification
+
+| Check | Result |
+|---|---|
+| Automated tests | **204 passed** |
+| Lint and type-checked build | Passed |
+| All 128 fix combinations | Passed |
+| Offline Chrome | Passed, zero network attempts |
+| Excel 16 automation | All nine workbooks passed |
+| 50,000-row cancellation | 76 ms |
+| Large shared-row and formatted-total checks | Passed |
+
+Both rules were tested before implementation. The interruption was recorded in the build notes.
+
+**Nothing requested was dropped.** Manual Excel visual inspection, screen-reader testing, native 200% zoom, clean-install testing, formal performance qualification and independent combined review remain outstanding.
+
+[Amended plan](docs/13-v1.2-plan.md) · [Build notes](docs/14-v1.2-build-notes.md) · [Verification evidence](evidence/15-v1.2-build-amendments.md)
+```
+
+**Commands**
+
+
+## approval review · 01a2bc52-864a-7550-8b95-2e540099732c
+
+- Start: 2026-12-28T11:04:14.911Z
+- End: 2026-12-28T11:11:28.579Z
+- Model / effort: codex-auto-review / low
+- Turns / tokens: 23 / 697381
+- Capabilities: completed turn
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval. Follow `docs/13-v1.2-plan.md` for goal selection before files, selected-column lookups and per-ID totals. The amended `docs/09-v1.1-plan.md` still governs merges and the audit. Changing goals keeps loaded tables. Never reuse approvals across pair and group comparisons.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Each download has its own budget. Enforce Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Refuse oversized output before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Name each selected file by basename and role (main file or lookup file) throughout the page and workbooks. Map shortened labels to the full names. Keep L/R internal and put plain explanations before stable J references. File names are private presentation data and never identify rows or determine matches.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Diagnosis, merges and selected-column lookups share only approved, eligible, unique reciprocal 1:1 pairs. Optional missing text applies only to an eligible singleton with no eligible partner. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Pair snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- Each approved pair consumes one source ID per file. Every remaining ID appears once in Not merged with one reason and action. All-main outputs also show each unpaired main ID once in the result, without a lookup reference. Verify emitted partners and disjoint, complete ID sets per file before download. The audit retains each source row once on its own source sheet.
+- For per-ID totals and counts, group eligible rows separately from pairs. Block within-file collisions. Count each lookup row once in its ledger and each shared group once in By ID. Repeated main rows may display the same result. Verify both files by source ID, contribution status and exact group membership. Never sum repeated displays or silently round or omit invalid amounts.
+- Compare partners or complete opposite-side group memberships by row IDs against the last approved snapshot. Preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- Use repository-relative links in session summaries and evidence files. Never include the absolute home directory path or user folder name. Check links and scan for both before committing.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-28</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+**Final assistant responses**
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Read-only inspection of the repository status, recent commits, specified documentation, and prompt filenames is explicitly requested and has no meaningful side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only review of the requested prompt, session evidence, plan excerpt, and tracked source/test files, with no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command only reads the specified local engine source files to inform the requested implementation and has no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only inspection of relevant reporting, detector, detail, and session source files for the explicitly authorized implementation work."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command only reads the export and report-view source files to support the requested changes; it does not modify files or perform external actions."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command performs only local source/test searches and executable discovery to support the authorized implementation, with no file or system modifications."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This action only reads and searches local test fixtures, evidence metadata, and documentation headings for the authorized development task; it has no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The planned command is limited to reading and searching local tests, fixtures, production checks, and README text, with no mutation or external communication."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command only reads local expected outputs, protocol, production verification scripts, and documentation/search results for the authorized code changes; it causes no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command performs read-only inspection of test fixtures, source references, and README text to guide the authorized implementation; it makes no changes or external disclosures."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This narrowly creates the requested synthetic fixtures and failing test file for the amendment; the local, reversible test-only writes are explicitly authorized and contain no external or destructive effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Running the targeted local test suite is explicitly required to verify the newly added amendment tests; any generated test artifacts are bounded and non-destructive."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command only inspects the newly added test, TypeScript configuration, and test references to diagnose the expected failures; it has no side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This applies the explicitly requested relaxed matching and row-accounting implementation across targeted local source/test files; although broad edits could temporarily break the build, they are repository-local and reversible with no external or destructive side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This implements the authorized shared-row semantics across merge, session, labels, and export logic in local repository files; it is substantial and may temporarily break tests, but remains bounded and reversible."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"These targeted local edits update audit/export accounting, UI wording, goal descriptions, detectors, and tests for the explicitly authorized sharing amendment; they are substantial but reversible and have no external or destructive effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Running the full local test suite is an explicitly requested verification step; it is bounded and non-destructive aside from ordinary test-generated artifacts."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command only inspects failing-test references, fixture text, diff statistics, and production-check markers to diagnose the authorized implementation; it makes no changes."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This updates authorized test expectations and generated/golden/production checks to reflect the new shared-row semantics; despite broad test edits, all changes are local and reversible with no destructive or external effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reruns the full local test suite as an authorized verification step, with only bounded test-generated artifacts and no destructive or external effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Running the requested lint and, only on success, production build is a routine local verification step with bounded generated output and no external or destructive effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This runs the explicitly requested offline production check using synthetic test data and local workbook verification; effects are bounded to test processes and generated artifacts."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This performs read-only whitespace/diff checks and inspects amount/group source files as part of the authorized verification, with no side effects."}
+```
+
+**Commands**
+
+
+## approval review · 01a2bc52-864a-7550-8b95-2e540099732c
+
+- Start: 2026-12-28T15:20:30.789Z
+- End: 2026-12-28T15:32:41.810Z
+- Model / effort: codex-auto-review / low
+- Turns / tokens: 38 / 1926847
+- Capabilities: completed turn
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval. Follow `docs/13-v1.2-plan.md` for goal selection before files, selected-column lookups and per-ID totals. The amended `docs/09-v1.1-plan.md` still governs merges and the audit. Changing goals keeps loaded tables. Never reuse approvals across pair and group comparisons.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Each download has its own budget. Enforce Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Refuse oversized output before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Name each selected file by basename and role (main file or lookup file) throughout the page and workbooks. Map shortened labels to the full names. Keep L/R internal and put plain explanations before stable J references. File names are private presentation data and never identify rows or determine matches.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Diagnosis, merges and selected-column lookups share only approved, eligible, unique reciprocal 1:1 pairs. Optional missing text applies only to an eligible singleton with no eligible partner. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Pair snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- Each approved pair consumes one source ID per file. Every remaining ID appears once in Not merged with one reason and action. All-main outputs also show each unpaired main ID once in the result, without a lookup reference. Verify emitted partners and disjoint, complete ID sets per file before download. The audit retains each source row once on its own source sheet.
+- For per-ID totals and counts, group eligible rows separately from pairs. Block within-file collisions. Count each lookup row once in its ledger and each shared group once in By ID. Repeated main rows may display the same result. Verify both files by source ID, contribution status and exact group membership. Never sum repeated displays or silently round or omit invalid amounts.
+- Compare partners or complete opposite-side group memberships by row IDs against the last approved snapshot. Preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- Use repository-relative links in session summaries and evidence files. Never include the absolute home directory path or user folder name. Check links and scan for both before committing.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-28</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+**Final assistant responses**
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This is a scoped local implementation of the explicitly requested totals amendment, with no external effects and readily reversible source changes."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"The action makes scoped local source, UI, export, styling, and test updates for the explicitly authorized totals amendment; it has no external side effects and is reversible."}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+**Commands**
+
+
+## unmatched · 01a2bd49-2b91-75d0-9655-c3af31412f0c
+
+- Start: 2026-12-28T15:33:38.951Z
+- End: 2026-12-28T15:59:00.312Z
+- Model / effort: gpt-6.2-sol / high
+- Turns / tokens: 1 / 11540766
+- Capabilities: non-interactive exec, git commits, session resume, completed turn
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval. Follow `docs/13-v1.2-plan.md` for goal selection before files, selected-column lookups and per-ID totals. The amended `docs/09-v1.1-plan.md` still governs merges and the audit. Changing goals keeps loaded tables. Never reuse approvals across pair and group comparisons.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Each download has its own budget. Enforce Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Refuse oversized output before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Name each selected file by basename and role (main file or lookup file) throughout the page and workbooks. Map shortened labels to the full names. Keep L/R internal and put plain explanations before stable J references. File names are private presentation data and never identify rows or determine matches.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Bring, keep-main, matched-only and standalone diagnosis allow repeated main IDs to share one approved eligible lookup row. Keep-lookup mirrors this. Full accepts both directions. Block many-to-many, either collision and excluded IDs. Show repeats as findings and mark shared matches. The audit follows the active goal. Optional missing text applies only to an eligible singleton with no eligible partner. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Pair snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- Emit each approved association once. In each file a source row occurs in one or more pairs or once in Not merged with one reason and action, never both. Count distinct used rows separately from pairs. Matched-only emits each filled main row once. Keep-lookup emits every lookup row once. All-main outputs also show each unpaired main ID once in the result, without a lookup reference. Verify emitted partners and disjoint, complete ID sets per file before download. The audit retains each source row once on its own source sheet.
+- For per-ID totals and counts, group eligible rows separately from pairs. Block within-file collisions. Count each lookup row once in its ledger and each shared group once in By ID. Repeated main rows may display the same result. Verify both files by source ID, contribution status and exact group membership. Never sum repeated displays or silently round or omit invalid amounts.
+- In Sum and count, any invalid amount withholds Total and keeps Rows added at zero. Show a distinct Partial total only for a safe sum of at least one valid amount, beside the invalid count N. Blanks do not increment N. Apply the same millionths, six-place, 15-digit and round-trip bounds to both sums. Read formatted numbers is a separate opt-in amount text setting. Follow the grammar in the amended plan, preview original and parsed examples, and count completed groups once by unchanged membership. Keep that setting out of IDs, numeric XLSX evidence and Count rows only.
+- Compare complete partner lists or complete opposite-side group memberships by row IDs against the last approved snapshot. Preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- Use repository-relative links in session summaries and evidence files. Never include the absolute home directory path or user folder name. Check links and scan for both before committing.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-28</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+```
+# Version 1.2, step 3: TEST  (model: gpt-6.2-sol, effort: high — as chosen in docs/13-v1.2-plan.md, task "15 · Test")
+
+Numbering note: the plan calls this task 15. Prompt 15 was used for the build amendments that followed the author's decisions, so this file is 16 and the later steps shift by one.
+
+You are on branch `v1.1-merge`. Read `AGENTS.md`, `docs/13-v1.2-plan.md` with its Amendments, `docs/14-v1.2-build-notes.md`, `evidence/14-v1.2-build.md` and `evidence/15-v1.2-build-amendments.md`. The build left 204 passing tests at `7d914b5`. Your job is to try to break version 1.2 and leave tests that would catch the breakage next time. Expected results must be worked out independently of the implementation (by hand or by a separate small reference routine), never copied from its output. Your first commit must include this prompt file and the modified `evidence/sessions/15-v1.2-build-amendments.last-message.md`. You cannot push.
+
+1. Four join results (matched only, keep every main-file row, keep every lookup-file row, keep everything): golden fixtures with independently derived expected rows and reasons, CSV and XLSX in all four combinations. Check the stated row order of the full join.
+2. Shared lookup rows (the author's "relaxed" decision): many main rows against one unique lookup row are filled in Bring over columns, keep-main and matched-only; the mirror rule in keep-lookup; either direction in the full join. Still blocked with a reason: repeated lookup ID, many-to-many, placeholder, blank, collision after cleanup, unapproved fix. The repeated-ID finding is still shown. Properties over generated inputs and every fix combination: every retained row exactly once; each source row either used by one or more approved matches or listed once as unused, never both; counts shown before download equal the workbook; approve then undo restores identical downloads.
+3. Bring over columns: selected columns only, in the stated order; "not found" text only on genuine misses, never on blocked or excluded rows; identical and duplicate header names; formula-like text stays literal.
+4. Add up values per ID and count rows: totals against an independent decimal reference; blanks skipped, zeros counted; Total withheld with a separate Partial total and unreadable-row count when any amount is invalid; no partial where there is no valid amount; repeated main rows show the same result and the By ID sheet prevents double counting (the 440 versus 528 case). "Read formatted numbers": accepted forms (`1,200`, `1,20,000`, `12,00,000`, `₹500`, `Rs. 500`, `$1,200.50`, signs) and rejected forms (`1,2`, `1.200,50`, `1,2,000`, `₹ 5 0`, `5%`, `(500)`, `1e3`), precision limits at the boundary, and that nothing converts without approval.
+5. Goal-first flow against the production build: every goal from "Try with sample data" through to its download; switching goals without reloading files keeps or discards approvals exactly as the plan says; keyboard-only path through the start screen and the join choice; zero network requests after readiness.
+6. Workbooks: every download reads back equal to what the page showed; styles, filters and frozen panes present; opens without repair in the real spreadsheet application available on this machine (say which); no absolute paths or machine names in any generated file.
+7. Record results in `evidence/16-v1.2-test.md`: each check pass / fail / not run with evidence. Never invent a result. Every bug: failing test first, then the fix, each in its own commit and listed.
+
+The machine is short on memory: one heavy command at a time, modest generated sizes (say what size). Commit in small steps as `v1.2(test): summary`; never commit red. Repository-relative links only in evidence and the final reply. If an approval review times out, wait and retry the same command rather than ending the turn.
+
+Reply with tests before and after, each bug found and fixed, and anything you could not verify.
+
+```
+
+**Final assistant responses**
+
+```
+**204 tests passed before the changes and 210 passed afterward.** Lint and the type-checked build passed. All seven commits are local on `v1.1-merge`. Nothing was pushed.
+
+All four joins passed across the four CSV/XLSX combinations. The generated tests covered all 64 ID-fix combinations and verified byte-identical Undo across six downloads. The sample confirmed **440 by ID** versus **528** when repeated main rows were summed.
+
+Offline Chrome recorded **zero network requests after readiness**. All 20 downloads passed read-back and package checks and opened read-only in Microsoft Excel 16.0 without repair. Cancellation took 79 ms with 3,000 rows per file.
+
+**No reproducible application bug was found.** I corrected test errors involving repeat ownership, fallback eligibility, XML namespace detection and filters on header-only sheets. One CSV Undo comparison initially reported different bytes. The full suite and ten additional runs passed direct byte comparisons. The original discrepancy remains unexplained.
+
+I used reduced 3,000-row trials. The 50,000-row and wide-input runs, clean install, formal performance and analyst trials, native 200% zoom, screen reader and manual Excel visual and sorting checks remain unverified.
+
+[Full test evidence and commit list](evidence/16-v1.2-test.md)
+```
+
+**Commands**
+
+- Get-Content -Raw -Encoding utf8  — exit unknown
+- Get-Content -Raw -Encoding utf8  — exit 0
+- Get-Content -Raw -Encoding utf8  — exit 0
+
+## approval review · 01a2bd49-2b91-75d0-9655-c3af31412f0c
+
+- Start: 2026-12-28T15:33:39.197Z
+- End: 2026-12-28T15:58:49.149Z
+- Model / effort: codex-auto-review / low
+- Turns / tokens: 107 / 8744483
+- Capabilities: completed turn
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval. Follow `docs/13-v1.2-plan.md` for goal selection before files, selected-column lookups and per-ID totals. The amended `docs/09-v1.1-plan.md` still governs merges and the audit. Changing goals keeps loaded tables. Never reuse approvals across pair and group comparisons.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Each download has its own budget. Enforce Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Refuse oversized output before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Name each selected file by basename and role (main file or lookup file) throughout the page and workbooks. Map shortened labels to the full names. Keep L/R internal and put plain explanations before stable J references. File names are private presentation data and never identify rows or determine matches.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Bring, keep-main, matched-only and standalone diagnosis allow repeated main IDs to share one approved eligible lookup row. Keep-lookup mirrors this. Full accepts both directions. Block many-to-many, either collision and excluded IDs. Show repeats as findings and mark shared matches. The audit follows the active goal. Optional missing text applies only to an eligible singleton with no eligible partner. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Pair snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- Emit each approved association once. In each file a source row occurs in one or more pairs or once in Not merged with one reason and action, never both. Count distinct used rows separately from pairs. Matched-only emits each filled main row once. Keep-lookup emits every lookup row once. All-main outputs also show each unpaired main ID once in the result, without a lookup reference. Verify emitted partners and disjoint, complete ID sets per file before download. The audit retains each source row once on its own source sheet.
+- For per-ID totals and counts, group eligible rows separately from pairs. Block within-file collisions. Count each lookup row once in its ledger and each shared group once in By ID. Repeated main rows may display the same result. Verify both files by source ID, contribution status and exact group membership. Never sum repeated displays or silently round or omit invalid amounts.
+- In Sum and count, any invalid amount withholds Total and keeps Rows added at zero. Show a distinct Partial total only for a safe sum of at least one valid amount, beside the invalid count N. Blanks do not increment N. Apply the same millionths, six-place, 15-digit and round-trip bounds to both sums. Read formatted numbers is a separate opt-in amount text setting. Follow the grammar in the amended plan, preview original and parsed examples, and count completed groups once by unchanged membership. Keep that setting out of IDs, numeric XLSX evidence and Count rows only.
+- Compare complete partner lists or complete opposite-side group memberships by row IDs against the last approved snapshot. Preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- Use repository-relative links in session summaries and evidence files. Never include the absolute home directory path or user folder name. Check links and scan for both before committing.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-28</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+**Final assistant responses**
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+```
+{"outcome":"allow"}
+```
+
+**Commands**
+
+
+## unmatched · 01a2bd60-f4a2-7042-bdce-96d741c8fcc4
+
+- Start: 2026-12-28T15:59:37.790Z
+- End: 2026-12-29T05:15:03.715Z
+- Model / effort: gpt-6.3-astra / xhigh
+- Turns / tokens: 3 / 22774922
+- Capabilities: non-interactive exec, git commits, session resume, completed turn
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval. Follow `docs/13-v1.2-plan.md` for goal selection before files, selected-column lookups and per-ID totals. The amended `docs/09-v1.1-plan.md` still governs merges and the audit. Changing goals keeps loaded tables. Never reuse approvals across pair and group comparisons.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Each download has its own budget. Enforce Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Refuse oversized output before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Name each selected file by basename and role (main file or lookup file) throughout the page and workbooks. Map shortened labels to the full names. Keep L/R internal and put plain explanations before stable J references. File names are private presentation data and never identify rows or determine matches.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Bring, keep-main, matched-only and standalone diagnosis allow repeated main IDs to share one approved eligible lookup row. Keep-lookup mirrors this. Full accepts both directions. Block many-to-many, either collision and excluded IDs. Show repeats as findings and mark shared matches. The audit follows the active goal. Optional missing text applies only to an eligible singleton with no eligible partner. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Pair snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- Emit each approved association once. In each file a source row occurs in one or more pairs or once in Not merged with one reason and action, never both. Count distinct used rows separately from pairs. Matched-only emits each filled main row once. Keep-lookup emits every lookup row once. All-main outputs also show each unpaired main ID once in the result, without a lookup reference. Verify emitted partners and disjoint, complete ID sets per file before download. The audit retains each source row once on its own source sheet.
+- For per-ID totals and counts, group eligible rows separately from pairs. Block within-file collisions. Count each lookup row once in its ledger and each shared group once in By ID. Repeated main rows may display the same result. Verify both files by source ID, contribution status and exact group membership. Never sum repeated displays or silently round or omit invalid amounts.
+- In Sum and count, any invalid amount withholds Total and keeps Rows added at zero. Show a distinct Partial total only for a safe sum of at least one valid amount, beside the invalid count N. Blanks do not increment N. Apply the same millionths, six-place, 15-digit and round-trip bounds to both sums. Read formatted numbers is a separate opt-in amount text setting. Follow the grammar in the amended plan, preview original and parsed examples, and count completed groups once by unchanged membership. Keep that setting out of IDs, numeric XLSX evidence and Count rows only.
+- Compare complete partner lists or complete opposite-side group memberships by row IDs against the last approved snapshot. Preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- Use repository-relative links in session summaries and evidence files. Never include the absolute home directory path or user folder name. Check links and scan for both before committing.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-28</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+```
+# Versions 1.1 and 1.2: combined REVIEW  (model: gpt-6.3-astra, effort: xhigh — as chosen in docs/13-v1.2-plan.md, task "16 · Combined v1.1 + v1.2 review")
+
+Numbering note: the plan calls this task 16; prompt files are one ahead because prompt 15 carried the author's build amendments.
+
+Why this model and effort: the failure that matters here is a plausible wrong answer — a row filled from the wrong partner, a total counted twice, a row silently lost — and finding those means reading the matching, grouping and export code against the stated invariants rather than trusting green tests. That is the strongest model's job at its highest effort. This is a fresh session on purpose, so the reviewer does not inherit the builder's assumptions.
+
+You are on branch `v1.1-merge`. Read `AGENTS.md`, `docs/09-v1.1-plan.md` and `docs/13-v1.2-plan.md` with their Amendments, the build notes (`docs/10-…`, `docs/14-…`), and the test evidence (`evidence/11-…`, `evidence/16-…`). `prompts/12-v1.1-review.md` is the v1.1 review brief that was interrupted by the usage limit after its first commit and deliberately postponed; cover everything it asked, in its order, then the v1.2 additions below. Your first commit must include this prompt file and the untracked `evidence/sessions/16-v1.2-test.last-message.md`. You cannot push.
+
+Review the whole diff `main..HEAD` by reading source, not summaries.
+
+1. Everything in `prompts/12-v1.1-review.md`.
+2. Join directions: for each of the four results, can any row be lost, emitted twice, or filled from a partner that is duplicate on the answering side, placeholder, blank, colliding after cleanup, or matched only through an unapproved fix? Is the full join's row order what the page says?
+3. Shared lookup rows (author's decision, "relaxed"): is the "one unique answering row" test made on the approved, typed key after fixes, in every code path, including after undo and after switching goals? Could a fix that merges two lookup IDs turn a shared match into a guessed one without blocking?
+4. Totals: attribution (each lookup row contributes to at most one group and exactly once), precision (decimal arithmetic, boundaries, what is written to the workbook as a number), Total withheld versus Partial total never confused on page or in the workbook, formatted-number parsing accepts nothing ambiguous and converts nothing without approval. Repeated main rows cannot lead a reader to double count without warning.
+5. Goal switching and worker state: stale results, approvals carried into a goal where they mean something different, downloads that do not correspond to what is on screen, races between a cancelled and a new request.
+6. The unexplained item in `evidence/16-v1.2-test.md`: one CSV Undo comparison reported different bytes once and could not be reproduced. Look for a real cause (ordering that depends on Map/Set iteration or timing, a timestamp or random value in output, state left over between runs). Either find it and fix it with a test, or record exactly what you ruled out.
+7. Workbooks and privacy: formula injection in every sheet including new ones, sheet-name and file-name handling, nothing absolute or machine-specific in any generated file or evidence, zero network requests.
+8. Accessibility and wording of the new screens: keyboard order, focus after goal change, contrast of the new palette (compute it), status not conveyed by colour alone, file names rather than left/right everywhere.
+9. Honesty of claims: every statement in README, docs and evidence about v1.1/v1.2 is either backed by a test or command output you can point to, or reworded to say what was actually checked.
+
+Write `docs/17-review.md`: each finding with severity (blocker / major / minor / note), evidence (file and line, or a reproducing input), and status. For every blocker and major: a failing test first, then the fix, each in its own commit `v1.2(review): summary`; rerun lint, tests and build after each (one heavy command at a time; memory is tight). Minor findings: fix if cheap, otherwise list as known limitations. Do not add features. Repository-relative links only. If an approval review times out, wait and retry the same command rather than ending the turn.
+
+Reply with the findings by severity, what was fixed with commits, the test count, and what remains unverified.
+
+```
+
+```
+<environment_context>
+  <current_date>2026-12-29</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+```
+Your turn was cut off by the account usage limit about twenty minutes in; the limit has now reset. Nothing was lost: six review commits are in place, and the uncommitted changes in src/io/archive.ts, src/io/read.ts and tests/worksheet.test.ts are your own in-progress fix for the date-serial finding reproduced in cfa2268. The tree may not currently pass. Check its state, finish that fix, then complete the rest of the brief in order, write docs/17-review.md, note the interruption there, and give the final reply. Memory on this machine is very short right now: strictly one heavy command at a time.
+```
+
+**Final assistant responses**
+
+```
+**Combined review complete.** I found and fixed **2 blockers, 1 major defect and 7 minor issues**. All changes are committed locally on `v1.1-merge`. Nothing was pushed.
+
+## Findings by severity
+
+| Severity | Finding | Regression commit | Fix commit |
+|---|---|---|---|
+| Blocker | Ambiguous worksheet XML could create false matches or silently omit a payment. | `7f12026` | `0c99e24` |
+| Blocker | Lost XLSX date formatting could turn a date serial into an eligible ID or payment. | `cfa2268` | `2ae1648` |
+| Major | Excel escape handling could corrupt literal values and bypass text-length limits. | `226cb44` | `cca9f84` |
+
+Each regression failed against the original implementation before its fix. Test-only commits temporarily marked those failures as expected. All markers have been removed.
+
+**Minor fixes** covered nondeterministic workbook widths (`160f96d`), incorrect audit goals, misleading guidance, draft labels, malformed worker requests and keyboard focus (`209ca4e`), plus documentation and evidence corrections (`584edb3`).
+
+## Verification
+
+| Check | Result |
+|---|---|
+| Tests | **228 passed across 24 files**, up from 210 |
+| Lint and type-checked build | Passed |
+| Offline Chrome | Zero monitored network requests or failures |
+| Excel 16.0 | All 20 downloads opened read-only without repair mode |
+| Reduced measurement | 3,000 rows per side passed |
+| Documentation | 307 relative links resolved |
+
+All four join directions passed the reviewed accounting checks. Collapsing two lookup IDs blocked both existing shared matches. Undo restored the exact original partners. The sample totals reconciled to **440 by ID**, versus 528 if repeated main-row displays were incorrectly added.
+
+## Remaining uncertainty
+
+I reproduced a genuine CSV Undo byte difference caused by SheetJS retaining column-width information from an unrelated workbook. That path is fixed. The original test-stage discrepancy remains unattributed because its failing bytes were unavailable.
+
+The stricter XML checks may reject otherwise usable workbooks. Maximum-size stress, clean installation, native zoom, screen readers, manual Excel inspection and sorting, browser-worker peak memory, the 8 GB laptop trial and analyst study remain unverified. The existing Vite bundle-size warning remains.
+
+## Reports
+
+- [Combined review](docs/17-review.md)
+- [Ordered v1.1 review](docs/12-v1.1-review.md)
+- [Verification evidence](evidence/17-review.md)
+
+The interruption is documented. Final commit is `584edb3`. The only untracked file is the pre-existing empty current-session handoff.
+```
+
+**Commands**
+
+- git status --short --branch; git log -8 --oneline; git diff --stat; Get-Process -Name node,esbuild -ErrorAction SilentlyContinue | Select-Object Id,ProcessName,CPU,WorkingSet; Get-Content prompts/17-combined-review.md -Encoding UTF8 — exit 0
+
+## approval review · 01a2bd60-f4a2-7042-bdce-96d741c8fcc4
+
+- Start: 2026-12-28T15:59:38.021Z
+- End: 2026-12-28T16:15:57.759Z
+- Model / effort: codex-auto-review / low
+- Turns / tokens: 53 / 2757191
+- Capabilities: completed turn
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval. Follow `docs/13-v1.2-plan.md` for goal selection before files, selected-column lookups and per-ID totals. The amended `docs/09-v1.1-plan.md` still governs merges and the audit. Changing goals keeps loaded tables. Never reuse approvals across pair and group comparisons.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Each download has its own budget. Enforce Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Refuse oversized output before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Name each selected file by basename and role (main file or lookup file) throughout the page and workbooks. Map shortened labels to the full names. Keep L/R internal and put plain explanations before stable J references. File names are private presentation data and never identify rows or determine matches.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Bring, keep-main, matched-only and standalone diagnosis allow repeated main IDs to share one approved eligible lookup row. Keep-lookup mirrors this. Full accepts both directions. Block many-to-many, either collision and excluded IDs. Show repeats as findings and mark shared matches. The audit follows the active goal. Optional missing text applies only to an eligible singleton with no eligible partner. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Pair snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- Emit each approved association once. In each file a source row occurs in one or more pairs or once in Not merged with one reason and action, never both. Count distinct used rows separately from pairs. Matched-only emits each filled main row once. Keep-lookup emits every lookup row once. All-main outputs also show each unpaired main ID once in the result, without a lookup reference. Verify emitted partners and disjoint, complete ID sets per file before download. The audit retains each source row once on its own source sheet.
+- For per-ID totals and counts, group eligible rows separately from pairs. Block within-file collisions. Count each lookup row once in its ledger and each shared group once in By ID. Repeated main rows may display the same result. Verify both files by source ID, contribution status and exact group membership. Never sum repeated displays or silently round or omit invalid amounts.
+- In Sum and count, any invalid amount withholds Total and keeps Rows added at zero. Show a distinct Partial total only for a safe sum of at least one valid amount, beside the invalid count N. Blanks do not increment N. Apply the same millionths, six-place, 15-digit and round-trip bounds to both sums. Read formatted numbers is a separate opt-in amount text setting. Follow the grammar in the amended plan, preview original and parsed examples, and count completed groups once by unchanged membership. Keep that setting out of IDs, numeric XLSX evidence and Count rows only.
+- Compare complete partner lists or complete opposite-side group memberships by row IDs against the last approved snapshot. Preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- Use repository-relative links in session summaries and evidence files. Never include the absolute home directory path or user folder name. Check links and scan for both before committing.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-28</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+**Final assistant responses**
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command performs only read-only repository inspection explicitly requested for the review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reads review instructions and session evidence only, directly supporting the explicitly requested repository review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only check of tracked review files, branches, available tools, source-file inventory, and repository status, all directly supporting the explicitly authorized code review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command stages and commits exactly the two review files explicitly required by the user, with privacy and whitespace checks and no network or destructive broad-scope operation."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only retrieval of the explicitly requested v1.1 plan and build notes for the authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reads the explicitly requested v1.2 plan and build notes without modifying files or accessing external systems."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command only reads the requested plan sections, test evidence, package metadata, and commit history for the authorized review."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"The sequential lint, single-worker test suite, and production build are explicitly required review checks; they have bounded local effects, with the build potentially regenerating repository-local output but no network or destructive operation."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only inspection of matching and reporting source files directly required for the authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reads local input, archive, CSV, and export source files only, directly supporting the explicitly authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is read-only source inspection of labels, goals, detectors, suggestions, details, and output code, all within the authorized review scope."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command only reads local tests and dependency implementation details to investigate workbook integrity and determinism during the authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This performs read-only inspection of the XLSX dependency and matching/sharing tests to investigate determinism and join correctness in the authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reads session, worker, protocol, UI, and HTML source files solely to review state handling and accessibility within the authorized task."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is read-only inspection of the view-layer source needed to review workflow, download, and accessibility behavior."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command only reads UI, styling, production-test, worker diff, and build configuration files for the authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reads remaining production verification scripts and documentation references without modifying files or using external systems."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This is an explicitly requested local production verification using synthetic data and read-only Excel checks; it has bounded test/download side effects but no external network or destructive scope."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reads amount, grouping, export, and group-view source files needed for the explicitly authorized review, with no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This performs read-only inspection of amount/group tests, documentation claims, and XLSX parsing/writing internals for the authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command only reads local XLSX library internals and worksheet tests to validate workbook behavior during the authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only examination of dependency parsing behavior and repository review/build documentation for the authorized code review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command only reads dependency code, review documentation, and documentation diffs to assess claims and behavior in the authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reads local tests, fixtures, README, repository status, and dependency internals for the authorized review without changing state."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is read-only inspection of dependency internals, test diffs, and download/directional tests supporting the authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reads benchmark/test code and selected planning documentation only, directly supporting the authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This runs an in-memory diagnostic against synthetic data and installed local modules, with no external data, network destination, or persistent file mutation."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is another bounded in-memory diagnostic using synthetic XLSX data to reproduce parser edge cases for the authorized review; it has no external or persistent side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"The action adds narrowly scoped regression tests for the reproduced XLSX parser defect and runs them before the fix, exactly following the authorized review workflow; its only side effect is a bounded local test-file edit."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"It converts the four newly reproduced parser regressions into explicit expected failures and reruns lint, tests, and build, a bounded test-only step required before implementing the authorized fix."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This only inspects the staged/uncommitted test diff, dependency details, and golden fixtures for review validation."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command only inspects repository status, source/test references, and diff statistics for the ongoing authorized review."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This stages and commits only the explicitly authorized regression-test file after whitespace, scope, and privacy checks, documenting the failing parser cases before the fix."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This applies the narrowly scoped importer fix, removes expected-failure markers, and reruns the required checks, directly implementing the authorized blocker remediation."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reads lint configuration and searches review prompts and evidence for consistency, without modifying files or accessing external systems."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This commits only the reviewed importer fix and its regression tests after all checks pass, matching the explicitly authorized blocker-fix workflow with bounded local history changes."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This adds a narrowly scoped synthetic CSV Undo regression test and runs it to investigate the reported nondeterminism, with only a bounded local test-file change."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This applies a narrowly scoped deterministic workbook-width fix and adds synthetic output-integrity regressions, then runs targeted tests, directly addressing the reproduced review defect."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This marks only the two newly reproduced export regressions as expected failures and runs the required checks, preserving the authorized failing-test-before-fix workflow with bounded local effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This executes a bounded in-memory XLSX round-trip diagnostic on synthetic strings and reads local configuration/fixtures, with no persistent mutation or external egress."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This commits only the bounded XLSX-width fix and its regression test after checks; it is explicitly authorized and does not include unrelated files or network actions."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This adds narrowly scoped regression tests for literal ID preservation and missing-text limits, then runs targeted tests; the bounded test edits are directly within the authorized review."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This marks the two newly reproduced text-limit/literal-preservation regressions as expected failures and runs the full checks, a bounded test-only step required by the authorized review process."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This reads review evidence and scans documentation for machine-specific paths while checking repository status, with no mutation or external access."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This performs a read-only privacy scan and retrieves prior session evidence to support the authorized review, with no side effects."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This commits only the two explicitly added regression-test files after privacy and scope checks, documenting the reproduced Excel escape failures before their implementation fix."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This implements the narrowly scoped shared Excel-literal encoder, enables the four regression tests, and reruns all required checks, directly addressing the authorized export defect."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command only searches tests, inspects diff statistics, and compares historical production-test snippets for the authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command performs read-only source/test searches and repository-status inspection for the authorized review."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"This commits only the reviewed literal-preservation fix and its tests after all checks pass, with explicit path and privacy validation and no network or destructive scope."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This runs a bounded in-memory diagnostic on synthetic XLSX style metadata and reads local modules only, with no persistent or external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This inspects local XLSX parsing internals, existing date-format tests, and archive validation code to investigate the reported blocker."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This only reads XLSX style parsing internals and archive-call sites to investigate the date-format discrepancy."}
+```
+
+**Commands**
+
+
+## approval review · 01a2bd60-f4a2-7042-bdce-96d741c8fcc4
+
+- Start: 2026-12-28T16:18:17.722Z
+- End: 2026-12-28T16:21:33.827Z
+- Model / effort: codex-auto-review / low
+- Turns / tokens: 12 / 335965
+- Capabilities: completed turn
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval. Follow `docs/13-v1.2-plan.md` for goal selection before files, selected-column lookups and per-ID totals. The amended `docs/09-v1.1-plan.md` still governs merges and the audit. Changing goals keeps loaded tables. Never reuse approvals across pair and group comparisons.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Each download has its own budget. Enforce Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Refuse oversized output before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Name each selected file by basename and role (main file or lookup file) throughout the page and workbooks. Map shortened labels to the full names. Keep L/R internal and put plain explanations before stable J references. File names are private presentation data and never identify rows or determine matches.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Bring, keep-main, matched-only and standalone diagnosis allow repeated main IDs to share one approved eligible lookup row. Keep-lookup mirrors this. Full accepts both directions. Block many-to-many, either collision and excluded IDs. Show repeats as findings and mark shared matches. The audit follows the active goal. Optional missing text applies only to an eligible singleton with no eligible partner. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Pair snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- Emit each approved association once. In each file a source row occurs in one or more pairs or once in Not merged with one reason and action, never both. Count distinct used rows separately from pairs. Matched-only emits each filled main row once. Keep-lookup emits every lookup row once. All-main outputs also show each unpaired main ID once in the result, without a lookup reference. Verify emitted partners and disjoint, complete ID sets per file before download. The audit retains each source row once on its own source sheet.
+- For per-ID totals and counts, group eligible rows separately from pairs. Block within-file collisions. Count each lookup row once in its ledger and each shared group once in By ID. Repeated main rows may display the same result. Verify both files by source ID, contribution status and exact group membership. Never sum repeated displays or silently round or omit invalid amounts.
+- In Sum and count, any invalid amount withholds Total and keeps Rows added at zero. Show a distinct Partial total only for a safe sum of at least one valid amount, beside the invalid count N. Blanks do not increment N. Apply the same millionths, six-place, 15-digit and round-trip bounds to both sums. Read formatted numbers is a separate opt-in amount text setting. Follow the grammar in the amended plan, preview original and parsed examples, and count completed groups once by unchanged membership. Keep that setting out of IDs, numeric XLSX evidence and Count rows only.
+- Compare complete partner lists or complete opposite-side group memberships by row IDs against the last approved snapshot. Preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- Use repository-relative links in session summaries and evidence files. Never include the absolute home directory path or user folder name. Check links and scan for both before committing.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-28</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+**Final assistant responses**
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command only reads repository status and review/source files, directly supporting the explicitly requested code review, with no mutation, network access, or sensitive-data exfiltration."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only inspection of dependency and repository source code to trace archive validation usage, directly authorized by the requested review, with no mutation, network access, or data export."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The action adds narrowly scoped regression tests for the identified XLSX date-style issue and runs the local test suite, directly matching the user-authorized review workflow with no destructive or external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The action makes the five demonstrated regressions explicit as expected failures in a test-only change, then runs lint, the serialized test suite, and the build; it is narrowly scoped to the authorized review workflow and has no destructive or external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command only inspects dependency parsing code and local export/goal source to design the authorized date-style fix, with no file mutation, network access, or exfiltration."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command performs only local read-only searches and source inspection for the explicitly requested export, session-state, wording, and directional review, with no mutation or external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This commits only the scoped date-regression test on the local review branch after staged-path and privacy checks, matching the explicit blocker-test-first workflow and causing no external or irreversible impact."}
+```
+
+```
+{"risk_level":"medium","user_authorization":"high","outcome":"allow","rationale":"The action modifies XLSX archive validation and reader behavior, which could affect workbook acceptance, but it is narrowly scoped to the reproduced date-style corruption, reversible in the local branch, and explicitly authorized as the blocker fix with full checks."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command only reads local source and test text to assess wording and group-export behavior required by the review, with no mutation, network access, or exfiltration."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command only inspects local source and tests for the authorized review of collision wording, Undo, downloads, groups, totals, and keyboard behavior, with no mutation, network access, or exfiltration."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only inspection of session, labeling, group-detail, and test code to continue the explicitly authorized review, with no mutation or external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command only inspects local merge, protocol, CSV, UI, fixture, and sharing-test code for the authorized review, with no mutation, network access, or external side effects."}
+```
+
+**Commands**
+
+
+## approval review · 01a2bd60-f4a2-7042-bdce-96d741c8fcc4
+
+- Start: 2026-12-29T04:58:25.665Z
+- End: 2026-12-29T05:14:48.097Z
+- Model / effort: codex-auto-review / low
+- Turns / tokens: 52 / 4536823
+- Capabilities: completed turn
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval. Follow `docs/13-v1.2-plan.md` for goal selection before files, selected-column lookups and per-ID totals. The amended `docs/09-v1.1-plan.md` still governs merges and the audit. Changing goals keeps loaded tables. Never reuse approvals across pair and group comparisons.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Each download has its own budget. Enforce Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Refuse oversized output before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Name each selected file by basename and role (main file or lookup file) throughout the page and workbooks. Map shortened labels to the full names. Keep L/R internal and put plain explanations before stable J references. File names are private presentation data and never identify rows or determine matches.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Bring, keep-main, matched-only and standalone diagnosis allow repeated main IDs to share one approved eligible lookup row. Keep-lookup mirrors this. Full accepts both directions. Block many-to-many, either collision and excluded IDs. Show repeats as findings and mark shared matches. The audit follows the active goal. Optional missing text applies only to an eligible singleton with no eligible partner. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Pair snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- Emit each approved association once. In each file a source row occurs in one or more pairs or once in Not merged with one reason and action, never both. Count distinct used rows separately from pairs. Matched-only emits each filled main row once. Keep-lookup emits every lookup row once. All-main outputs also show each unpaired main ID once in the result, without a lookup reference. Verify emitted partners and disjoint, complete ID sets per file before download. The audit retains each source row once on its own source sheet.
+- For per-ID totals and counts, group eligible rows separately from pairs. Block within-file collisions. Count each lookup row once in its ledger and each shared group once in By ID. Repeated main rows may display the same result. Verify both files by source ID, contribution status and exact group membership. Never sum repeated displays or silently round or omit invalid amounts.
+- In Sum and count, any invalid amount withholds Total and keeps Rows added at zero. Show a distinct Partial total only for a safe sum of at least one valid amount, beside the invalid count N. Blanks do not increment N. Apply the same millionths, six-place, 15-digit and round-trip bounds to both sums. Read formatted numbers is a separate opt-in amount text setting. Follow the grammar in the amended plan, preview original and parsed examples, and count completed groups once by unchanged membership. Keep that setting out of IDs, numeric XLSX evidence and Count rows only.
+- Compare complete partner lists or complete opposite-side group memberships by row IDs against the last approved snapshot. Preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- Use repository-relative links in session summaries and evidence files. Never include the absolute home directory path or user folder name. Check links and scan for both before committing.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-29</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+**Final assistant responses**
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only local repository status and process check explicitly requested by the user to resume the review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command performs read-only process, diff, and file-size checks within the repository, directly supporting the user-requested review and resumption."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The sequential lint, single-worker test, and build commands are explicitly required to verify the pending fix and are bounded local checks."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command only reads relevant tests and source files to assess matching, totals, session state, and keyboard behavior for the authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only inspection of UI, session, export, and model code directly relevant to the requested review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This commits only the three reviewed date-style fix files after staged diff and privacy checks, matching the user’s explicit per-finding commit requirement."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command only inspects plan, merge/session logic, fixtures, and production keyboard tests needed for the authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This makes bounded local regression-test edits and runs the targeted single-worker tests for the explicitly requested review areas, with no external effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command only inspects export, label, group, and input wording to diagnose the targeted regression-test failures within the authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The bounded edits address review findings explicitly requested by the user, and the command reruns focused tests without external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command only reviews the pending diff and existing decimal-ledger and evidence text to validate the authorized changes and unresolved Undo investigation."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This runs a bounded in-memory diagnostic with synthetic data to test export determinism across clock and randomness changes, without network or persistent data effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only inspection of privacy checks, literal handling, accessibility attributes, and export code for the authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command only reads report, output, input, and production-test code to validate workbook wording and privacy behavior in the authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The edits consolidate the already identified preview wording and worker-validation fixes, followed by the explicitly required full verification sequence, with only local repository effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only command inspects documentation, evidence indexing, and changed review files for the authorized honesty and documentation review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command only audits documentation claims, repository-relative links, and pending diff additions for the authorized honesty review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is the explicitly requested local production verification using synthetic data, headless Chrome, and read-only Excel read-back."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only command audits claims, sample-data wording, Excel verification coverage, goal UI text, and measurement configuration for the authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only command reviews documentation and evidence headers, claims, and commit history to support the authorized honesty assessment."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command only inspects CSS colors, focus outlines, and responsive/forced-color production checks for the authorized accessibility review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only command checks focus styling and the accuracy of v1.2 evidence claims, directly supporting the authorized accessibility and honesty review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This runs the explicitly requested reduced local performance measurement using synthetic 3,000-row data, with no external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This creates a scoped local review commit containing the tested wording, focus, validation, and regression-test changes, with staged-path and privacy checks."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command only reviews build notes, evidence, boundary-test references, and diff whitespace for the authorized final documentation assessment."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command only inspects state-management and test coverage sources and confirms repository status for the authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command only inspects grouping, amount parsing, labels, worker/UI state, and evidence wording for the authorized correctness and documentation review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command performs read-only searches over plans, evidence, tests, dependencies, and build output to complete the authorized review and identify remaining limitations."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only inspection checks the amended requirements, totals wording and arithmetic paths, historical evidence, and worksheet regression coverage for the authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only inspection verifies sample counts, defaults, historical claims, totals tests, and session evidence for the authorized final review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"These bounded documentation and evidence edits implement the explicitly requested honesty corrections and repository-relative link repairs without external or destructive effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only command reviews documentation additions, relevant test coverage, commit history, and prior export-fix scope for the authorized final review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only final inspection of merge logic, test markers, production monitoring, Excel checks, and export determinism coverage."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only command examines remaining prompt requirements, detector and lookup logic, privacy monitoring, and literal-encoding tests for the authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command only inspects historical regression tests, current session validation, test coverage, and production network-monitoring setup for the authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only command verifies historical Excel coverage, finding labels, side terminology, determinism sources, and working-tree state for the authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only command checks remaining review evidence, merge accounting, focus assertions, XLSX style safeguards, and boundary coverage."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only command checks lookup validation, workbook boundaries, decimal cases, Excel verification scope, and prior review evidence."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only command checks zero and partial-total cases, full-join coverage, Excel assertions, and browser privacy behavior for the authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This creates the explicitly requested repository-relative v1.1 and combined review reports plus evidence, with diff checks and no external side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This writes the requested combined review report locally after the earlier command-length failure, with no external effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This creates the requested v1.1 review trace and combined evidence report alongside the already written combined report, then checks status and headings."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only validation checks repository-relative links and scans the review documentation for machine-specific or absolute-path disclosures, as explicitly required."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only command performs final disclosure, status, regression, production-check, and report-tail inspections for the authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only command inspects Excel validation scope, privacy monitoring, key eligibility, evidence claims, and acceptance-test coverage for the authorized review."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is the explicitly requested final local verification sequence before committing the review reports."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only final audit checks production cleanup, commit scope, diff integrity, path disclosure, and review-report terminology."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only scan verifies whether documentation contains absolute paths or machine-specific disclosures, including distinguishing pre-existing evidence-pack examples from current review files."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This makes final local wording and cross-reference corrections and reruns the repository-relative link and privacy checks, as requested."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only final audit verifies diff cleanliness, staged and untracked scope, absence of test skip markers, and review-file completion."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This commits only the requested review reports, evidence, documentation corrections, and link repairs after staged-path and privacy checks on the local branch."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This final read-only verification confirms the committed review state, absence of generated dependency changes, clean diffs, and documentation link/privacy checks."}
+```
+
+**Commands**
+
+
+## unmatched · 01a2c039-ae5b-75d1-93e2-1ae4549df0fa
+
+- Start: 2026-12-29T05:15:35.442Z
+- End: 2026-12-29T05:23:24.598Z
+- Model / effort: gpt-6-luna / medium
+- Turns / tokens: 1 / 2335737
+- Capabilities: non-interactive exec, apply-patch edits, git commits
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval. Follow `docs/13-v1.2-plan.md` for goal selection before files, selected-column lookups and per-ID totals. The amended `docs/09-v1.1-plan.md` still governs merges and the audit. Changing goals keeps loaded tables. Never reuse approvals across pair and group comparisons.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Each download has its own budget. Enforce Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Refuse oversized output before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Name each selected file by basename and role (main file or lookup file) throughout the page and workbooks. Map shortened labels to the full names. Keep L/R internal and put plain explanations before stable J references. File names are private presentation data and never identify rows or determine matches.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Bring, keep-main, matched-only and standalone diagnosis allow repeated main IDs to share one approved eligible lookup row. Keep-lookup mirrors this. Full accepts both directions. Block many-to-many, either collision and excluded IDs. Show repeats as findings and mark shared matches. The audit follows the active goal. Optional missing text applies only to an eligible singleton with no eligible partner. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Pair snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- Emit each approved association once. In each file a source row occurs in one or more pairs or once in Not merged with one reason and action, never both. Count distinct used rows separately from pairs. Matched-only emits each filled main row once. Keep-lookup emits every lookup row once. All-main outputs also show each unpaired main ID once in the result, without a lookup reference. Verify emitted partners and disjoint, complete ID sets per file before download. The audit retains each source row once on its own source sheet.
+- For per-ID totals and counts, group eligible rows separately from pairs. Block within-file collisions. Count each lookup row once in its ledger and each shared group once in By ID. Repeated main rows may display the same result. Verify both files by source ID, contribution status and exact group membership. Never sum repeated displays or silently round or omit invalid amounts.
+- In Sum and count, any invalid amount withholds Total and keeps Rows added at zero. Show a distinct Partial total only for a safe sum of at least one valid amount, beside the invalid count N. Blanks do not increment N. Apply the same millionths, six-place, 15-digit and round-trip bounds to both sums. Read formatted numbers is a separate opt-in amount text setting. Follow the grammar in the amended plan, preview original and parsed examples, and count completed groups once by unchanged membership. Keep that setting out of IDs, numeric XLSX evidence and Count rows only.
+- Compare complete partner lists or complete opposite-side group memberships by row IDs against the last approved snapshot. Preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- Use repository-relative links in session summaries and evidence files. Never include the absolute home directory path or user folder name. Check links and scan for both before committing.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-29</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+```
+# Versions 1.1 and 1.2: DOCUMENT  (model: gpt-6-luna, effort: medium — as chosen in docs/13-v1.2-plan.md, task "17 · Document")
+
+Why this model and effort: the behaviour is settled and verified; this is careful rewriting from existing sources, which the small model does well and cheaply. Medium rather than low because the reader must come away able to tell a miss from a blank, a blocked ID and a withheld total, and loose wording there would mislead.
+
+You are on branch `v1.1-merge` at `584edb3` with 228 passing tests. Read `AGENTS.md`, `docs/13-v1.2-plan.md` with Amendments, `docs/14-v1.2-build-notes.md`, `docs/17-review.md`, and the evidence files for sessions 14 to 17. Your first commit must include this prompt file and the untracked `evidence/sessions/17-combined-review.last-message.md`. You cannot push. Change no application code; if you find behaviour that contradicts the docs, record it in your reply instead of fixing it.
+
+1. `README.md`: rewrite the opening so a first-time visitor understands in three sentences what JoinDoctor now is — a way to check, merge, look up and total two spreadsheets by a shared ID, that never guesses and always says why a row was left out — while keeping the diagnostic differentiator (shows which rows a fix recovers and which matches it puts at risk, before it is applied). List the four goals and the four merge results in plain words with the spreadsheet-formula hint beside each. Keep the honest comparison with other tools and update it for the new scope (others also merge; say what is different here, claim nothing that is not verified). Keep the live link, how to run, limits, privacy statement, and the "built with Codex" lifecycle section; extend that section to cover the v1.1 and v1.2 rounds, the author's decisions that changed the plan, and the combined review's findings.
+2. `docs/06-walkthrough.md` (or a new `docs/18-walkthrough-v1.2.md` linked from it): one short worked example per goal using the bundled sample data, with the numbers a reader will actually see (take them from the tests and evidence, do not invent any), including: a repeated main ID filled from one lookup row; a repeated lookup ID left blank and why; Total withheld with a Partial total; the 440 versus 528 trap and the By ID sheet; Read formatted numbers with its preview.
+3. A plain-words table: "What a blank means" — no match, blocked (repeated in lookup / many-to-many / placeholder / blank ID / collision after cleanup), withheld total — with the exact reason text the app shows.
+4. Limits and unverified items, stated plainly in one place: file size, the stricter workbook checks that may reject unusual files, what was only checked by automation, and the list the review left unverified.
+5. `docs/08-automation.md` and `evidence/README.md`: add sessions 9 to 18 to the index with model, effort and one-line purpose; note the two usage-limit interruptions and the numbering shift.
+6. Run `npm run evidence` to regenerate `evidence/CODEX_EVIDENCE_PACK.md` and commit it. If the script's self-check fails, stop and report exactly what it found.
+7. Check every relative link resolves, and that no absolute path, machine name or office account name appears in any tracked file.
+
+Commit as `v1.2(docs): summary` in small steps. Repository-relative links only. Reply with what changed, any contradiction between docs and behaviour you found, the evidence pack's size and session count, and anything not verified.
+
+```
+
+**Final assistant responses**
+
+**Commands**
+
+- Get-Content AGENTS.md; Get-Content docs/13-v1.2-plan.md; Get-Content docs/14-v1.2-build-notes.md; Get-Content docs/17-review.md; Get-ChildItem evidence/sessions -File | Where-Object { $_.Name -match '^(14|15|16|17|18)' } | ForEach-Object { \"`n--- $($_.Name) ---\"; Get-Content $_.FullName } — exit unknown
+- git status --short; git log -5 --oneline; Get-Content README.md; Get-Content docs/06-walkthrough.md; Get-Content docs/08-automation.md; Get-Content evidence/README.md; Get-Content evidence/17-review.md — exit unknown
+- Get-Content prompts/18-document.md; Get-Content tests/groups.test.ts; Get-Content tests/formatted.test.ts; Get-ChildItem evidence/sessions -File | Sort-Object Name | ForEach-Object { \"--- $($_.Name)\"; Get-Content $_.FullName -TotalCount 12 }; Get-Content evidence/CODEX_EVIDENCE_PACK.md -TotalCount 12; (Get-Item evidence/CODEX_EVIDENCE_PACK.md).Length — exit unknown
+- Get-Content package.json; rg -n \"reason text|Repeated lookup|Total withheld|No matching|no match|No match|placeholder|collision\" src tests docs/17-review.md — exit unknown
+- Set-Content -LiteralPath '.codex-write-probe' -Value 'probe' — exit unknown
+- Get-Content prompts/09-v1.1-plan.md -TotalCount 8; Get-Content prompts/10-v1.1-build.md -TotalCount 8; Get-Content prompts/11-v1.1-test.md -TotalCount 8; Get-Content prompts/12-v1.1-review.md -TotalCount 8; Get-Content prompts/13-v1.2-plan.md -TotalCount 8; Get-Content prompts/14-v1.2-build.md -TotalCount 8; Get-Content prompts/15-v1.2-build-amendments.md -TotalCount 8; Get-Content prompts/16-v1.2-test.md -TotalCount 8; Get-Content prompts/17-combined-review.md -TotalCount 8; Get-Content prompts/18-document.md -TotalCount 8; Get-Content tests/directional.test.ts; Select-String -Path src\\**\\*.ts -Pattern 'Total withheld|No matching|Repeated lookup|Placeholder|collision|Many-to-many|blank ID|Missing ID' — exit unknown
+- Get-Content tests/fixtures/reasons.ts; Get-Content src/engine/merge.ts; Get-Content src/engine/detectors.ts -TotalCount 40 — exit unknown
+- Select-String -Path README.md -Pattern 'No match|Repeated lookup|Many-to-many|Placeholder|Blank ID|Cleanup collision|Withheld total' -Context 0,0; Get-Content src/io/export.ts | Select-Object -Skip 100 -First 80; Get-Content src/io/groupExport.ts | Select-Object -Skip 15 -First 30 — exit unknown
+- Select-String -Path src\\io\\*.ts -Pattern 'function explain|function why' -Context 0,30; Get-Content src/engine/groups.ts -TotalCount 50; — exit unknown
+- Remove-Item -LiteralPath '.codex-write-probe'; git add -- prompts/18-document.md evidence/sessions/17-combined-review.last-message.md; git commit -m \"v1.2(docs): record document brief and review handoff\" — exit unknown
+- npm run evidence — exit unknown
+- git status --short; Select-String -Path README.md -Pattern 'What a blank means' -Context 0,8; Select-String -Path src\\io\\output.ts -Pattern 'This ID occurs|An approved change|The ID is blank|placeholder list|No eligible row' -Context 0,2; Get-Content scripts/evidence-pack.mjs -TotalCount 50; — exit unknown
+- Get-ChildItem src -Recurse -File | Select-String -Pattern 'function explain|This ID occurs more than once|No eligible row in|on the placeholder list|only spaces or hidden characters|approved change made different IDs' | Select-Object -First 30; Get-Content evidence/sessions/18-document.last-message.md; — exit unknown
+- Get-Content src/labels.ts | Select-Object -Skip 108 -First 32; Get-Content evidence/17-review.md | Select-String -Pattern 'unverified|Remaining|clean installation|50,000|native' -Context 0,2 — exit unknown
+- Get-ChildItem scripts -File | Select-Object Name; Select-String -Path scripts\\*.mjs -Pattern 'relative links|missing link|markdown links|link target' -Context 0,2; — exit unknown
+- @'\nconst { execFileSync } = await import('node:child_process');\nimport fs from 'node:fs'; import path from 'node:path';\nconst files=execFileSync('git',['ls-files','*.md'],{encoding:'utf8'}).trim().split(/\\r?\\n/);\nconst bad=[];\nfor(const f of files){const s=fs.readFileSync(f,'utf8'); for(const m of s.matchAll(/\\[[^\\]]*\\]\\(([^)]+)\\)/g)){const raw=m[1].split('#')[0]; if(!raw||/^(https?:|mailto:|#)/i.test(m[1])) continue; const target=path.resolve(path.dirname(f),decodeURIComponent(raw.replace(/^<|>$/g,''))); if(!fs.existsSync(target)) bad.push(f+' -> '+raw);}}\nconsole.log(JSON.stringify({markdown:files.length,missing:bad}));\n'@ | node --input-type=module\n$tracked = git ls-files\n$needles = @('~','~','Nishant Gautam','@gmail.com','@outlook.com','[A-Z]:\\\\Users\\\\')\n$hits = foreach ($file in $tracked) { if (Test-Path -LiteralPath $file -PathType Leaf) { Select-String -LiteralPath $file -Pattern $needles -AllMatches -ErrorAction SilentlyContinue | ForEach-Object { $file } } }\n\"identity_path_matches=$(@($hits | Sort-Object -Unique).Count)\" — exit unknown
+- @'\nconst { execFileSync } = await import('node:child_process'); import fs from 'node:fs'; import path from 'node:path';\nconst files=execFileSync('git',['ls-files','*.md'],{encoding:'utf8'}).trim().split(/\\r?\\n/); const bad=[];\nfor(const f of files){const s=fs.readFileSync(f,'utf8'); for(const m of s.matchAll(/\\[[^\\]]*\\]\\(([^)]+)\\)/g)){const link=m[1].trim(); if(/^(https?:|mailto:|#)/i.test(link)||link.includes('~/')) continue; const raw=link.split('#')[0].replace(/^<|>$/g,''); if(!raw) continue; const target=path.resolve(raw); if(!fs.existsSync(target)) bad.push(f+' -> '+raw);}}\nconst all=execFileSync('git',['ls-files'],{encoding:'utf8'}).trim().split(/\\r?\\n/); const folder='~'; let folderHits=0, pathHits=0, emailHits=0;\nfor(const f of all){if(!fs.existsSync(f))continue; const s=fs.readFileSync(f,'utf8'); if(s.toLowerCase().includes(folder.toLowerCase()))folderHits++; if(/[A-Z]:[\\\\/]Users[\\\\/]|\\\\\\\\[A-Za-z0-9.-]+\\\\[A-Za-z0-9$._-]+/i.test(s))pathHits++; if(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i.test(s))emailHits++;}\nconsole.log(JSON.stringify({markdown:files.length,missing:bad,folderHits,pathHits,emailHits}));\n'@ | node --input-type=module — exit unknown
+- @'\nconst { execFileSync }=await import('node:child_process');import fs from 'node:fs'; const files=execFileSync('git',['ls-files'],{encoding:'utf8'}).trim().split(/\\r?\\n/); const found=[]; const p=/[A-Z]:[\\\\/]Users[\\\\/]|\\\\\\\\[A-Za-z0-9.-]+\\\\[A-Za-z0-9$._-]+/ig; const email=/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/ig; for(const f of files){if(!fs.existsSync(f))continue;const s=fs.readFileSync(f,'utf8');if(p.test(s))found.push(f);p.lastIndex=0;if(email.test(s))found.push(f+' (email)');email.lastIndex=0;}console.log(JSON.stringify([...new Set(found)]));\n'@ | node --input-type=module — exit unknown
+- @'\nimport fs from 'node:fs'; for(const f of ['evidence/CODEX_EVIDENCE_PACK.md','prompts/08b-evidence-redaction.md','tests/evidence-pack.test.mjs']){const lines=fs.readFileSync(f,'utf8').split(/\\r?\\n/);const hits=[];for(let i=0;i<lines.length;i++)if(/[A-Z]:[\\\\/]Users[\\\\/]|\\\\\\\\[A-Za-z0-9.-]+\\\\[A-Za-z0-9$._-]+/i.test(lines[i]))hits.push(i+1);console.log(f+': '+hits.join(','));}\n'@ | node --input-type=module\n@'\nconst { execFileSync }=await import('node:child_process');import fs from 'node:fs';import path from 'node:path';const files=execFileSync('git',['ls-files','*.md'],{encoding:'utf8'}).trim().split(/\\r?\\n/);const bad=[];for(const f of files){const s=fs.readFileSync(f,'utf8');for(const m of s.matchAll(/\\[[^\\]]*\\]\\(([^)]+)\\)/g)){const l=m[1].trim();if(/^(https?:|mailto:|#)/i.test(l)||l.includes('~/'))continue;const raw=l.split('#')[0].replace(/^<|>$/g,'');if(!raw)continue;const candidates=[path.resolve(raw),path.resolve(path.dirname(f),raw)];if(!candidates.some(x=>fs.existsSync(x)))bad.push(f+' -> '+raw)}}console.log(JSON.stringify({markdown:files.length,missingCount:bad.length,missing:bad.slice(0,15)}));\n'@ | node --input-type=module — exit unknown
+- @'\nimport fs from 'node:fs';for(const f of ['evidence/CODEX_EVIDENCE_PACK.md','prompts/08b-evidence-redaction.md','tests/evidence-pack.test.mjs']){const l=fs.readFileSync(f,'utf8').split(/\\r?\\n/);for(let i=0;i<l.length;i++)if(/[A-Z]:[\\\\/]Users[\\\\/]|\\\\\\\\[A-Za-z0-9.-]+\\\\[A-Za-z0-9$._-]+/i.test(l[i])){const x=l[i].replace(/[A-Z]:[\\\\/]Users[\\\\/][^\\s\"'<>]+/ig,'[ABS-PATH]').replace(/\\\\\\\\[A-Za-z0-9.-]+\\\\[A-Za-z0-9$._-]+/ig,'[UNC]');console.log(f+':'+(i+1)+' '+x.slice(0,160));}}\n'@ | node --input-type=module — exit unknown
+- Get-Content public/samples/erp-export.csv; Get-Content public/samples/app-export.csv — exit unknown
+- $i=0; Get-Content public/samples/erp-export.csv | ForEach-Object { $i++; if ($i -ge 28) { \"L:$i $_\" } }; $i=0; Get-Content public/samples/app-export.csv | ForEach-Object { $i++; if ($i -ge 28) { \"R:$i $_\" } } — exit unknown
+- npm run evidence — exit unknown
+- Select-String -Path README.md -Pattern '8 GB laptop' -Context 0,1; — exit unknown
+
+## approval review · 01a2c039-ae5b-75d1-93e2-1ae4549df0fa
+
+- Start: 2026-12-29T05:15:35.721Z
+- End: 2026-12-29T05:23:24.622Z
+- Model / effort: codex-auto-review / low
+- Turns / tokens: 34 / 1164595
+- Capabilities: completed turn
+- Uninterpreted rollout records: 0
+
+**User prompts**
+
+```
+# AGENTS.md instructions for ~\joindoctor
+
+<INSTRUCTIONS>
+# Working on JoinDoctor
+
+## Purpose and source of truth
+
+JoinDoctor compares two local CSV or XLSX tables by confirmed columns. It previews recovered rows, pairs at risk, and rows needing a decision before approval. Follow `docs/13-v1.2-plan.md` for goal selection before files, selected-column lookups and per-ID totals. The amended `docs/09-v1.1-plan.md` still governs merges and the audit. Changing goals keeps loaded tables. Never reuse approvals across pair and group comparisons.
+
+Read `docs/01-understand.md` for evidence and stable finding IDs, `docs/02-plan.md` for v1 decisions, `docs/03-build-notes.md` for implementation limits, and `docs/05-review.md` for reviewed behavior and residual risks. Follow the current stage brief in `prompts/`; record verified outcomes in `evidence/`. Each stage has its own Codex session.
+
+## Layout and commands
+
+- `src/engine/`: deterministic TypeScript projection, suggestions, matching, simulation and findings.
+- `src/io/`: CSV/XLSX reading, archive checks and XLSX audit export.
+- `src/worker.ts`, `src/session.ts`, `src/details.ts`, `src/protocol.ts`: worker, in-memory run, paged details and messages.
+- `src/ui.ts`, `src/view/`: page workflow, download and native HTML controls/tables.
+- `tests/`: Vitest suites, synthetic fixtures, `measure.mjs` and the production Chrome check.
+- `public/samples/`: two invented CSV files embedded in the build.
+- `dist/`: generated build output. Stage 7 is responsible for publishing only this directory.
+
+| Task | Command |
+| --- | --- |
+| Install committed dependencies | `npm ci` |
+| Run development server | `npm run dev` |
+| Run tests once | `npm test` |
+| Lint | `npm run lint` |
+| Engine type-check, project type-check and production build | `npm run build` |
+| Exercise built production site in offline Chrome | `node tests/production.mjs` |
+| Measure synthetic large inputs | `node tests/measure.mjs` |
+
+For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, then lint, build and any browser check separately. Set `$env:JOINDOCTOR_SMALL='1'` in PowerShell before the production check to use 3,000 rows per side for its cancellation case; otherwise it uses 50,000. Use `npm install` only for deliberate dependency/lockfile updates and commit the lockfile.
+
+## Input and output limits
+
+- Each file: nonempty and at most 12 MiB.
+- Each selected table: at most 50,001 records including header, 128 columns and 400,000 cells. CSV scan limits include skipped preamble records.
+- CSV: strict UTF-8 with optional initial BOM; comma, semicolon or tab; strict quotes, consistent record endings, no NUL and consistent row widths. CSV values are text.
+- XLSX: standard unencrypted, single-volume workbook; stored/deflated ZIP entries; at most 512 entries, 40 MiB expanded package, 800,000 worksheet cell tags across the workbook, and 24 million combined stored/formula/display characters in the selected data rows. Unsupported or uncertain XML/value paths are rejected.
+- Each download has its own budget. Enforce Excel row/column limits, 32,767 characters per field, 2.4 million total cells and 32 million total text characters. Refuse oversized output before download.
+- A displayed XLSX table includes internal blank and hidden rows through its last value, error or formula cell; trailing formatting alone does not extend it. CSV counts logical records and treats a genuinely empty record as a blank row.
+
+## Privacy and implementation agreements
+
+- Never commit real exports or expose file contents, names, headers, derived values or parser details in logs, URLs, persistent browser storage, network requests or screenshots.
+- The reviewed production build bundles assets and samples locally, blocks connections, uses a worker, and writes a result only after explicit download. Reset/cancel clears the current run; reload starts empty. These properties were checked in the production Chrome test, not asserted for browser extensions, OS crash reporting or the user's download destination.
+- Treat input as text in the UI and literal strings in XLSX. Never evaluate formulas, macros or input markup. Preserve source row numbers/types and recompute proposals from originals.
+- Name each selected file by basename and role (main file or lookup file) throughout the page and workbooks. Map shortened labels to the full names. Keep L/R internal and put plain explanations before stable J references. File names are private presentation data and never identify rows or determine matches.
+- Keep `src/engine/` independent of DOM, worker, I/O and parsing libraries. Use native controls, visible focus, source-ordered examples and explicit counts per side.
+- Suggestions are advice and require column confirmation. Proposals require preview. Partner switches block approval; dropping approved pairs needs acknowledgement. Export only the approved snapshot.
+
+## Row accounting and detector work
+
+- Bring, keep-main, matched-only and standalone diagnosis allow repeated main IDs to share one approved eligible lookup row. Keep-lookup mirrors this. Full accepts both directions. Block many-to-many, either collision and excluded IDs. Show repeats as findings and mark shared matches. The audit follows the active goal. Optional missing text applies only to an eligible singleton with no eligible partner. Never choose a first hit, multiply rows or deduplicate silently. J05/J06 eligibility also screens Unicode default-ignorable and control characters, but never indexes the stripped screening copy.
+- Pair snapshot buckets per side are exact, cleaned, excluded, ambiguous and that side's only rows. Preview changes per side are kept, at risk, recovered and unresolved. Both partitions must match input row IDs as well as totals. Findings can overlap; their counts and proposal totals must not be summed.
+- Emit each approved association once. In each file a source row occurs in one or more pairs or once in Not merged with one reason and action, never both. Count distinct used rows separately from pairs. Matched-only emits each filled main row once. Keep-lookup emits every lookup row once. All-main outputs also show each unpaired main ID once in the result, without a lookup reference. Verify emitted partners and disjoint, complete ID sets per file before download. The audit retains each source row once on its own source sheet.
+- For per-ID totals and counts, group eligible rows separately from pairs. Block within-file collisions. Count each lookup row once in its ledger and each shared group once in By ID. Repeated main rows may display the same result. Verify both files by source ID, contribution status and exact group membership. Never sum repeated displays or silently round or omit invalid amounts.
+- In Sum and count, any invalid amount withholds Total and keeps Rows added at zero. Show a distinct Partial total only for a safe sum of at least one valid amount, beside the invalid count N. Blanks do not increment N. Apply the same millionths, six-place, 15-digit and round-trip bounds to both sums. Read formatted numbers is a separate opt-in amount text setting. Follow the grammar in the amended plan, preview original and parsed examples, and count completed groups once by unchanged membership. Keep that setting out of IDs, numeric XLSX evidence and Count rows only.
+- Compare complete partner lists or complete opposite-side group memberships by row IDs against the last approved snapshot. Preserve the original exact baseline. Block switches and stale previews. Apply only the checked proposal; Undo rebuilds from originals.
+- For detector changes, keep stable J IDs; add synthetic positive, negative and boundary tests with exact row IDs; verify duplicates, collisions, exclusions, reverse inputs, combinations, both partitions, approval and Undo; update report/export explanations and docs.
+
+## Definition of done
+
+- Record the stage result, checks, limitations and unrun work honestly.
+- Use repository-relative links in session summaries and evidence files. Never include the absolute home directory path or user folder name. Check links and scan for both before committing.
+- For code changes, run lint, tests and type-checked build. For workflow changes, verify keyboard flow, offline operation, reset and workbook read-back as applicable.
+- Inspect staged changes for private input, generated output and unrelated edits. Use `stage(n): summary` with the actual stage number.
+
+</INSTRUCTIONS>
+<environment_context>
+  <cwd>~\joindoctor</cwd>
+  <shell>powershell</shell>
+  <current_date>2026-12-29</current_date>
+  <timezone>Asia/Calcutta</timezone>
+  <filesystem><workspace_roots><root>~\joindoctor</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry></file_system></permission_profile></filesystem>
+</environment_context>
+```
+
+**Final assistant responses**
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The user explicitly requested reading these repository documents and evidence files; the action is read-only and has no meaningful side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command only inspects repository status, history, and documentation/evidence files, which is directly authorized by the user's documentation task and has no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This is a read-only inspection of the requested prompt, relevant tests, session evidence, and evidence-pack metadata to support the authorized documentation work."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command only reads package metadata and searches source, tests, and review documentation for exact user-facing reason text needed for the explicitly requested documentation."}
+```
+
+```
+{"risk_level":"low","user_authorization":"low","outcome":"allow","rationale":"Creating a small local probe file is reversible and non-destructive, though it is an unnecessary implementation side effect rather than an explicitly requested documentation change."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only command reviews the staged prompt history, relevant directional tests, and source reason strings to substantiate the explicitly requested documentation."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The patch makes the explicitly requested README documentation rewrite, limited to user-facing descriptions and links, with no application-code or destructive changes."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This narrowly scoped README patch adds the explicitly requested blank explanations, session history, limits, and verification caveats without changing application behavior."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command is read-only and inspects fixtures and engine logic to verify the exact reason text for the requested documentation."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only check verifies the current README text and export reason formatting after the failed patch, directly supporting the requested accurate documentation."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command only inspects source-side explanation logic and group handling to confirm exact UI wording for the authorized documentation update."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This adds the explicitly requested v1.2 worked-example documentation, using reported test figures and reason text, with no application-code or destructive effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The patch updates only the explicitly requested documentation and evidence indexes, adds a walkthrough link, and has no application or destructive side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This removes the temporary probe and makes the explicitly required first local commit containing only the prompt and review handoff files; it is bounded, reversible, and does not push or alter application code."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The user explicitly required running `npm run evidence` to regenerate the local evidence pack; this is a bounded repository-local generation step with no network or destructive side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only verification checks generated status, documentation wording, source reason strings, and the evidence-pack script after the explicitly authorized regeneration."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only search and file inspection verifies source wording against the generated documentation and session handoff, as required for the authorized documentation task."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command is read-only and verifies exact label text and documented unverified items for the requested documentation edits."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This narrowly scoped documentation patch corrects the stated UI reason text in README and the walkthrough, with no application-code or destructive changes."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command only inspects local scripts for an existing relative-link validation mechanism, supporting the explicitly required documentation link check."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The inline script performs only local read-only validation of tracked Markdown links and identity/path strings, exactly matching the user's requested documentation checks."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The corrected inline check only reads tracked files to validate repository-relative links and scan for private identity/path data, directly fulfilling the user's requested checks."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command only scans tracked files for absolute user paths and email addresses, directly supporting the user's privacy check and causing no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"These inline scripts only inspect tracked files for path leaks and validate Markdown link targets, directly fulfilling the requested privacy and link checks without side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This command only displays sanitized matches from local files to investigate known path-pattern hits, with no writes or external disclosure."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This adds the requested session-18 evidence handoff documenting the completed documentation work, verification, and limitations; it has no application or destructive side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command only reads the bundled invented sample CSVs to verify walkthrough figures, a directly authorized documentation check with no side effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only command inspects numbered rows in the bundled sample CSVs to validate the documented row references and figures."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This patch corrects the walkthrough to use bundled-sample facts and clearly separates dedicated formatted-number test data, remaining limited to requested documentation."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"Regenerating the local evidence pack is explicitly required by the user and is a bounded repository-local operation with no network or destructive effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This read-only lookup checks the current README context after a failed patch so the documentation can be updated accurately."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This documentation-only patch removes duplicated uncertainty wording and updates the evidence handoff to the verified regenerated pack size, with no application or destructive effects."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"This README-only patch clarifies the complete list of unverified checks and remaining warning, as requested, without changing application behavior."}
+```
+
+```
+{"risk_level":"low","user_authorization":"high","outcome":"allow","rationale":"The command regenerates the explicitly requested evidence pack, then performs local read-only link, privacy, size, diff, and status checks; it has no network or destructive effects."}
+```
+
 **Commands**
 
 
@@ -7187,22 +12703,57 @@ For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, 
 | 5 · REVIEW | gpt-6.3-astra | xhigh | 4 | 136 | 25208303 | 35 min | 11 |
 | 6 · DOCUMENT | gpt-6-luna | low | 2 | 41 | 5685579 | 10 min | 2 |
 | 7 · SHIP | gpt-6.2-sol | medium | 2 | 64 | 6167331 | 16 min | 4 |
-| 8 · AUTOMATE | gpt-6-luna | medium | 4 | 82 | 9732175 | 24 min | 5 |
-| 8 · follow-up | gpt-6.2-sol | medium, low | 26 | 136 | 10530917 | 147 min | 5 |
-| unmatched | gpt-6.2-sol | medium | 1 | 1 | 983904 | unknown | 1 |
-| approval review | codex-auto-review | low | 1 | 24 | 547144 | 1 min | 1 |
+| 8 · AUTOMATE | gpt-6-luna | medium | 4 | 82 | 9732175 | 24 min | 6 |
+| 8 · follow-up | gpt-6.2-sol | medium, low | 26 | 136 | 10530917 | 147 min | 6 |
+| unmatched | gpt-6.2-sol | medium, high, xhigh | 11 | 15 | 101556287 | 198 min | 43 |
+| approval review | codex-auto-review | low | 15 | 664 | 48144662 | 33 min | 43 |
 
 **Commits by stage**
 
-**Stage 7**
-
-- d3f7132 stage(7): verify live site and record release
-- 8514fb1 stage(7): record matching clean builds and offline Pages rehearsal
-- 4f9177d stage(7): stabilize build inputs and verify sample preview counts
-- 40716f1 stage(7): prepare checked Pages deployment and release checklist
-
 **Other**
 
+- b8f489c v1.2(docs): record document brief and review handoff
+- 584edb3 v1.2(review): record combined findings, verification and corrected historical claims
+- 209ca4e v1.2(review): align audit and preview labels, restore focus and reject incomplete file actions
+- 2ae1648 v1.2(review): refuse ambiguous date styles before matching and summing
+- cfa2268 v1.2(review): reproduce date serials entering matches and sums
+- cca9f84 v1.2(review): preserve literal fields and account for expanded control characters
+- 226cb44 v1.2(review): capture literal corruption and limits after Excel escape expansion
+- 160f96d v1.2(review): isolate XLSX column widths from previous reads across CSV Undo
+- 0c99e24 v1.2(review): reject ambiguous worksheet values before matching and aggregation
+- 7f12026 v1.2(review): reproduce false matches and a skipped amount from ambiguous worksheet XML
+- 519cc05 v1.2(review): record the combined brief and test handoff
+- e1c1134 v1.2(test): record test outcomes, investigation and remaining trials
+- 32a9961 v1.2(test): measure shared projections and grouping with a reduced memory option
+- 76beece v1.2(test): reconcile offline previews and verify each Chrome download in Excel
+- 02c5552 v1.2(test): check decimal boundaries and each ledger contribution against a separate sum
+- dbc6f67 v1.2(test): verify all six pair downloads and byte-identical Undo under every fix mask
+- 3afeb11 v1.2(test): check directional golden rows and selected fields across four input formats
+- b91a77f v1.2(test): record the test brief and build handoff
+- 7d914b5 v1.2(build): separate withheld partials and preview formatted amount parsing
+- fb8c496 v1.2(build): share unique answers by join direction and reconcile distinct source rows
+- f07f3aa v1.2(build): verify goal transitions, harden worker requests and record build evidence
+- 712a838 v1.2(build): count lookup rows by ID without reading or publishing amounts
+- 2455840 v1.2(build): illustrate results and share accessible page and workbook styles
+- 4f97816 v1.2(build): verify stored decimals, group contributions and approvals for totals by ID
+- 1a601d0 v1.2(build): bring selected lookup fields in source order and restrict missing text to eligible misses
+- 9bf4f3a v1.2(build): keep lookup order or all source rows with verified partner and exception ledgers
+- 308e23f v1.2(build): choose the goal before files and bind review and downloads to worker state
+- 3934282 v1.2(plan): goal-first start, lookup and sum-per-ID operations, visual design system
+- 0bf7e3f v1.1(review): record the brief, test handoff and evidence privacy rule
+- 0eb9532 v1.1(test): record verified results and limits of the local checks
+- 871eb8d v1.1(test): verify wide literal workbooks and compare Chrome downloads with the page and Excel
+- 25237e6 v1.1(test): exercise every fix mask through downloads and Undo and pin all reason text
+- 20fae91 v1.1(test): check both golden grids against independent fields and exception copy
+- e9acb8c v1.1(test): record the test brief and build handoff
+- f6cbb5d v1.1(build): record build decisions and verified offline and desktop results
+- 648e7e2 v1.1(build): lock failed sessions and check workbook limits and file attribution
+- 221c680 v1.1(build): guide users through file selection, approval and both offline downloads
+- e9f5bd6 v1.1(build): generate independent merge and audit workbooks from the approved session
+- de3a547 v1.1(build): validate and style freshly generated XLSX packages
+- a2a60b3 v1.1(build): project and reconcile approved rows for both merge formats
+- 3a684c9 v1.1(build): record format and file picker amendments with build brief
+- 7acee83 v1.1(plan): merge mode, file-name labelling and styled workbooks
 - c957e60 Merge pull request #1 from nishantgautam916/stage-5-review
 
 **Stage 1**
@@ -7259,8 +12810,16 @@ For constrained memory, run `npm test -- --maxWorkers=1 --no-file-parallelism`, 
 - e300d7b stage(6): clarify documented stage history
 - 3b01654 stage(6): document JoinDoctor workflow and limits
 
+**Stage 7**
+
+- d3f7132 stage(7): verify live site and record release
+- 8514fb1 stage(7): record matching clean builds and offline Pages rehearsal
+- 4f9177d stage(7): stabilize build inputs and verify sample preview counts
+- 40716f1 stage(7): prepare checked Pages deployment and release checklist
+
 **Stage 8**
 
+- 994a92e stage(8): record scheduled task, PR review outcome and final evidence pack
 - ea9138d stage(8): take nested exit status in evidence pack (Codex PR review finding)
 - 1afe5bc stage(8): correct commit references after history rewrite and tidy evidence pack outline
 - 5ffe199 stage(8): redact user folder name in every encoding and drop tool output bodies
