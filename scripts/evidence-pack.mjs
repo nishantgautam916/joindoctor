@@ -25,6 +25,11 @@ export function redactPack(text, directory = os.homedir()) {
   for (const value of variants(folder)) {
     result = result.replace(new RegExp(RegExp.escape(value), 'gi'), '~');
   }
+  // A command can quote a search pattern that stops at the first space in the folder.
+  const prefix = folder.split(' ')[0];
+  if (prefix.startsWith(token + '-') && prefix !== folder) {
+    result = result.replace(new RegExp(RegExp.escape(prefix), 'gi'), '~');
+  }
   if (result.toLowerCase().includes(token.toLowerCase()) || result.toLowerCase().includes(folder.toLowerCase())) {
     throw new Error('Unsafe user folder identifier in evidence pack');
   }

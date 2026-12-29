@@ -131,6 +131,11 @@ describe('evidence privacy', () => {
     expect(redactPack('link: ' + value + '/work', directory)).toBe('link: ~/work');
   });
 
+  it('redacts a folder prefix in a quoted search pattern', () => {
+    const pattern = String.raw`[\\/]Users[\\/]Demo42-Ada[\\/]`;
+    expect(redactPack(pattern, directory)).toBe(String.raw`[\\/]Users[\\/]~[\\/]`);
+  });
+
   it('rejects a remaining token regardless of case', () => {
     expect(() => redactPack('metadata: dEMO42', directory)).toThrow('Unsafe user folder');
   });

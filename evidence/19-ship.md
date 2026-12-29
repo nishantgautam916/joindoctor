@@ -39,8 +39,9 @@ Each sample journey used **Try with sample data** and confirmed **Order ID** and
 
 ## Final checks and limitations
 
-- **Pass** for `npm run lint` after declaring the two globals used by the new asset check. `npm test -- --maxWorkers=1 --no-file-parallelism` passed all 228 tests across 24 files.
+- **Pass** for `npm run lint` after declaring the two globals used by the new asset check. `npm test -- --maxWorkers=1 --no-file-parallelism` initially passed 228 tests across 24 files.
 - **Earlier failed checks** involved the new assertions. The shell altered a text separator, the preview expectation counted unresolved rows before recovery, and the Summary comparison included a padded blank cell. The successful run used corrected assertions. The final lint edit bound the same global objects explicitly.
 - **Not run** for a fresh dependency install, native Excel inspection, screen-reader testing, native zoom, 50,000-row cancellation, performance measurements and an actual rollback. The GitHub review and run statuses came from the author.
 - The [weekly replacement prompt](../docs/08-automation.md#replacement-prompt) adds the local production browser check. The author needs to paste it into the scheduled task in Codex. The task itself was not run or edited here.
+- **Evidence pack**. The first `npm run evidence` stopped before writing. A quoted search pattern contained the account folder prefix before its first space. I added redaction for that prefix and retained the rejection check for any remaining identifier. Lint passed again and the suite passed **229 tests across 24 files**, including the new regression test.
 - The [evidence pack](CODEX_EVIDENCE_PACK.md) is generated and checked after this record so it can include the release commit. The generator reports its byte and session counts. [Evidence index](README.md)
