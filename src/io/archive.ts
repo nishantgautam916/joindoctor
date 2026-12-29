@@ -55,7 +55,7 @@ function verifyNumber(value: string): void {
   ensure(!end || end <= point, 'fidelity')
 }
 
-type BookChecks = { cells: number, highestIndex: number, stringCount?: number }
+type BookChecks = { cells: number, highestIndex: number, highestStyle: number, stringCount?: number }
 
 function verifyScalar(tag: string, body: string, checks: BookChecks): void {
   const type = /\st\s*=\s*["']([^"']*)["']/.exec(tag)?.[1] ?? 'n'
@@ -93,11 +93,11 @@ function verifyText(xml: string): void {
     const point = hex ? parseInt(hex, 16) : Number(decimal)
     ensure(point <= 0xffff && !(point >= 0xd800 && point <= 0xdfff), 'fidelity')
   }
-  // Rich runs are concatenated before unescaping. An escape split across
-  // distinct text nodes must not be interpreted as one encoded character.
   // SheetJS scans tags as text. A comment can supply a phantom cell or
   // split a number. Whitespace before a closing '>' can hide a real value.
   ensure(!/<!|<\?(?!xml\s)|<\/[^<>\s]+\s+>/.test(xml), 'fidelity')
+  // Rich runs are concatenated before unescaping. An escape split across
+  // distinct text nodes must not be interpreted as one encoded character.
   if (/<(?:\w+:)?r[\s>]/.test(xml)) {
     for (const [item] of xml.matchAll(/<(?:\w+:)?(si|is)(?:\s[^>]*)?>[\s\S]*?<\/(?:\w+:)?\1>/g)) {
       if (!/<(?:\w+:)?r[\s>]/.test(item)) continue
@@ -146,6 +146,14 @@ function verifyGrid(xml: string, checks: BookChecks): void {
     }
     // SheetJS splits cells on a literal space after c, not arbitrary XML whitespace.
     ensure(!open && /^<(?:\w+:)?c /.test(tag))
+    // SheetJS indexes cell formats by the attribute string. A date with
+    // s="01" silently uses General instead of the format at index 1.
+    ensure(!/\st\s*= *[\t\r\n]/.test(tag), 'fidelity')
+    if (/\ss\s*=/.test(tag)) {
+      const style = /\ss\s*= *["'](0|[1-9]\d*)["']/.exec(tag)
+      ensure(style, 'fidelity')
+      checks.highestStyle = Math.max(checks.highestStyle, Number(style[1]))
+    }
     if (!empty) open = { tag, start: match.index + tag.length }
     ensure(++checks.cells <= maxCells * 2, 'grid')
     const address = /\sr=["']([A-Z]{1,3})([1-9]\d{0,6})["']/.exec(tag)
@@ -178,6 +186,14 @@ function verifyPart(name: string, data: Uint8Array, checks: BookChecks): void {
   if ((name.startsWith('xl/worksheets/') && name.endsWith('.xml')) || /<(?:\w+:)?worksheet[\s>]/.test(xml)) {
     verifyText(xml)
     verifySheet(xml, checks)
+  } else if (name === 'xl/styles.xml' || /<(?:\w+:)?styleSheet[\s>]/.test(xml)) {
+    // A skipped xf shifts every later index. A skipped format can make a
+    // date serial appear to be an eligible number or a valid payment.
+    ensure(!/<!|<\?(?!xml\s)|<\/[^<>\s]+\s+>|<(?:\w+:)?(?:xf|numFmt)\t/.test(xml), 'fidelity')
+    ensure(!/\s(?:numFmtId|formatCode)\s*= *[\t\r\n]/.test(xml), 'fidelity')
+    for (const [, id] of xml.matchAll(/\snumFmtId\s*= *["']([^"']*)["']/g)) {
+      ensure(/^\d+$/.test(id), 'fidelity')
+    }
   } else if (name === 'xl/sharedstrings.xml' || /<(?:\w+:)?sst[\s/>]/.test(xml)) {
     verifyText(xml)
     ensure(checks.stringCount === undefined)
@@ -196,7 +212,7 @@ function verifyPart(name: string, data: Uint8Array, checks: BookChecks): void {
 
 // Bound actual expansion, not just central-directory claims. Reject ZIP64,
 // encrypted, spanned and ambiguous packages before handing them to SheetJS.
-export async function checkArchive(bytes: ArrayBuffer, inspect?: (name: string, data: Uint8Array) => void): Promise<void> {
+export async function checkArchive(bytes: ArrayBuffer, inspect?: (name: string, data: Uint8Array) => void): Promise<number> {
   const view = new DataView(bytes)
   const u16 = (i: number) => view.getUint16(i, true)
   const u32 = (i: number) => view.getUint32(i, true)
@@ -208,7 +224,7 @@ export async function checkArchive(bytes: ArrayBuffer, inspect?: (name: string, 
   const count = u16(end + 10), directory = u32(end + 16)
   ensure(count === u16(end + 8) && count <= 512 && directory + u32(end + 12) === end, 'expansion')
   const seen = new Set<string>()
-  const checks: BookChecks = { cells: 0, highestIndex: -1 }
+  const checks: BookChecks = { cells: 0, highestIndex: -1, highestStyle: 0 }
   let cursor = directory, total = 0, standard = false
   for (let i = 0; i < count; ++i) {
     ensure(u32(cursor) === 0x02014b50)
@@ -246,4 +262,5 @@ export async function checkArchive(bytes: ArrayBuffer, inspect?: (name: string, 
   }
   ensure(cursor === end && standard && seen.has('xl/workbook.xml'))
   ensure(checks.highestIndex < (checks.stringCount ?? 0), 'fidelity')
+  return checks.highestStyle
 }

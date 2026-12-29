@@ -62,13 +62,16 @@ export async function openTable(bytes: ArrayBuffer, format: Format, side: Side,
     let table: Table
     if (format === 'csv') table = csv(bytes, side, selection)
     else if (format === 'xlsx') {
-      await checkArchive(bytes)
+      const highestStyle = await checkArchive(bytes)
       const info = XLSX.read(bytes, { type: 'array', bookSheets: true })
       sheets = info.SheetNames
       const sheet = selection.sheet ?? sheets[0]
       if (!sheets.includes(sheet)) throw new InputError({ code: 'sheet' })
       const book = XLSX.read(bytes, { type: 'array', sheets: [sheet], cellStyles: true, cellNF: true,
         cellFormula: true, cellHTML: false, sheetStubs: true, nodim: true, xlfn: true, dense: false })
+      // Check the actual parsed format list, regardless of ZIP part order.
+      const styles = (book as { Styles?: { CellXf?: unknown[] } }).Styles
+      if (highestStyle >= (styles?.CellXf?.length || 1)) throw new InputError({ code: 'fidelity' })
       if (!book.Sheets[sheet]) throw new InputError({ code: 'sheet' })
       table = rectangle(book.Sheets[sheet], side, sheet, selection.header, warnings)
     } else throw new InputError({ code: 'format' })

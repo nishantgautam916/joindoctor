@@ -190,7 +190,7 @@ test('an ordinary built-in date style stays readable and ineligible', async () =
   expect(result).toMatchObject({ ok: true, data: { table: { rows: [{ cells: [{ kind: 'date' }] }] } } })
 })
 
-test.fails.each([
+test.each([
   ['worksheets/sheet1', 's="1"', 's="01"'],
   ['worksheets/sheet1', 's="1"', 's=\n"1"'],
   ['worksheets/sheet1', 's="1"', 's="99"'],
