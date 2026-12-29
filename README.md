@@ -26,9 +26,9 @@ Other tools also merge spreadsheets and some offer join choices. JoinDoctor’s 
 
 [Open JoinDoctor](https://nishantgautam916.github.io/joindoctor/)
 
-The [worked examples](docs/18-walkthrough-v1.2.md) use the bundled samples. The review did not publish v1.2 or check the live version.
+The [worked examples](docs/18-walkthrough-v1.2.md) use the bundled samples. The [live v1.2 release check](evidence/19-ship.md) verified every goal and all four merge results.
 
-Locally, choose **Merge the two files**, **Matched rows only**, then **Try with sample data**. Confirm the suggested ID columns. The [sample checks](tests/samples.test.ts) and [offline journey](tests/production.mjs) give 24 pairs at baseline, 25 with approved **Trim outer spaces**, and 24 after **Undo**.
+Choose **Merge the two files**, **Matched rows only**, then **Try with sample data**. Confirm the suggested ID columns. The [sample checks](tests/samples.test.ts) and [offline journey](tests/production.mjs) give 24 pairs at baseline, 25 with approved **Trim outer spaces**, and 24 after **Undo**.
 
 For **Add up values per ID**, use **By ID** to sum results. The same amount can appear beside several main records. In the [sample](tests/groups.test.ts), the 28 contributions total 440 once per ID. Adding the main-row displays would give 528. An invalid amount leaves **Total** blank and **Rows added** at zero. A separate **Partial total** can show the safe sum of readable amounts. **Read formatted numbers** requires preview and approval. Check the units yourself, since it performs no currency conversion.
 
@@ -130,6 +130,7 @@ The original release followed eight planned stages. Each row links to the brief 
 | 7 · Ship | [07-ship](prompts/07-ship.md), [live verification](prompts/07b-live-verification.md) | [07-ship](docs/07-ship.md), [ship evidence](evidence/07-ship.md) | gpt-6.2-sol / medium | Hosting configuration and production verification need some troubleshooting. |
 | 8 · Automate | [08-automate](prompts/08-automate.md), [privacy](prompts/08b-evidence-redaction.md), [commit references](prompts/08c-hash-references.md), [review fix](prompts/08d-codex-pr-review-fix.md) | [automation and review](docs/08-automation.md), [Codex evidence pack](evidence/CODEX_EVIDENCE_PACK.md) | gpt-6-luna / medium, gpt-6.2-sol / medium and low | The workflow encodes commands already proven in stages 4 and 7. |
 | 9–18 · v1.1 and v1.2 | [Session index](docs/08-automation.md#version-11-and-12-sessions) | [Evidence index](evidence/README.md), [combined review](docs/17-review.md), [worked examples](docs/18-walkthrough-v1.2.md) | See the session index | The author expanded the product from diagnosis to merges, then to goal selection, lookups and totals. |
+| 19 · Ship | [Live verification](prompts/19-ship-live-verification.md) | [Release evidence](evidence/19-ship.md) | gpt-6.2-sol / high | Compare the live build and verify sample downloads. |
 
 The v1.1 round added merge results after the author asked for both matched-only and keep-main outputs. In v1.2, the author changed the starting screen to goal-first, requested all four join directions, then chose shared unique partners and opt-in formatted amount reading after reviewing their effects. The combined review found and fixed two blockers, one major defect and seven minor issues: unsafe worksheet XML, lost date formatting and Excel escape handling were the highest-severity findings. Its remaining uncertainties are listed below.
 

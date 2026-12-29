@@ -4,7 +4,9 @@ These figures come from the bundled `erp-export.csv` and `app-export.csv` and th
 
 ## Find unmatched rows
 
-At baseline the report shows **22 exact pairs**, **4 excluded main rows**, **3 excluded lookup rows**, **5 ambiguous main rows**, **6 ambiguous lookup rows**, and **9 rows only on each side**. Previewing **Trim outer spaces** keeps **22** pairs, puts **0** at risk, recovers **1** pair and leaves **17** unresolved rows per side. `L:22` ↔ `R:22` is the recovered `JD-3121` pair. Apply reaches 23 pairs; Undo returns to 22.
+At baseline the report shows **24 exact pairs** using **24 main rows** and **23 lookup rows**. Of the 25 shared IDs, 22 occur once on each side. Two main rows share one lookup row. The report shows **4 excluded main rows**, **3 excluded lookup rows**, **3 ambiguous main rows**, **5 ambiguous lookup rows** and **9 rows only on each side**. That leaves 16 main and 17 lookup rows outside the matches.
+
+Previewing **Trim outer spaces** keeps **24** pairs, puts **0** at risk, recovers **1** pair and leaves **15 main rows** and **16 lookup rows** unresolved. `L:22` ↔ `R:22` is the recovered `JD-3121` pair. Apply reaches 25 pairs. Undo returns to 24.
 
 ## Merge the two files
 

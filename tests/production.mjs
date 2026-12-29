@@ -9,15 +9,17 @@ import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtemp, readFile, readdir, rm, unlink, rename } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { hostname, tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import * as XLSX from 'xlsx'
 
-const { fetch, WebSocket } = globalThis
+const { AbortSignal, fetch, URL, WebSocket } = globalThis
 const prefix = '/joindoctor/'
 const live = process.argv.includes('--live')
+const liveUrl = 'https://nishantgautam916.github.io' + prefix
 const chromePath = process.argv.slice(2).find(arg => arg !== '--live')
 const cancelRows = process.env.JOINDOCTOR_SMALL === '1' ? 3000 : 50000
 // Include the inlined worker and both third-party parsers in the bundle check.
@@ -27,6 +29,24 @@ assert.equal(scripts.length, 1)
 const source = await readFile(join('dist/assets', scripts[0]), 'utf8')
 assert.equal(/\bconsole\s*\.|\bfetch\(|localStorage|sessionStorage|indexedDB|sendBeacon|WebSocket|caches\.|pushState|replaceState/.test(source), false,
   'Production script includes a log, request or persistence path')
+// Verify the deployed page first. Its bytes determine which two assets Chrome will load.
+async function verifyLiveBuild() {
+  const digest = bytes => createHash('sha256').update(bytes).digest('hex')
+  const styles = assets.filter(f => f.endsWith('.css'))
+  assert.equal(styles.length, 1)
+  for (const file of ['index.html', 'assets/' + scripts[0], 'assets/' + styles[0]]) {
+    const local = await readFile(join('dist', file))
+    const response = await fetch(new URL(file === 'index.html' ? '' : file, liveUrl), {
+      cache: 'no-store', signal: AbortSignal.timeout(60000)
+    })
+    const remote = Buffer.from(await response.arrayBuffer())
+    console.log(file, response.status, remote.length, digest(remote))
+    assert.equal(response.status, 200, file)
+    assert.equal(digest(remote), digest(local), file + ' differs from the local build')
+  }
+}
+
+if (live) await verifyLiveBuild()
 const server = createServer(async (req, res) => {
   const asset = req.url.slice(prefix.length) || 'index.html'
   const type = asset.endsWith('.js') ? 'text/javascript' : asset.endsWith('.css') ? 'text/css' : 'text/html'
@@ -141,7 +161,7 @@ function checkPackage(bytes, book) {
 }
 
 async function exercise(send) {
-  const url = live ? 'https://nishantgautam916.github.io' + prefix : 'http://127.0.0.1:' + server.address().port + prefix
+  const url = live ? liveUrl : 'http://127.0.0.1:' + server.address().port + prefix
   console.log('Testing', url)
   const evaluate = async expression => {
     const { result, exceptionDetails } = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
@@ -627,6 +647,23 @@ async function exercise(send) {
     const grouped = goal === 'counts' || goal === 'totals'
     const preview = await tableText(grouped ? '.results > .scroll' : '.output')
     const figures = await evaluate('Array.from(document.querySelectorAll(".figures strong"),s=>Number(s.textContent))')
+    if (goal === 'audit') {
+      const metricRows = selector => evaluate(`Array.from(document.querySelectorAll('${selector} strong'),
+        s => s.textContent.match(/[0-9]+ in /g).map(n => parseInt(n,10)))`)
+      const counts = await metricRows('.snapshot .metrics')
+      console.log('Audit row counts', counts)
+      assert.deepEqual(counts, [[4,3],[3,5],[9],[9],[24,23],[0,0]])
+      await press('#J02', true)
+      await ready('#apply:enabled')
+      const changes = await metricRows('.changes')
+      assert.deepEqual(changes, [[1,1],[0,0],[15,16],[24,23]])
+      await press('#apply')
+      await ready('#undo:enabled')
+      assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '25 confirmed pairs')
+      await press('#undo')
+      await ready('#undo:disabled')
+      assert.equal(await evaluate('document.querySelector(".snapshot h2").textContent'), '24 confirmed pairs')
+    }
     const groupTables = []
     if (grouped) {
       for (const button of ['Inspect groups', 'Inspect amounts'].slice(0,goal==='counts' ? 1 : 2)) {
@@ -654,6 +691,12 @@ async function exercise(send) {
       const summary = rows(sheets.Summary)
       const outside = summary.findLast(r=>r[0]==='Total outside merge')
       assert.deepEqual(figures,[outside[1],outside[2],rows(sheets.Matched).length])
+      assert.deepEqual(figures,[16,17,24])
+      for (const [label, expected] of [['Exact rows',[24,23]],['Excluded rows',[4,3]],
+        ['Ambiguous rows',[3,5]],['No eligible partner',[9,9]]]) {
+        assert.deepEqual(summary.findLast(r => r[0] === label).slice(1,3), expected)
+      }
+      for (const tab of sampleTabs) assert.equal(rows(sheets[tab]).length,40)
     } else {
       const sheet = sheets[book === 'merged' ? 'Merged' : 'Lookup result']
       checkTable(preview,sheet,6)
@@ -664,6 +707,7 @@ async function exercise(send) {
       assert.equal(rows(sheets['By ID']).reduce((sum,r)=>sum+Number(r[5]),0),28)
       assert.equal(rows(sheets['Lookup rows']).filter(r=>r[5]==='Counted').length,28)
     } else if (goal === 'totals') {
+      assert.deepEqual(figures,[25,28,0])
       assert.equal(rows(sheets['By ID']).reduce((sum,r)=>sum+Number(r[10]),0),440)
       assert.equal(rows(sheets['Lookup rows']).length,40)
       assert.equal(rows(sheets['Main result']).length,40)
@@ -675,7 +719,48 @@ async function exercise(send) {
       assert.equal(rows(sheets['Not merged']).length,goal === 'full' ? 30 : 33)
       if (goal === 'allLookup') assert.deepEqual(result.map(r=>r[1]),Array.from({length:40},(_,i)=>i+2))
       if (goal === 'full') assert.ok(result.slice(26,41).every(r=>!r[1]) && result.slice(41).every(r=>!r[0]))
-      if (goal === 'lookup') assert.equal(result[29].at(-1),'')
+      if (goal === 'lookup') {
+        assert.equal(result[29].at(-1),'')
+        assert.equal(result[29][1],'')
+        for (const row of result.slice(30,32)) {
+          assert.equal(row[1],33)
+          assert.match(row[2],/Shared lookup row/)
+          assert.equal(row.at(-1),result[30].at(-1))
+        }
+        assert.ok(result[30].at(-1))
+      }
+    }
+    console.log('Sample workbook verified', goal, figures)
+    if (goal === 'totals') {
+      await press('.stack > .actions button:last-child')
+      await ready('#J02')
+      await press('#J02',true)
+      await ready('#apply:enabled')
+      await press('#apply')
+      await ready('#undo:enabled')
+      for (const [groups, added, total] of [[26,29,468],[25,28,440]]) {
+        if (groups === 25) {
+          await press('.stack > .actions button:last-child')
+          await ready('#undo:enabled')
+          await press('#undo')
+          await ready('#undo:disabled')
+        }
+        const shown = await evaluate('Array.from(document.querySelectorAll(".figures strong"),s=>Number(s.textContent))')
+        assert.deepEqual(shown,[groups,added,0])
+        const main = await tableText('.results > .scroll')
+        await press('.results > .actions button:first-child')
+        await ready('#rows table')
+        const byId = await tableText('#rows')
+        await press('#rows .actions button:last-child')
+        await press('#continue')
+        await ready('#totals')
+        const checked = await download('totals',groups)
+        checkTable(main,checked['Main result'],6)
+        checkTable(byId,checked['By ID'])
+        assert.equal(rows(checked['By ID']).reduce((sum,r)=>sum+Number(r[6]),0),added)
+        assert.equal(rows(checked['By ID']).reduce((sum,r)=>sum+Number(r[10]),0),total)
+        console.log('Sample totals verified', groups, added, total)
+      }
     }
   }
   // Keep both sample tables through an approved pair change and two crossings.
@@ -761,7 +846,7 @@ async function exercise(send) {
   assert.equal(await evaluate('caches.keys().then(d => d.length)'), 0)
   assert.deepEqual(requests, [])
   assert.deepEqual(failures, [])
-  console.log({ browser: browser.Browser, requests: requests.length, localBlobs, failures: failures.length, cancelRows, cancelMs })
+  console.log({ browser: browser.Browser, requests: requests.length, localBlobs, completed, failures: failures.length, cancelRows, cancelMs })
   monitoring = false
   await send('Network.setBlockedURLs', { urls: [] })
   await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 })
