@@ -22,9 +22,9 @@ function guidance(s: Shared) {
   return ['','']
 }
 
-export function describe(r: RecordResult, t: Presentation) {
+export function describe(r: RecordResult, t: Presentation, preview = false) {
   const lookup = r.row.id[0] === 'R'
-  if (r.exception) return [r.bucket === 'collision' ? 'Blocked by collision' : 'Excluded',...explain(r.exception,t.files)]
+  if (r.exception) return [r.bucket === 'collision' ? 'Blocked by collision' : 'Excluded',...explain(r.exception,t.files,preview)]
   const s = r.shared
   if (!s) return [lookup ? 'No matching main row' : 'No matching rows',
     'No eligible ID in ' + t.files[lookup ? 0 : 1], 'Check the ID columns and filters', t.files[lookup ? 0 : 1]]
@@ -39,6 +39,8 @@ export function describe(r: RecordResult, t: Presentation) {
 
 export function groupSheets(run: GroupRun, t: Presentation, snapshot = run.approved) {
   const [main,lookup] = snapshot.rows
+  const preview = snapshot !== run.approved
+  const idTitle = preview ? 'Proposed ID' : 'Approved ID'
   const groupRef = 'Group · ' + t.files[0] + ' ' + t.units[0]
   const id = (slot: number) => t.files[slot] + ' ' + t.units[slot]
   const source = (r: RecordResult) => cellText(r.projection.original)
@@ -49,12 +51,12 @@ export function groupSheets(run: GroupRun, t: Presentation, snapshot = run.appro
   const count = run.column === undefined
   // Omit sum-only fields in both headers and rows before width and budget checks.
   const numeric = <T>(...fields:T[]) => count ? [] : fields
-  const mainResult = table('Main result',[id(0),'Original ID','Approved ID',groupRef,'Status','Reason','Action',
+  const mainResult = table('Main result',[id(0),'Original ID',idTitle,groupRef,'Status','Reason','Action',
     'Main copies in group',...numeric('Total'),'Rows matched',...numeric('Rows added',partialHeader,unreadable),...t.headings[0]],
     [22,32,32,22,52,52,52,20,...numeric(24),18,...numeric(18,33,20),...t.headings[0].map(()=>32)], main.length,i => {
       const r = main[i], s = r.shared
       const zero = r.bucket === 'alone' ? 0 : ''
-      const [status,why,action,affected] = describe(r,t)
+      const [status,why,action,affected] = describe(r,t,preview)
       const reason = r.bucket === 'collision' ? why+' Affected file · '+affected : why
       const row = [record(r,0,i),source(r),approved(r),s?.ref ?? '',status,reason,action,
         s?.group.left.length ?? '',...numeric(s?.total ?? zero),s?.group.right.length ?? zero,...numeric<number|string>(s?.added ?? zero,s?.partial ?? '',s?.invalid ?? zero),...r.row.cells.map(cellText)]
@@ -65,7 +67,7 @@ export function groupSheets(run: GroupRun, t: Presentation, snapshot = run.appro
         r.row.cells.every((c,j) => row[13+j] === cellText(c)))
       return row
     })
-  const byId = table('By ID',[groupRef,'Approved ID','Original ID · '+t.files[0],'Original ID · '+t.files[1],
+  const byId = table('By ID',[groupRef,idTitle,'Original ID · '+t.files[0],'Original ID · '+t.files[1],
     'Main copies','Rows matched',...numeric('Rows added','Blank amounts','Invalid amounts','Held rows','Total',partialHeader,unreadable),'Status','Action'],
     [22,32,32,32,16,18,...numeric(18,18,18,16,24,33,20),48,56],snapshot.groups.length,i => {
       const s = snapshot.groups[i], g = s.group
@@ -75,14 +77,14 @@ export function groupSheets(run: GroupRun, t: Presentation, snapshot = run.appro
       const [reason,action] = guidance(s)
       return [s.ref,keyText(g.key),source(first),source(other),g.left.length,g.right.length,...numeric<number|string>(s.added,s.blanks,s.invalid,s.held,s.total ?? '',s.partial ?? '',s.invalid),s.status + (reason ? ' · '+reason : ''),action]
     })
-  const ledger = table('Lookup rows',[id(1),'Original ID','Original type','Approved ID',groupRef,...numeric('Original amount','Amount type','Accepted decimal'),'Disposition','Reason','Action','Affected file'],
+  const ledger = table('Lookup rows',[id(1),'Original ID','Original type',idTitle,groupRef,...numeric('Original amount','Amount type','Accepted decimal'),'Disposition','Reason','Action','Affected file'],
     [22,32,18,32,22,...numeric(32,18,24),32,52,56,40],lookup.length,i => {
       const r = lookup[i]
-      if (run.column === undefined) return [record(r,1,i),source(r),type(r.projection.original),approved(r),r.shared?.ref ?? '',...describe(r,t)]
+      if (run.column === undefined) return [record(r,1,i),source(r),type(r.projection.original),approved(r),r.shared?.ref ?? '',...describe(r,t,preview)]
       const c = r.row.cells[run.column], a = r.amount!
       const original = c.kind === 'number' && c.formula === undefined ? run.tokens.get(r.row.record) ?? cellText(c) : cellText(c)
       const row = [record(r,1,i),source(r),type(r.projection.original),approved(r),r.shared?.ref ?? '',original,type(c),
-        a.kind === 'number' ? a.decimal : '',...describe(r,t)]
+        a.kind === 'number' ? a.decimal : '',...describe(r,t,preview)]
       requireValid(!r.shared || row[8] === r.disposition && row[4] === r.shared.ref)
       return row
     })

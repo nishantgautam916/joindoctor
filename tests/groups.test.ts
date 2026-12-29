@@ -48,6 +48,28 @@ test('net zero, withheld, overflow, cancellation, duplicates and no counterpart 
   expect(rowsOf(book.Sheets['Lookup rows']).slice(1).map(r=>r[0])).toEqual(args.tables[1].rows.map(r=>r.record))
 })
 
+test('every totals sheet keeps literal fields and writes checked complete and partial decimals as numbers', () => {
+  const data = tables(['=1+2','=1+2','@held','+small'], [
+    ['=1+2','999999999.999999'],['@held','-999999999.999999'],['@held','=3+4'],['+small','0.000001']
+  ])
+  const args = input([{...data[0],names:['=heading']},{...data[1],names:['+ID','@amount']}])
+  const approved = calculateGroups(args,defaults)
+  const bytes = groupWorkbook({...args,baseline:approved,approved},[{name:'folder/=main&.csv'},{name:'folder/@pay.csv'}])
+  const book = XLSX.read(bytes)
+  for (const sheet of Object.values(book.Sheets)) {
+    expect(Object.values(sheet).some(c=>c?.f || c?.l)).toBe(false)
+    expect(rowsOf(sheet).flat().join(' ')).not.toContain('folder/')
+  }
+  expect(rowsOf(book.Sheets.Summary).flat()).toEqual(expect.arrayContaining(['=main&.csv','@pay.csv','=heading','@amount']))
+  for (const name of ['Main result','By ID','Lookup rows']) expect(rowsOf(book.Sheets[name]).flat()).toContain('=1+2')
+  expect(rowsOf(book.Sheets['Lookup rows']).flat()).toContain('=3+4')
+  const byId = book.Sheets['By ID']
+  expect([byId.K2,byId.L3,byId.K4].map(c=>[c.t,c.v])).toEqual([['n',999999999.999999],['n',-999999999.999999],['n',0.000001]])
+  expect([byId.K3.v,byId.G3.v,byId.M3.v]).toEqual(['',0,1])
+  const xml = Buffer.from(XLSX.CFB.find(XLSX.CFB.read(bytes,{type:'buffer'}),'/xl/worksheets/sheet3.xml').content).toString()
+  for (const value of ['999999999.999999','-999999999.999999','0.000001']) expect(xml).toContain('<v>'+value+'</v>')
+})
+
 test('independent group membership and change sets for every rule combination', () => {
   const a = [42,'z\u200B','a\u00A0b',' c','D','007','N','N','-','M']
   const b = ['42','z','a b','c','d','7','N','N','0','Q']
@@ -146,6 +168,10 @@ test('loss needs acknowledgement and a switch of equal-value transactions is blo
   const preview = async (enabled:(typeof rules[number])[]) =>
     ((await send({kind:'simulate',policy:{...defaults,enabled}})) as Page).group!
   const loss = await preview(['J07','J09'])
+  expect(loss.headers).toContain('Proposed ID')
+  expect(loss.initial!.rows.flat()).toContain('At risk')
+  expect(loss.rows.flat().join(' ')).not.toContain('An approved change')
+  expect(loss.initial!.rows.flat().join(' ')).not.toContain('undo the change')
   expect(loss.changes).toMatchObject({lost:1,lostRows:2,gainedRows:1,counts:{atRisk:[1,2]}})
   const apply = (preview:number,acknowledgeLoss:boolean)=>send({kind:'apply',preview,acknowledgeLoss})
   expect(await apply(loss.preview!,false)).toMatchObject({failure:{code:'loss'}})

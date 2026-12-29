@@ -5,7 +5,7 @@ import { cellText, type Key, type RowId } from '../engine/model'
 import { outcomes, visitFindings, type Run } from '../engine/report'
 import { basename, explain, factText, findingName, findingReason, observed, matchStatus, usage, policyText,
   possible, presentation, ruleName, sideOf, slots, tabName, type Presentation, type Sources } from '../labels'
-import { goals, type Goal } from '../goals'
+import { goals, matchingRules, type Goal } from '../goals'
 import type { Download, Sample } from '../protocol'
 import { writeSheets, type Field, type Grid, type Sheet } from './output'
 
@@ -15,7 +15,7 @@ const width = (fields: string[]) => fields.map(() => 32)
 export const keyText = (key?: Key) => key ? key[0] + ' ' + JSON.stringify(key[1]) : ''
 
 function summary(run: Run, sources: Sources, text: Presentation, output: Projection, download: Download,
-  tabs: string[], options?: Selection): Sheet {
+  tabs: string[], goal: Exclude<Goal,'totals'>, options?: Selection): Sheet {
   const { tables, columns, baseline, approved } = run
   const audit = download.book === 'audit', all = !audit && download.format !== 'matched'
   const headings = new Set<number>(), sections = new Set<number>()
@@ -25,11 +25,11 @@ function summary(run: Run, sources: Sources, text: Presentation, output: Project
   const heading = (...titles: string[]) => headings.add(grid.push(titles))
   grid.push([options ? 'JoinDoctor · Lookup workbook' : audit ? 'JoinDoctor · Audit report' : 'JoinDoctor · Merged workbook',
     sources.every(s => s.sample) ? 'Sample data' : 'Private data'])
-  grid.push(['Goal', goals[options ? 'lookup' : audit ? 'audit' : download.format].title])
+  grid.push(['Goal', goals[goal].title])
   grid.push(['Approved pairs', approved.pairs.length])
   for (const i of slots) grid.push(['Outside the merge · ' + text.full[i], output.ledgers[i].filter(e=>e.exception).length])
   grid.push(['Every source row accounted for'])
-  grid.push(['Matching rule', goals[approved.direction === 'both' ? 'full' : approved.direction === 'lookup' ? 'allLookup' : 'matched'].role])
+  grid.push(['Matching rule', matchingRules[approved.direction]])
   for (const i of slots) {
     const entries = output.ledgers[i]
     grid.push(['Distinct rows used · ' + text.full[i], entries.filter(e=>!e.exception).length],
@@ -213,16 +213,17 @@ export function lookupWorkbook(run: Run, sources: Sources, value: Selection) {
   run = orient(run,'allMain')
   const output = projectMerge(run,'allMain')
   const text = presentation(sources,run.tables,run.columns)
-  return writeSheets([summary(run,sources,text,output,{book:'merged',format:'allMain'},[],options),
+  return writeSheets([summary(run,sources,text,output,{book:'merged',format:'allMain'},[],'lookup',options),
     lookupSheet(output,text,options),exceptions(output,text,options)])
 }
 
-export function workbook(run: Run, sources: Sources, download: Download): Uint8Array {
+export function workbook(run: Run, sources: Sources, download: Download,
+  goal: Exclude<Goal,'totals'> = download.book === 'audit' ? 'audit' : download.format): Uint8Array {
   if (download.book === 'merged') run = orient(run,download.format)
   const output = projectMerge(run,download.book === 'audit' ? 'audit' : download.format)
   const text = presentation(sources, run.tables, run.columns)
   const tabs = slots.map(i => tabName(sources[i], i))
-  const sheets = [summary(run, sources, text, output, download, tabs), paired(output, text, download)]
+  const sheets = [summary(run, sources, text, output, download, tabs, goal), paired(output, text, download)]
   if (download.book === 'merged') sheets.push(exceptions(output, text))
   else {
     const notes = new Map<RowId, string>()

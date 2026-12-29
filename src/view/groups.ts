@@ -21,7 +21,7 @@ export function showGroupPage(node:HTMLElement, data:GroupPage,dispatch:Dispatch
   prev.disabled = !offset
   next.disabled = offset+50 >= count
   node.replaceChildren(title,table(filters[filter],headers,rows),el('div','actions',prev,next,
-    button('Close rows',()=>{node.replaceChildren(); (opener ?? document.querySelector<HTMLElement>('.changes button'))?.focus()})))
+    button('Close rows',()=>{node.replaceChildren(); (opener ?? document.querySelector<HTMLElement>('.changes button:enabled'))?.focus()})))
   if (node.isConnected) title.focus()
 }
 

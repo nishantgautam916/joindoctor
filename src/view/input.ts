@@ -176,6 +176,8 @@ export function keyView(page: Page, files: Files, dispatch: Dispatch): HTMLEleme
   const options = el('fieldset','stack',el('legend','','Columns to bring over from ' + labels[1]))
   const missing = el('textarea')
   missing.rows = 1
+  missing.autocomplete = 'off'
+  missing.spellcheck = false
   missing.value = page.selection?.missing ?? ''
   const order = el('p','muted')
   const checks = names[1].map((name,i) => {
@@ -252,5 +254,5 @@ export function keyView(page: Page, files: Files, dispatch: Dispatch): HTMLEleme
   else if (!grouped && !choices[0].score.unique) list.append(el('p', 'warning', 'Shared IDs repeat. Check which file can supply one answer.'))
   return el('div', '', heading('Confirm matching columns', 'Which columns identify the same ' + (grouped ? 'group' : 'record') + ' in both files? Check a known record against another field. Even perfect overlap can be misleading.'),
     el('div', 'key-grid', list, el('div', 'panel stack', el('h2', '', 'Choose columns manually'), ...selects, bring && options, grouped && calculation, compareHeaders(page, labels),
-      el('p', 'muted', grouped ? 'Repeated IDs are allowed. Different IDs that collapse during cleanup are blocked.' : goals[page.goal!].role + ' A missing partner leaves a blank. Collisions and excluded IDs are held for review.'), confirm)))
+      el('p', 'muted', grouped ? 'Repeated IDs are allowed. Different IDs that collapse during cleanup are blocked.' : goals[page.goal!].role + ' Collisions and excluded IDs are held for review.'), confirm)))
 }

@@ -18,6 +18,17 @@ async function start(left: string, right: string) {
   return { send, first }
 }
 
+test('an incomplete file action cannot silently reset a confirmed comparison', async () => {
+  const {send} = await start('A', 'A')
+  for (const malformed of [
+    {kind:'reject',code:'size'}, {kind:'open',format:'csv'}, {kind:'select',side:'L'},
+    {kind:'select',side:'L',selection:{header:1,delimiter:'|'}}
+  ]) {
+    expect(await send(malformed as unknown as Action)).toMatchObject({failure:{code:'stale'}})
+    expect(await send({kind:'export',book:'audit'})).toBeInstanceOf(Uint8Array)
+  }
+})
+
 test('a failed accounting check blocks both downloads until the session is reset', async () => {
   const { send } = await start('A', 'A')
   // A confirmation outside the ranked ranges violates the worker's internal contract.

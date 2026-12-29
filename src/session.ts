@@ -140,8 +140,14 @@ export class Session {
       return this.ranking ? { view: 'keys', previews: this.previews(), choices: this.choices() }
         : { view: 'input', previews: this.previews() }
     }
-    if (!this.goal || ('side' in action && action.side !== 'L' && action.side !== 'R')) throw stale()
+    if (!this.goal) throw stale()
     if (action.kind === 'open' || action.kind === 'select' || action.kind === 'input' || action.kind === 'reject') {
+      if (action.kind !== 'input' && action.side !== 'L' && action.side !== 'R') throw stale()
+      if (action.kind === 'select') {
+        if (!this.sources[action.side] || !action.selection) throw stale()
+        const { delimiter } = action.selection
+        if (delimiter !== undefined && ![',',';','\t'].includes(delimiter)) throw stale()
+      }
       this.clear()
       this.ranking = undefined
       if (action.kind === 'reject') {
@@ -156,7 +162,7 @@ export class Session {
         }
         this.sources[action.side] = { bytes: action.bytes, format: action.format,
           info: { sample:action.source.sample === true, name: basename(action.source.name) } }
-      } else if (!this.sources[action.side] || !action.selection) throw stale()
+      }
       return this.load(action.side, action.kind === 'select' ? action.selection : undefined)
     }
     if (action.kind === 'rank') {
@@ -249,7 +255,7 @@ export class Session {
       this.impact = this.preview = undefined
       return this.show()
     }
-    if (!run) throw stale()
+    if (!run || this.goal === 'totals') throw stale()
     if (action.kind === 'page') {
       const { filter, offset } = action
       if (!Number.isInteger(offset) || offset < 0 || offset % 50 ||
@@ -269,7 +275,7 @@ export class Session {
       if (action.book !== 'audit' && (action.book !== 'merged' || this.goal === 'audit' || this.goal === 'lookup' || action.format !== this.goal)) {
         throw new InputError({ code: 'output' })
       }
-      if (action.book === 'audit' || action.book === 'merged') return workbook(run, this.names(), action)
+      if (action.book === 'audit' || action.book === 'merged') return workbook(run, this.names(), action, this.goal)
       throw stale()
     }
     if (action.kind === 'groupPage') throw stale()

@@ -38,7 +38,8 @@ export function downloadView(data: Report, dispatch: Dispatch, back: () => void)
     el('p', 'guidance', 'This workbook contains file names and original data. Save it somewhere private.'),
     el('div', 'key-grid',
       merge && el('section', 'panel stack', el('h2', '', goals[goal].title),
-        el('p', '', goals[goal].role + ' Unpaired rows are listed with reasons on Not merged. Missing partner fields stay blank.'),
+        el('p', '', goals[goal].role + ' Unpaired rows are listed with reasons on Not merged.' +
+          (goal === 'lookup' || goal === 'matched' ? '' : ' Missing partner fields stay blank.')),
         data.sample.lookup && el('p','', 'Text when no ID is found · ' + JSON.stringify(data.sample.lookup.missing) +
           ' · Used on ' + data.sample.lookup.withText + ' eligible misses only. Blocked IDs and blank source values remain blank.'),
         el('p','preview-counts',data.sample.title + ' · ' + data.sample.count + ' rows   |   Not merged · ' + exceptions + ' rows'),

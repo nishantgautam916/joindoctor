@@ -35,14 +35,7 @@ function evidence(d: Detail, text: Presentation): (string | Node)[] {
   const info = [c.kind + ' ' + visible(raw(c)), c.display && c.display !== raw(c) && 'Display ' + c.display,
     c.format && 'Format ' + c.format].filter(Boolean).join('\n')
   const trace = projected.steps.map(s => ruleName(s.rule) + ' ' + typed(s.before) + ' → ' + typed(s.after)).join('\n')
-  const reason = d.exception && explain(d.exception, text.files)
-  if (reason && d.proposed) {
-    if (d.exception?.reason === 'collision') {
-      reason[0] = 'These settings would make different IDs look the same within a file.'
-      reason[1] = 'Review the original IDs and revise the fixes if the difference matters.'
-    }
-    if (d.exception?.reason === 'miss') reason[0] = 'No eligible row in ' + reason[2] + ' would match this ID.'
-  }
+  const reason = d.exception && explain(d.exception, text.files, !!d.proposed)
   const outcome = matchStatus(p,text.files,!!d.proposed)
   const detail = [d.proposed && 'Preview only', d.note, d.group, d.newExclusion && 'New exclusion',
     reason && reason[0] + ' ' + reason[1] + ' Affected file · ' + reason[2], trace].filter(Boolean).join('\n')
@@ -251,7 +244,7 @@ export function reportView(data: Report, dispatch: Dispatch, next: () => void): 
     el('p','lead',goals[data.goal].role),
     lookup && el('p','',lookup.paired + ' paired · ' + (lookup.withText+lookup.withoutText) + ' misses · ' +
       lookup.withText + ' with missing text · ' + lookup.blocked + ' blocked'),
-    lookup && inspect('ambiguous',dispatch,'Inspect blocked IDs',data.current.ambiguous[0]+data.current.ambiguous[1]),
+    lookup && inspect('ambiguous',dispatch,'Inspect ambiguous IDs',data.current.ambiguous[0]+data.current.ambiguous[1]),
     table(sample.title + ' · ' + sample.count + ' rows · preview', sample.headers, sample.rows)),
     snapshot(data, dispatch), preview && approval(data, dispatch), details, findings)
   body.id = 'decisions'

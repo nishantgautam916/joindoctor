@@ -56,6 +56,36 @@ test('transactions and master · share only a unique answer, mirror by goal, pre
   expect(await send({kind:'undo'})).toMatchObject({report:{current:{exact:[3,3],cleaned:[0,0]}}})
 })
 
+test('a collapsed answering key removes both shared pairs until Undo, even across goals', async () => {
+  const s = new Session()
+  let revision = 0
+  const send = async (action: Action) => (await s.handle({state:s.state,revision:++revision,action})).data
+  await send({kind:'goal',goal:'lookup'})
+  for (const side of ['L','R'] as const) {
+    const csv = side === 'L' ? 'ID\n7\n7' : 'ID,answer\n7,first\n07,other'
+    await send({kind:'open',side,format:'csv',source:{name:'test.csv'},bytes:new TextEncoder().encode(csv).buffer})
+  }
+  await send({kind:'rank'})
+  const initial = await send({kind:'confirm',columns,selection:{fields:[1],missing:'missing'}}) as Page
+  expect(initial.report!.current.exact).toEqual([2,1])
+  const draft = (await send({kind:'simulate',policy:{...defaults,enabled:['J07']}}) as Page).report!
+  expect(draft.changes).toMatchObject({atRisk:[2,1],pairCounts:{atRisk:2}})
+  const apply = (acknowledgeLoss:boolean) => send({kind:'apply',preview:draft.preview!,acknowledgeLoss})
+  expect(await apply(false)).toMatchObject({failure:{code:'loss'}})
+  expect(await apply(true)).toMatchObject({report:{current:{pairs:0,ambiguous:[2,2]}}})
+  const lookup = XLSX.read(await send({kind:'export',book:'lookup'})).Sheets
+  expect(rowsOf(lookup['Lookup result']).slice(1).map(r=>[r[0],r[1],r[3],r.at(-1)])).toEqual([[2,'','No',''],[3,'','No','']])
+  for (const goal of ['matched','allMain','allLookup','full'] as const) {
+    expect(await send({kind:'goal',goal})).toMatchObject({report:{current:{pairs:0,ambiguous:[2,2]}}})
+    const book = XLSX.read(await send({kind:'export',book:'merged',format:goal})).Sheets
+    expect(rowsOf(book.Merged).slice(1).filter(r=>r[0] && r[1])).toEqual([])
+    expect(rowsOf(book['Not merged']).slice(1).map(r=>r[1])).toEqual([2,3,2,3])
+  }
+  expect(await send({kind:'undo'})).toMatchObject({report:{current:{exact:[2,1]}}})
+  const restored = XLSX.read(await send({kind:'export',book:'audit'})).Sheets
+  expect(rowsOf(restored.Matched).slice(1).map(r=>r.slice(0,2))).toEqual([[2,2],[3,2]])
+})
+
 test('complete opposite identities block a switch, detect lost shared keys and reject a forged use', () => {
   const data = tables(['ab','ab'],['AB','ab '])
   const base = baseline(data,columns)

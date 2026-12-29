@@ -9,6 +9,8 @@ export type GroupFilter = 'all' | 'groups' | 'amounts' | 'repeated' | 'outside' 
 export type GroupPage = { groupFilter: GroupFilter, count:number, offset:number, headers:string[], rows:string[][] }
 export type GroupReport = ReturnType<typeof groupReport>
 
+const changeNames: Record<Change,string> = {atRisk:'At risk',recovered:'Recovered',kept:'Kept',unresolved:'Unresolved'}
+
 export function groupPage(run: GroupRun,t: Presentation,draft: GroupImpact | undefined,filter: GroupFilter,offset:number): GroupPage {
   const snapshot = draft?.proposed ?? run.approved
   const stale = () => new InputError({code:'stale'})
@@ -41,10 +43,9 @@ export function groupPage(run: GroupRun,t: Presentation,draft: GroupImpact | und
     const p = r.projection
     const reason = r.exception?.reason
     const code = reason && ({blank:'J05',placeholder:'J06',exponent:'J17',collision:'J16'} as Record<string,string>)[reason]
-    const description = describe(r,t)
-    if (draft && reason === 'collision') description[1] = 'These changes would make different IDs look the same within a file.'
+    const description = describe(r,t,!!draft)
     const evidence = description.filter(Boolean).join(' · ') + (code ? ' ('+code+')' : '')
-    rows.push([reference(id,t),cellText(p.original),destination(old),...(draft ? [destination(r),draft.changes.get(id)!] : []),
+    rows.push([reference(id,t),cellText(p.original),destination(old),...(draft ? [destination(r),changeNames[draft.changes.get(id)!]] : []),
       p.excluded ? 'Excluded' : keyText(p.key),evidence,
       p.steps.map(s=>ruleName(s.rule)+' '+keyText(s.before)+' → '+keyText(s.after)).join('\n'),
       r.row.cells.map(cellText).join(' · ')])
@@ -56,7 +57,8 @@ export function groupPage(run: GroupRun,t: Presentation,draft: GroupImpact | und
 
 export function groupReport(run:GroupRun,text:Presentation,canUndo:boolean,draft?:GroupImpact,preview?:number) {
   const snapshot = draft?.proposed ?? run.approved
-  const sheet = groupSheets(run,text,snapshot)[0]
+  const sheets = groupSheets(run,text,snapshot)
+  const sheet = sheets[0]
   const examples: string[][] = []
   if (draft && run.column !== undefined && snapshot.policy.formatted && !run.approved.policy.formatted) {
     for (const [i,r] of snapshot.rows[1].entries()) {
@@ -71,7 +73,7 @@ export function groupReport(run:GroupRun,text:Presentation,canUndo:boolean,draft
     changes?.counts.unresolved.some(Boolean) ? 'unresolved' : 'kept'
   return {text,canUndo,columns:run.columns,column:run.column,approved:run.approved.policy,draft:draft?.proposed.policy,preview,
     baseline:metrics(run.baseline),current:metrics(run.approved),shown:metrics(snapshot),changes,
-    sheets:groupSheets(run,text,snapshot).map(s=>({name:s.name,headers:s.row(0).map(String)})),
+    sheets:sheets.map(s=>({name:s.name,headers:s.row(0).map(String)})),
     initial:draft && groupPage(run,text,draft,filter,0), headers:sheet.row(0).map(String),
     rows:Array.from({length:Math.min(5,sheet.length-1)},(_,i)=>sheet.row(i+1).map(String))}
 }

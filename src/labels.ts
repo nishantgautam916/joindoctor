@@ -116,8 +116,13 @@ const copy: Record<Exclude<Reason, 'repeat' | 'both' | 'miss'>, [string, string]
   collision: ['An approved change made different IDs look the same within a file.', 'Review the original IDs and undo the change if the difference matters.']
 }
 
-export function explain(exception: Exception, files: readonly string[]): [string, string, string] {
+export function explain(exception: Exception, files: readonly string[], preview = false): [string, string, string] {
   const affected = exception.affected.map(i => files[i]).join(' and ')
+  if (preview && exception.reason === 'collision') return [
+    'These settings would make different IDs look the same within a file.',
+    'Review the original IDs and revise the fixes if the difference matters.', affected]
+  if (preview && exception.reason === 'miss') return ['No eligible row in ' + affected + ' would match this ID.',
+    'Check the matching columns, export dates and filters, then review possible fixes.', affected]
   switch (exception.reason) {
     case 'both': return ['This ID occurs more than once in both ' + affected + '.',
       'Choose a more specific ID or reconcile the repeated records in both files.', affected]

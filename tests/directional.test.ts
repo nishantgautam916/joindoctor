@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import * as XLSX from 'xlsx'
+import { goals } from '../src/goals'
 import { defaults } from '../src/engine/model'
 import { Session } from '../src/session'
 import type { Action, Page } from '../src/protocol'
@@ -78,6 +79,7 @@ for (const left of types) for (const right of types) {
       l === 7 ? 'Matched after approved changes' : 'Exact match' +
         (r === 5 ? ' · Shared lookup row' : l === 3 ? ' · Shared main row' : '')
     const lookup = await save({kind:'export',book:'lookup'})
+    expect(measure((await save({kind:'export',book:'audit'})).Summary,'Goal')[0]).toBe(goals.lookup.title)
     const result = rowsOf(lookup['Lookup result'])
     expect(result[0].slice(4)).toEqual([...headings[0],headings[1][1],headings[1][3]])
     expect(result.slice(1)).toEqual(records[0].map(l => {
@@ -105,6 +107,8 @@ for (const left of types) for (const right of types) {
       expect(measure(book.Summary,'Not merged rows')[0]).toBe(main.length+other.length)
       expect(page.summaries.map(f=>f.code)).toEqual(expect.arrayContaining(['J10','J04','J13']))
       const audit = await save({kind:'export',book:'audit'})
+      expect(measure(audit.Summary,'Goal')[0]).toBe(goals[format].title)
+      expect(measure(audit.Summary,'Matching rule')[0]).not.toContain('Keep lookup order')
       expect(rowsOf(audit.Matched).slice(1)).toEqual(expected.filter(r=>r[0] && r[1]).sort((a,b)=>Number(a[0])-Number(b[0])))
     }
   })
