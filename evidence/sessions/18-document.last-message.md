@@ -1,11 +1,7 @@
-# Session 18 · Document
+Completed the documentation pass in small local commits. The README now introduces the four goals and four merge results, explains blank and withheld-total reasons, and gathers limits and unverified work in one section. Added sample-backed v1.2 examples and indexed sessions 9–18 in both indexes, including the two usage-limit interruptions and numbering shift.
 
-Completed the v1.1 and v1.2 documentation pass on `v1.1-merge`. The first commit includes this prompt and the combined-review handoff. Nothing was pushed and no application code changed.
+The bundled sample cannot demonstrate formatted-number parsing, so that walkthrough uses the dedicated test fixture and labels it accordingly. I found no documented behavior that contradicted the implementation.
 
-- Rewrote the README opening, goal and join tables, limits and lifecycle notes.
-- Added a sample-backed walkthrough for all four goals and a plain-language table of blank and withheld-total reasons.
-- Added sessions 9–18 to the automation and evidence indexes, including the usage-limit interruptions and numbering shift.
-- Regenerated the evidence pack with `npm run evidence`; its self-check passed. It is 832,121 bytes and contains 72 sessions.
-- Checked relative Markdown links across tracked files; all targets resolve, allowing the repository-root paths used in evidence and redacted `~/` links in the generated archive. Scanned tracked files for the configured account folder name and email-shaped strings; none found. Generic path patterns remain in privacy-test examples and quoted historical prompt text.
+`npm run evidence` passed its self-check. The evidence pack is **832,121 bytes** and reports **72 sessions**. All **74 Markdown files’ relative links** resolved in the final check. The scan found no machine-specific folder name or email address.
 
-Unverified: no application tests, lint, build, live-site check, screen-reader test, native zoom test, or manual Excel inspection was run in this documentation session. Existing combined-review limitations are listed in [README](../../README.md#limits-and-what-remains-unchecked).
+No application tests, lint, build, live-site check, manual Excel inspection, native zoom or screen-reader check was run in this documentation session. The remaining review uncertainties are listed in the README. Nothing was pushed.
