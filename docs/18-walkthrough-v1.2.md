@@ -8,7 +8,7 @@ At baseline the report shows **22 exact pairs**, **4 excluded main rows**, **3 e
 
 ## Merge the two files
 
-On the bundled sample, **Matched rows only** emits the approved associations; **Keep every main-file row** keeps all **40** main rows; **Keep every lookup-file row** keeps all **40** lookup rows; and **Keep everything** emits its pairs followed by unpaired rows from both files. The sample has **25 shared IDs** and includes one-sided repeats: main records `L:32` and `L:33` (`JD-3131`) share lookup record `R:33`. In the main-oriented results, `L:31` (`JD-3130`) has two lookup candidates, `R:31` and `R:32`, so no lookup fields are chosen and the reason is **“This ID occurs more than once in app-export.csv (lookup file).”** The full join's unpaired-row accounting and exact totals are covered by [the amended plan](13-v1.2-plan.md) and [combined review](17-review.md).
+On the bundled sample, **Matched rows only** emits **24 pairs**; **Keep every main-file row** keeps all **40** main rows; **Keep every lookup-file row** keeps all **40** lookup rows; and **Keep everything** emits **56 rows**: **26 pairs** and **30 unpaired rows**. The sample has **25 shared IDs** and includes one-sided repeats: main records `L:32` and `L:33` (`JD-3131`) share lookup record `R:33`. In the main-oriented results, `L:31` (`JD-3130`) has two lookup candidates, `R:31` and `R:32`, so no lookup fields are chosen and the reason is **“This ID occurs more than once in app-export.csv (lookup file).”** These counts are the sample baseline in the reviewed build notes.
 
 The directional synthetic tests separately verify the exact output rows and reasons for all four CSV/XLSX combinations.
 
