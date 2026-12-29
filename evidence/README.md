@@ -4,6 +4,10 @@
 - [04-test.md](04-test.md): Stage 4 acceptance, fixture, browser and measurement record.
 - [07-ship.md](07-ship.md) records the release rehearsal and remaining live checks.
 - [10-v1.1-build.md](10-v1.1-build.md) records the v1.1 build, workbook checks and remaining trials.
+- [11-v1.1-test.md](11-v1.1-test.md) records the v1.1 golden cases, workbook and Chrome checks.
+- [13-v1.2-plan.md](13-v1.2-plan.md) and [14-v1.2-build.md](14-v1.2-build.md) describe checks before directional sharing.
+- [15-v1.2-build-amendments.md](15-v1.2-build-amendments.md) and [16-v1.2-test.md](16-v1.2-test.md) record the amendments and subsequent test run.
+- [17-review.md](17-review.md) records the combined review checks and links to the [findings](../docs/17-review.md).
 - [sessions/](sessions/): last messages from completed stage sessions.
 
 The first four commits were re-authored on 27 December 2026 to correct the author email before anything was published, which changed their hashes. Hashes quoted inside earlier session summaries refer to the same commits: for example, `0fe7269` is now `3e1f202`, `378afd1` is now `ee45398`, and `2d3610c` is now `dce7b97`.
