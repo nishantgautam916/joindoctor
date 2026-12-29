@@ -8,6 +8,21 @@
 - [13-v1.2-plan.md](13-v1.2-plan.md) and [14-v1.2-build.md](14-v1.2-build.md) describe checks before directional sharing.
 - [15-v1.2-build-amendments.md](15-v1.2-build-amendments.md) and [16-v1.2-test.md](16-v1.2-test.md) record the amendments and subsequent test run.
 - [17-review.md](17-review.md) records the combined review checks and links to the [findings](../docs/17-review.md).
+- [18-walkthrough-v1.2.md](../docs/18-walkthrough-v1.2.md) gives sample-backed examples for the four v1.2 goals.
+- Sessions 9–18 follow. Sessions 12 and 17 each had a usage-limit interruption; prompt 15 carried the build amendments, shifting later prompt numbers by one.
+
+| Session | Model / effort | Purpose |
+|---|---|---|
+| 9 · v1.1 plan | gpt-6.3-astra / high | Plan merge results. |
+| 10 · v1.1 build | gpt-6.3-astra / xhigh | Implement merge formats and audit. |
+| 11 · v1.1 test | gpt-6.2-sol / high | Test merge accounting and workbook safety. |
+| 12 · v1.1 review | gpt-6.3-astra / xhigh | Begin review; postpone after usage-limit interruption. |
+| 13 · v1.2 plan | gpt-6.3-astra / high | Plan goals, lookups and totals. |
+| 14 · v1.2 build | gpt-6.3-astra / xhigh | Build v1.2 goals and joins. |
+| 15 · v1.2 amendments | gpt-6.3-astra / high | Add shared partners and formatted totals. |
+| 16 · v1.2 test | gpt-6.2-sol / high | Test amended v1.2 behavior. |
+| 17 · combined review | gpt-6.3-astra / xhigh | Review both versions and fix findings. |
+| 18 · document | gpt-6-luna / medium | Document verified behavior. |
 - [sessions/](sessions/): last messages from completed stage sessions.
 
 The first four commits were re-authored on 27 December 2026 to correct the author email before anything was published, which changed their hashes. Hashes quoted inside earlier session summaries refer to the same commits: for example, `0fe7269` is now `3e1f202`, `378afd1` is now `ee45398`, and `2d3610c` is now `dce7b97`.

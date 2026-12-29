@@ -1,16 +1,32 @@
 # JoinDoctor
 
-JoinDoctor compares two local CSV or XLSX tables using ID columns you confirm. In the local v1.2 build you can investigate unmatched rows, merge files, bring over selected columns, or sum and count transactions per ID. You can download the approved result as an XLSX workbook. The [combined review](docs/17-review.md) covers this branch.
+JoinDoctor checks and merges two local CSV or XLSX tables by ID columns you confirm, can look up selected columns, and can total or count rows per ID. It never guesses a partner: it explains why a row was left out, and keeps each source row accounted for in the result or audit. Before you apply a cleanup, it shows which rows the change could recover and which current matches it could put at risk.
 
-When a lookup misses rows or repeats an ID, the exports alone do not say whether the cause is a blank, placeholder, type difference, spacing, case, unsafe cleanup or a genuinely absent record. The audit gives every source row a place on its own file’s sheet. Group results have a separate ledger for lookup transactions.
+Choose one of four goals:
 
-Its key feature is a before-approval preview of which rows a fix recovers and which existing pairs it puts at risk. Changing a partner or switching groups blocks approval. Removing pairs or shared IDs requires acknowledgement.
+| Goal | In plain words | Spreadsheet hint |
+|---|---|---|
+| Find unmatched rows | Check what matches and why rows do not. | Exact match check, like `MATCH` |
+| Merge the two files | Choose how to keep rows from both files (four results below). | Like Power Query Merge |
+| Bring over columns | Look up selected fields for each main row. | Like `VLOOKUP` / `XLOOKUP` |
+| Add up values per ID | Sum amounts and count contributing rows once per ID. | Like `SUMIFS` / `COUNTIFS` |
+
+The merge choices are:
+
+| Result | What it keeps | Spreadsheet hint |
+|---|---|---|
+| Matched rows only | Confirmed pairs; lists all other rows with reasons. | Inner join |
+| Keep every main-file row | Every main row, with lookup fields where safe. | Left join; like `XLOOKUP` |
+| Keep every lookup-file row | Every lookup row, with main fields where safe. | Right join |
+| Keep everything | Every approved pair and every unpaired row. | Full outer join |
+
+Other tools also merge spreadsheets and some offer join choices. JoinDoctor’s reviewed difference is the row-level explanation and preview of recovered and at-risk rows before approval. The [combined review](docs/17-review.md) records what was checked and the remaining limits; this repository does not establish a broader comparison claim.
 
 ## Try it
 
 [Open JoinDoctor](https://nishantgautam916.github.io/joindoctor/)
 
-The [v1 walkthrough](docs/06-walkthrough.md) describes the earlier release. This review did not publish v1.2 or check the live version.
+The [worked examples](docs/18-walkthrough-v1.2.md) use the bundled samples. The review did not publish v1.2 or check the live version.
 
 Locally, choose **Merge the two files**, **Matched rows only**, then **Try with sample data**. Confirm the suggested ID columns. The [sample checks](tests/samples.test.ts) and [offline journey](tests/production.mjs) give 24 pairs at baseline, 25 with approved **Trim outer spaces**, and 24 after **Undo**.
 
@@ -60,6 +76,18 @@ Pair comparisons use [14 findings](src/engine/detectors.ts). The sample may not 
 | J16 | Cleanup collision | Distinct original IDs collapse on one side; the group cannot match. |
 | J17 | Scientific notation | Exponent text held for review, or exponent-style numeric display noted. |
 
+### What a blank means
+
+| Blank or status | What it means | Reason shown by the app |
+|---|---|---|
+| No match | No eligible row in the other file matches under approved settings. | **No eligible row in [other file] matches this ID under the approved settings.** |
+| Repeated lookup ID | A repeated lookup cannot answer one main row in a main-oriented result. | **This ID occurs more than once in [lookup file].** |
+| Many-to-many | Both files repeat the ID, so there is no single safe pairing. | **This ID occurs more than once in both [main file] and [lookup file].** |
+| Placeholder | The ID is on the excluded placeholder list. | **The ID is on the placeholder list.** |
+| Blank ID | The ID is empty or visually blank. | **The ID is blank or contains only spaces or hidden characters.** |
+| Cleanup collision | Different original IDs became the same key after cleanup. | **An approved change made different IDs look the same within a file.** |
+| Withheld total | At least one amount is invalid; the complete Total is withheld. A safe partial may still appear. | **Total withheld** |
+
 ## Supported inputs and limits
 
 JoinDoctor accepts CSV and XLSX in any combination. Choose one ID column per table. In main-oriented comparisons several main rows may share one eligible lookup row. Keeping every lookup row reverses this rule. Keeping everything allows either direction. A many-to-many key cannot supply a pair. Totals and counts allow repeated transactions. Cleanup collisions within either file block the key in every mode. See the [directional checks](tests/directional.test.ts) and [group checks](tests/groups.test.ts).
@@ -85,7 +113,7 @@ File data is processed in browser memory and included in the workbook only after
 
 The tool cannot establish that two identical IDs refer to the same business entity, infer a missing record's cause, or recover digits already lost by an upstream export. Key suggestions can be wrong, so check known records against another field. Unicode cleanup is deliberately narrow. Lowercasing differs from full Unicode case folding.
 
-The 8 GB laptop trial (T10), participant study (T11), full XLSX expansion and output stress, native browser zoom and screen-reader checks remain open. [Excel automation](tests/verify-excel.ps1) opened the review downloads read-only and checked selected cells and filters. Manual sorting and visual inspection remain open. Worker startup and transport failures were not injected. The [earlier benchmark](evidence/04-test.md) describes an older build.
+The 8 GB laptop trial (T10), participant study (T11), full XLSX expansion and output stress, native browser zoom and screen-reader checks remain open. Worker startup and transport failures were not injected. See [Limits and what remains unchecked](#limits-and-what-remains-unchecked) for the review's complete unverified list. The [earlier benchmark](evidence/04-test.md) describes an older build.
 
 ## How it was built
 
@@ -101,6 +129,15 @@ The original release followed eight planned stages. Each row links to the brief 
 | 6 · Document | [06-document](prompts/06-document.md) | [this README](README.md), [walkthrough](docs/06-walkthrough.md), [evidence index](evidence/README.md) | gpt-6-luna / low | This is a short translation of tested behaviour into instructions. |
 | 7 · Ship | [07-ship](prompts/07-ship.md), [live verification](prompts/07b-live-verification.md) | [07-ship](docs/07-ship.md), [ship evidence](evidence/07-ship.md) | gpt-6.2-sol / medium | Hosting configuration and production verification need some troubleshooting. |
 | 8 · Automate | [08-automate](prompts/08-automate.md), [privacy](prompts/08b-evidence-redaction.md), [commit references](prompts/08c-hash-references.md), [review fix](prompts/08d-codex-pr-review-fix.md) | [automation and review](docs/08-automation.md), [Codex evidence pack](evidence/CODEX_EVIDENCE_PACK.md) | gpt-6-luna / medium, gpt-6.2-sol / medium and low | The workflow encodes commands already proven in stages 4 and 7. |
+| 9–18 · v1.1 and v1.2 | [Session index](docs/08-automation.md#version-11-and-12-sessions) | [Evidence index](evidence/README.md), [combined review](docs/17-review.md), [worked examples](docs/18-walkthrough-v1.2.md) | See the session index | The author expanded the product from diagnosis to merges, then to goal selection, lookups and totals. |
+
+The v1.1 round added merge results after the author asked for both matched-only and keep-main outputs. In v1.2, the author changed the starting screen to goal-first, requested all four join directions, then chose shared unique partners and opt-in formatted amount reading after reviewing their effects. The combined review found and fixed two blockers, one major defect and seven minor issues: unsafe worksheet XML, lost date formatting and Excel escape handling were the highest-severity findings. Its remaining uncertainties are listed below.
+
+### Limits and what remains unchecked
+
+Each input file is limited to 12 MiB; a selected table is limited to 50,001 records including its header, 128 columns and 400,000 cells. XLSX has additional ZIP and XML checks and may reject otherwise usable files, including unusual worksheet XML or style references and some comments; checks can include unselected sheets. CSV is strict UTF-8 and values are text. Output limits are listed above.
+
+The reviewed production Chrome automation checked offline behavior, reset/reload, browser storage and 20 generated workbooks. Excel automation opened those workbooks read-only without repair; selected cases checked cells and filtering. Automation did not establish every dialog, visual layout or sorting case. The review left unverified: clean installation; 50,000-row and wide-input stress; maximum package and output stress; independent XML schema validation; peak worker memory; native picker and zoom; screen readers and participant study; manual Excel visual inspection and sorting; the 8 GB laptop trial; and live-site verification. The original CSV Undo byte discrepancy from the test stage remains unattributed. The Vite bundle-size warning also remains.
 
 
 ## Licence
