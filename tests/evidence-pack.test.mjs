@@ -49,7 +49,8 @@ describe('evidence rollout parser', () => {
     const session = parseRollout(records.map(record => JSON.stringify(record)).join('\n'), 'C:/repo');
     const pack = buildPack([session]);
     expect(pack).toContain('| Active turn time |');
-    expect(pack).toContain('| 8 \u00b7 follow-up | codex | medium, low | 1 | 2 | 0 | 5 min |');
+    expect(pack).toContain('| 8 · follow-up | 1 | 2 | 5m 0.000s |');
+    expect(pack).toContain('| codex | medium, low | 2 |');
   });
 
   it('extracts a matching session prompt, final response, and per-turn token delta', () => {
@@ -95,7 +96,7 @@ describe('evidence outline', () => {
     };
     const pack = buildPack([review, parent]);
     expect(pack).toContain('## 8 · Evidence · approval review · review');
-    expect(pack).toContain('| 8 · Evidence | codex | unknown | 2 |');
+    expect(pack).toContain('| 8 · Evidence | 2 |');
     expect(pack).not.toContain('unmatched');
     expect(review.stage).toBe('unmatched');
   });
@@ -159,5 +160,87 @@ describe('evidence privacy', () => {
     const session = parseRollout(records.map((record) => JSON.stringify(record)).join('\n'), 'C:/repo');
     expect(session.commands).toEqual([{ command: 'npm test', status: '2' }, { command: 'git status', status: 'unknown' }]);
     expect(buildPack([session])).not.toMatch(/private|node_modules|Codex agent history/);
+  });
+});
+
+describe('submission overview', () => {
+  const parse = (records, meta = {}) => parseRollout([
+    { type: 'session_meta', payload: { cwd: 'C:/repo', id: 'project', source: 'exec',
+      timestamp: '2026-12-29T01:00:00Z', ...meta } },
+    ...records
+  ].map(r => JSON.stringify(r)).join('\n'), 'C:/repo');
+
+  it('adds individual usage once and leaves inherited review snapshots out of the total', () => {
+    const usage = { input_tokens: 100, cached_input_tokens: 80, output_tokens: 20,
+      reasoning_output_tokens: 5, total_tokens: 120 };
+    const record = { type: 'token_usage_record', payload: { response_id: 'a', usage } };
+    const snapshot = { type: 'event_msg', payload: { type: 'token_count',
+      info: { total_token_usage: { total_tokens: 999 } } } };
+    const project = parse([
+      { type: 'turn_context', payload: { model: 'codex', effort: 'medium' } },
+      { type: 'response_item', payload: { type: 'message', role: 'user',
+        content: [{ text: '# Version 1.2, step 2b: BUILD amendments' }] } },
+      record, record, { ...record, payload: { ...record.payload, response_id: 'b' } }, snapshot
+    ]);
+    const review = parse([snapshot], { id: 'review', parent_thread_id: 'project',
+      thread_source: 'guardian_review', model: 'codex-auto-review', timestamp: '2026-12-29T01:10:00Z' });
+    expect(project.tokens).toBe(240);
+    expect(review.tokens).toBeNull();
+    const pack = buildPack([review, project]);
+    expect(pack).toContain('| v1.2 \u00b7 Amendments | 2 | 1 | 0m 0.000s | 240 | 200 | 160 | 40 | 10 |');
+    expect(pack).toContain('1 session lacks individual token records');
+    expect(pack).not.toContain('999');
+    expect(pack).toContain('v1.2 \u00b7 Amendments \u00b7 approval review \u00b7 review');
+  });
+
+  it('keeps the total alone when the components are absent', () => {
+    const session = parse([{ type: 'event_msg', payload: { type: 'token_count',
+      info: { total_token_usage: { total_tokens: 17 } } } }]);
+    const pack = buildPack([session]);
+    expect(pack).toContain('| 17 | \u2014 | \u2014 | \u2014 | \u2014 |');
+    expect(pack).toContain('breakdown is unavailable');
+  });
+
+  it('prints timestamped replies once in order and excludes output bodies and private context', () => {
+    const reply = { type: 'response_item', payload: { type: 'message', role: 'assistant',
+      phase: 'commentary', content: [{ text: 'Progress at C:\\Users\\Demo42-Ada Example\\work' }] } };
+    const event = (phase, content, timestamp) => ({ type: 'event_msg', timestamp,
+      payload: { type: 'item_completed', item: { type: 'AgentMessage', phase, content } } });
+    const session = parse([
+      { type: 'response_item', payload: { type: 'message', role: 'user',
+        content: [{ text: '# AGENTS.md instructions for private config' }] } },
+      { type: 'response_item', payload: { type: 'message', role: 'user',
+        content: [{ text: '# Stage 8 follow-up: testing' }] } },
+      reply, event('commentary', reply.payload.content, '2026-12-29T01:00:01Z'),
+      { type: 'event_msg', payload: { type: 'item_completed', item: { type: 'CommandExecution',
+        command: ['shell', '-Command', 'npm test'], exit_code: 1, aggregated_output: 'private output' } } },
+      event('final_answer', [{ text: 'Done for test@example.org token=abc123' }], '2026-12-29T01:00:02Z'),
+      { type: 'event_msg', payload: { type: 'task_complete', duration_ms: 2000 } }
+    ]);
+    const pack = buildPack([session]);
+    expect(pack.match(/Progress at/g)).toHaveLength(1);
+    expect(pack.indexOf('**Intermediate** \u00b7 2026-12-29T01:00:01Z')).toBeLessThan(pack.indexOf('**Final** \u00b7 2026-12-29T01:00:02Z'));
+    expect(pack).toContain('Done for [email] token=[redacted]');
+    expect(pack).toContain('**exit 1**');
+    expect(pack).toContain('AGENTS.md');
+    expect(pack).not.toMatch(/private output|private config|Demo42|example\.org|abc123/);
+  });
+
+  it('reports interruptions and resumed completion using recorded turn events', () => {
+    const start = { type: 'event_msg', payload: { type: 'task_started' } };
+    const limit = { type: 'event_msg', payload: { type: 'usage_limit' } };
+    const finish = { type: 'event_msg', payload: { type: 'task_complete', duration_ms: 1000 } };
+    expect(parse([start, limit]).outcome).toBe('interrupted by usage limit');
+    const resumed = parse([start, limit, start, finish]);
+    expect(resumed.outcome).toBe('completed after usage limit');
+    expect(resumed.capabilities).toContain('resume');
+    expect(parse([start, { type: 'event_msg', payload: { type: 'turn_aborted' } }]).outcome).toBe('failed');
+    expect(parse([start]).outcome).toBe('in progress');
+  });
+
+  it('hides separate account and name patterns in commands while retaining the final privacy check', () => {
+    const directory = 'C:\\Users\\Demo42-Ada Example';
+    expect(redactPack('Select-String -Pattern "Demo42|Ada Example"', directory)).toBe('Select-String -Pattern "~|~"');
+    expect(() => redactPack('unexpected Demo42', directory)).toThrow('Unsafe user folder');
   });
 });
